@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e1220">
+<meta name="description" content="星球小游戏 4 款可玩版：接水果、数字 2048、贪吃蛇、打砖块。浏览器打开就能玩，不用登录，手机电脑都行。">
+<title>星球小游戏 · 4 款可玩版</title>
+<style>
+  body{margin:0;padding:22px 16px 34px;background:#0e1220;color:#eaf0ff;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .shell{max-width:640px;margin:0 auto}
+  h1{font-size:21px;margin:0 0 8px}
+  .sub{color:#8fa4d4;font-size:13px;line-height:1.7;margin:0 0 18px}
+  .list{display:block}
+  .row{display:flex;align-items:center;gap:12px;padding:14px 14px;margin-bottom:10px;
+    background:#182142;border:1px solid #2a3a68;border-radius:12px;text-decoration:none;color:#eaf0ff}
+  .row:hover{background:#1f2b57}
+  .row .txt{flex:1 1 auto;min-width:0}
+  .row .name{display:block;font-size:16px;font-weight:700;margin-bottom:4px}
+  .row .desc{display:block;font-size:12.5px;color:#8fa4d4;line-height:1.6}
+  .row .go{flex:0 0 auto;font-size:13px;font-weight:700;color:#0b2018;background:#7fe3c4;
+    border-radius:999px;padding:9px 14px;white-space:nowrap}
+  .foot{margin-top:16px;font-size:12px;color:#8fa4d4;line-height:1.8}
+  .crash{position:fixed;left:0;right:0;top:0;background:#5a1f2c;color:#ffe8ec;font-size:13px;
+    padding:10px 14px;text-align:center;display:none;z-index:60;line-height:1.5}
+  .crash.on{display:block}
+  @media (max-width:380px){
+    .row{flex-wrap:wrap}
+    .row .go{width:100%;text-align:center}
+  }
+</style>
+</head>
+<body>
+<div class="crash" id="crashBanner"></div>
+
+<div class="shell">
+  <h1>星球小游戏 · 4 款可玩版</h1>
+  <p class="sub">浏览器直接打开就能玩，不用登录、不用下载，手机电脑都行。每款一行，点哪行玩哪款。</p>
+
+  <div class="list">
+    <a class="row" href="fruit/index.html">
+      <div class="txt">
+        <span class="name">接水果 · 星球版</span>
+        <span class="desc">左右移动篮子接住掉下来的水果，一个十分；接到炸弹扣一条命，三条命用完结束。</span>
+      </div>
+      <span class="go">点这里玩</span>
+    </a>
+
+    <a class="row" href="g2048/index.html">
+      <div class="txt">
+        <span class="name">数字 2048 · 星球版</span>
+        <span class="desc">上下左右推动数字块，两个相同的碰一起就合成，合到 2048 算赢。</span>
+      </div>
+      <span class="go">点这里玩</span>
+    </a>
+
+    <a class="row" href="snake/index.html">
+      <div class="txt">
+        <span class="name">贪吃蛇 · 星球版</span>
+        <span class="desc">吃掉金色光点变长，撞墙或撞到自己就结束，转角别急。</span>
+      </div>
+      <span class="go">点这里玩</span>
+    </a>
+
+    <a class="row" href="brick/index.html">
+      <div class="txt">
+        <span class="name">打砖块 · 星球版</span>
+        <span class="desc">滑板接球反弹，把上面的砖块全敲掉就过关；球掉下去扣一条命，三条命用完结束。</span>
+      </div>
+      <span class="go">点这里玩</span>
+    </a>
+  </div>
+
+  <div class="foot">四款都能一键分享成绩；分数只存在你自己的浏览器里，不上传任何地方。</div>
+</div>
+
+<script>
+/* 入口页同样挂一层崩溃兜底：出错时给一行中文提示，不白屏 */
+function showCrash(text) {
+  try {
+    var bar = document.getElementById('crashBanner');
+    if (!bar) return;
+    bar.textContent = text;
+    bar.classList.add('on');
+  } catch (e) { /* 提示也失败就静默 */ }
+}
+window.onerror = function (msg, src, line, col, err) {
+  showCrash('出了点状况，刷新一下页面再来（' + ((err && err.message) ? err.message : msg) + '）');
+  return true;
+};
+window.addEventListener('unhandledrejection', function (ev) {
+  showCrash('出了点状况，刷新一下页面再来（异步任务没接住）');
+  try { ev.preventDefault(); } catch (e) { /* 忽略 */ }
+});
+</script>
+</body>
+</html>

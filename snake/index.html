@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1220">
+<meta name="description" content="贪吃蛇·星球版：吃光点变长，撞墙或撞自己就结束。手机电脑都能玩，不用登录。">
+<title>贪吃蛇 · 星球版</title>
+<style>
+  :root{--bg:#0e1220;--panel:#182142;--line:#2a3a68;--ink:#eaf0ff;--dim:#8fa4d4;--mint:#7fe3c4;--gold:#ffd79a}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  body{min-height:100vh;overflow-x:hidden}
+  .wrap{max-width:460px;margin:0 auto;padding:12px 12px 20px}
+  .hud{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+  .brand{font-weight:700;font-size:16px;display:flex;align-items:baseline;gap:6px}
+  .brand em{font-style:normal;font-size:12px;color:var(--mint);font-weight:600}
+  .chips{display:flex;gap:6px}
+  .chip{border:1px solid var(--line);background:#131a34;color:var(--dim);border-radius:999px;padding:7px 11px;font-size:12px;cursor:pointer;line-height:1}
+  .chips .on{color:var(--ink);border-color:#3a528f}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+  .stat span{display:block;font-size:11px;color:var(--dim)}
+  .stat b{display:block;font-size:19px;margin-top:2px;font-variant-numeric:tabular-nums}
+  .stage{position:relative;background:#101733;border:1px solid var(--line);border-radius:14px;overflow:hidden;touch-action:none}
+  canvas{display:block;width:100%;height:auto}
+  .veil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(9,13,30,.9);padding:16px;text-align:center}
+  .veil.hide{display:none}
+  .veil .card{max-width:320px;width:100%}
+  .veil h2{margin:0 0 8px;font-size:20px}
+  .veil p{margin:0 0 14px;font-size:13px;color:var(--dim);line-height:1.65}
+  .veil .big{font-size:28px;font-weight:800;color:var(--gold);margin:2px 0 12px}
+  .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .btn{border:0;border-radius:999px;padding:11px 20px;font-size:14px;font-weight:700;cursor:pointer;background:var(--mint);color:#0b2018}
+  .btn.ghost{background:#1c2650;color:var(--ink);border:1px solid var(--line)}
+  .btn:active{transform:scale(.98)}
+  .shareBox{display:none;margin:12px auto 0;max-width:320px;background:#131a34;border:1px solid var(--line);border-radius:12px;padding:10px;font-size:12px;word-break:break-all;text-align:left}
+  .shareBox.on{display:block}
+  .shareBox .t{color:var(--dim);margin-bottom:6px}
+  .pad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,52px);gap:8px;justify-content:center;margin-top:12px}
+  .pad button{border:1px solid var(--line);background:#182142;color:var(--ink);border-radius:12px;font-size:20px;cursor:pointer;line-height:1}
+  .pad button:active{background:#243061}
+  .pad .up{grid-column:2;grid-row:1}
+  .pad .left{grid-column:1;grid-row:2}
+  .pad .down{grid-column:2;grid-row:2}
+  .pad .right{grid-column:3;grid-row:2}
+  .foot{margin-top:12px;font-size:12px;color:var(--dim);line-height:1.7;text-align:center}
+  a{color:var(--mint)}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(10px);background:#1c2650;border:1px solid var(--line);color:var(--ink);padding:9px 14px;border-radius:10px;font-size:13px;max-width:88vw;text-align:center;opacity:0;pointer-events:none;transition:.2s;z-index:40}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  .crash{position:fixed;left:0;right:0;top:0;background:#5a1f2c;color:#ffe8ec;font-size:13px;padding:10px 14px;text-align:center;display:none;z-index:60;line-height:1.5}
+  .crash.on{display:block}
+</style>
+</head>
+<body>
+<div class="crash" id="crashBanner"></div>
+
+<div class="wrap">
+  <div class="hud">
+    <div class="brand">贪吃蛇<em>星球版</em></div>
+    <div class="chips">
+      <button class="chip on" id="btnSound" type="button">音效开</button>
+      <button class="chip" id="btnReset" type="button">重来</button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><span>分数</span><b id="sScore">0</b></div>
+    <div class="stat"><span>长度</span><b id="sLen">3</b></div>
+    <div class="stat"><span>本机最高</span><b id="sBest">0</b></div>
+  </div>
+
+  <div class="stage">
+    <canvas id="cv" width="360" height="360" aria-label="贪吃蛇游戏画面"></canvas>
+
+    <section class="veil" id="startScreen">
+      <div class="card">
+        <h2>贪吃蛇 · 星球版</h2>
+        <p>吃掉金色光点会变长，撞墙或撞到自己就结束。<br>方向键 / 滑动屏幕 / 下面四个按钮都能转向。</p>
+        <div class="btns"><button class="btn" id="btnStart" type="button">开始玩</button></div>
+      </div>
+    </section>
+
+    <section class="veil hide" id="endScreen">
+      <div class="card">
+        <h2 id="endTitle">这一局结束</h2>
+        <p id="endNote"></p>
+        <div class="big" id="endScore">0 分</div>
+        <div class="btns">
+          <button class="btn" id="btnShare" type="button">分享成绩</button>
+          <button class="btn ghost" id="btnAgain" type="button">再来一局</button>
+        </div>
+        <div class="shareBox" id="shareBox">
+          <div class="t">自动复制没成功，长按下面这一段手动复制：</div>
+          <div id="shareText"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="pad" id="pad">
+    <button class="up" type="button" data-dir="0">↑</button>
+    <button class="left" type="button" data-dir="3">←</button>
+    <button class="down" type="button" data-dir="2">↓</button>
+    <button class="right" type="button" data-dir="1">→</button>
+  </div>
+
+  <div class="foot">不用登录，打开就能玩。<a href="../index.html">回到星球游戏厅</a></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* 贪吃蛇 · 星球版
+ * 单文件小游戏：只用浏览器自带能力，不依赖任何外部资源。
+ */
+
+/* ========== 一、全局崩溃兜底：出错时顶部给一行中文提示，绝不白屏 ========== */
+function showCrash(text) {
+  try {
+    var bar = document.getElementById('crashBanner');
+    if (!bar) return;
+    bar.textContent = text;
+    bar.classList.add('on');
+  } catch (e) { /* 提示也失败就静默 */ }
+}
+window.onerror = function (msg, src, line, col, err) {
+  showCrash('出了点状况，刷新一下页面再来（' + ((err && err.message) ? err.message : msg) + '）');
+  return true;
+};
+window.addEventListener('unhandledrejection', function (ev) {
+  showCrash('出了点状况，刷新一下页面再来（异步任务没接住）');
+  try { ev.preventDefault(); } catch (e) { /* 忽略 */ }
+});
+
+/* ========== 二、提示条 / 存分 / 音效，全部 try-catch ========== */
+var toastTimer = null;
+function toast(text) {
+  try {
+    var t = document.getElementById('toast');
+    if (!t) return;
+    t.textContent = text;
+    t.classList.add('on');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('on'); }, 1800);
+  } catch (e) { /* 不影响玩法 */ }
+}
+
+var STORE_KEY = 'planet_snake_best_v1';
+function readBest() {
+  try {
+    var n = parseInt(window.localStorage.getItem(STORE_KEY), 10);
+    return (isFinite(n) && n > 0) ? n : 0;
+  } catch (e) { return 0; }
+}
+function saveBest(score) {
+  try { if (score > readBest()) window.localStorage.setItem(STORE_KEY, String(score)); }
+  catch (e) { /* 存不下不影响这一局 */ }
+}
+
+var soundOn = true, audioCtx = null;
+function beep(freq, ms) {
+  if (!soundOn) return;
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
+    var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = freq;
+    gain.gain.value = 0.04;
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    var t0 = audioCtx.currentTime;
+    osc.start(t0); osc.stop(t0 + (ms || 60) / 1000);
+  } catch (e) { /* 单个音效失败不影响玩其它 */ }
+}
+
+/* ========== 三、游戏本体 ========== */
+var CELL = 20;                     /* 每格 20 像素，画布 18×18 格 */
+var COLS = 18, ROWS = 18;
+var canvas = document.getElementById('cv');
+var ctx = canvas.getContext('2d');
+
+var game = {
+  running: false, over: false,
+  score: 0,
+  snake: [],           /* 蛇身格子，头部在最前面 */
+  dir: 1,              /* 0 上 1 右 2 下 3 左 */
+  nextDir: 1,
+  food: { x: 5, y: 5 },
+  timer: 0,
+  speed: 190          /* 毫秒一步，吃到光点会略快一点，但有下限 */
+};
+
+function startGame() {
+  game.running = true;
+  game.over = false;
+  game.score = 0;
+  game.speed = 190;
+  game.snake = [{ x: 6, y: 9 }, { x: 5, y: 9 }, { x: 4, y: 9 }];
+  game.dir = 1;
+  game.nextDir = 1;
+  placeFood();
+  try {
+    document.getElementById('startScreen').classList.add('hide');
+    document.getElementById('endScreen').classList.add('hide');
+    document.getElementById('shareBox').classList.remove('on');
+  } catch (e) { /* 忽略 */ }
+  syncHud();
+}
+
+function placeFood() {
+  /* 找一个没被蛇占住的格子放光点，最多试 200 次，避免死循环 */
+  for (var i = 0; i < 200; i++) {
+    var x = Math.floor(Math.random() * COLS);
+    var y = Math.floor(Math.random() * ROWS);
+    var busy = false;
+    for (var j = 0; j < game.snake.length; j++) {
+      if (game.snake[j].x === x && game.snake[j].y === y) { busy = true; break; }
+    }
+    if (!busy) { game.food.x = x; game.food.y = y; return; }
+  }
+  game.food.x = 0; game.food.y = 0;
+}
+
+function syncHud() {
+  try {
+    document.getElementById('sScore').textContent = String(game.score);
+    document.getElementById('sLen').textContent = String(game.snake.length);
+    document.getElementById('sBest').textContent = String(readBest());
+  } catch (e) { /* HUD 失败不影响画面 */ }
+}
+
+function turn(d) {
+  if (!game.running) return;
+  /* 不能 180 度掉头，否则立刻撞自己 */
+  if ((game.dir + 2) % 4 === d) return;
+  game.nextDir = d;
+}
+
+function stepSnake() {
+  game.dir = game.nextDir;
+  var head = game.snake[0];
+  var nx = head.x, ny = head.y;
+  if (game.dir === 0) ny -= 1;
+  else if (game.dir === 1) nx += 1;
+  else if (game.dir === 2) ny += 1;
+  else nx -= 1;
+
+  /* 撞墙 */
+  if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) { endGame('撞到墙了'); return; }
+  /* 撞自己（尾巴那一格不算，因为尾巴会先移走） */
+  for (var i = 0; i < game.snake.length - 1; i++) {
+    if (game.snake[i].x === nx && game.snake[i].y === ny) { endGame('撞到自己了'); return; }
+  }
+
+  game.snake.unshift({ x: nx, y: ny });
+
+  if (nx === game.food.x && ny === game.food.y) {
+    game.score += 10;
+    beep(760, 70);
+    if (game.speed > 110) game.speed -= 6;
+    placeFood();
+  } else {
+    game.snake.pop();
+  }
+  syncHud();
+}
+
+function endGame(reason) {
+  game.running = false;
+  game.over = true;
+  saveBest(game.score);
+  var best = readBest();
+  try {
+    document.getElementById('endTitle').textContent = '这一局结束';
+    document.getElementById('endNote').textContent = reason + '，本局长度 ' + game.snake.length + ' 格'
+      + (best > 0 ? '，本机最高 ' + best + ' 分。' : '。');
+    document.getElementById('endScore').textContent = String(game.score) + ' 分';
+    document.getElementById('shareBox').classList.remove('on');
+    document.getElementById('endScreen').classList.remove('hide');
+  } catch (e) { toast('结算页没弹出来，刷新一下页面再来'); }
+  beep(200, 260);
+}
+
+/* ---- 分享：四级降级，失败一定有中文提示 ---- */
+function shareResult() {
+  var text = '我在「贪吃蛇·星球版」吃了 ' + game.score + ' 分，蛇长 ' + game.snake.length + ' 格，你来试试？' + location.href;
+  try {
+    if (navigator && typeof navigator.share === 'function') {
+      navigator.share({ title: '贪吃蛇 · 星球版', text: text }).then(function () {
+        toast('已调起分享');
+      }).catch(function () { copyFallback(text); });
+      return;
+    }
+  } catch (e) { /* 掉到下一级 */ }
+  copyFallback(text);
+}
+
+function copyFallback(text) {
+  try {
+    if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).then(function () {
+        toast('成绩已复制，去粘贴给朋友');
+      }).catch(function () { legacyCopy(text); });
+      return;
+    }
+  } catch (e) { /* 掉到下一级 */ }
+  legacyCopy(text);
+}
+
+function legacyCopy(text) {
+  try {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = document.execCommand && document.execCommand('copy');
+    document.body.removeChild(ta);
+    if (ok) { toast('成绩已复制，去粘贴给朋友'); return; }
+    throw new Error('execCommand 不支持');
+  } catch (e) {
+    try {
+      document.getElementById('shareText').textContent = text;
+      document.getElementById('shareBox').classList.add('on');
+      toast('没能自动复制，请长按下面那段文字手动复制');
+    } catch (e2) {
+      toast('这台浏览器不支持分享，你可以手动把分数告诉朋友');
+    }
+  }
+}
+
+/* ---- 输入：键盘 / 滑动 / 方向按钮 ---- */
+try {
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') turn(0);
+    else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') turn(1);
+    else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') turn(2);
+    else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') turn(3);
+  });
+
+  var touchStart = null;
+  canvas.addEventListener('touchstart', function (e) {
+    if (e.touches && e.touches[0]) touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  }, { passive: true });
+  canvas.addEventListener('touchend', function (e) {
+    if (!touchStart || !e.changedTouches || !e.changedTouches[0]) return;
+    var dx = e.changedTouches[0].clientX - touchStart.x;
+    var dy = e.changedTouches[0].clientY - touchStart.y;
+    if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return;
+    if (Math.abs(dx) > Math.abs(dy)) turn(dx > 0 ? 1 : 3);
+    else turn(dy > 0 ? 2 : 0);
+    touchStart = null;
+  }, { passive: true });
+
+  document.getElementById('pad').addEventListener('click', function (e) {
+    var b = e.target;
+    if (!b || !b.getAttribute) return;
+    var d = b.getAttribute('data-dir');
+    if (d === null) return;
+    turn(parseInt(d, 10));
+    if (!game.running && !game.over) startGame();
+  });
+
+  document.getElementById('btnStart').addEventListener('click', startGame);
+  document.getElementById('btnAgain').addEventListener('click', startGame);
+  document.getElementById('btnReset').addEventListener('click', startGame);
+  document.getElementById('btnShare').addEventListener('click', shareResult);
+  document.getElementById('btnSound').addEventListener('click', function () {
+    soundOn = !soundOn;
+    this.textContent = soundOn ? '音效开' : '音效关';
+    this.classList.toggle('on', soundOn);
+    if (soundOn) beep(600, 50);
+  });
+} catch (e) { /* 输入绑定失败就退化为只用按钮，不崩 */ }
+
+/* ---- 绘制 ---- */
+function draw() {
+  ctx.fillStyle = '#101733';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  /* 网格底纹 */
+  ctx.strokeStyle = 'rgba(58,82,143,.35)';
+  ctx.lineWidth = 1;
+  for (var i = 1; i < COLS; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * CELL + .5, 0);
+    ctx.lineTo(i * CELL + .5, canvas.height);
+    ctx.stroke();
+  }
+  for (var k = 1; k < ROWS; k++) {
+    ctx.beginPath();
+    ctx.moveTo(0, k * CELL + .5);
+    ctx.lineTo(canvas.width, k * CELL + .5);
+    ctx.stroke();
+  }
+
+  /* 光点 */
+  ctx.fillStyle = '#ffd79a';
+  ctx.beginPath();
+  ctx.arc(game.food.x * CELL + CELL / 2, game.food.y * CELL + CELL / 2, CELL / 2 - 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  /* 蛇身：头亮，往后渐暗 */
+  for (var j = game.snake.length - 1; j >= 0; j--) {
+    var seg = game.snake[j];
+    var t = j / Math.max(1, game.snake.length - 1);
+    ctx.fillStyle = j === 0 ? '#7fe3c4' : 'rgba(127,227,196,' + (0.82 - t * 0.5).toFixed(3) + ')';
+    ctx.fillRect(seg.x * CELL + 2, seg.y * CELL + 2, CELL - 4, CELL - 4);
+  }
+  /* 蛇眼 */
+  if (game.snake.length > 0) {
+    var h = game.snake[0];
+    ctx.fillStyle = '#0b2018';
+    var ex = h.x * CELL + (game.dir === 3 ? 6 : (game.dir === 1 ? 13 : 8));
+    var ey = h.y * CELL + (game.dir === 0 ? 6 : (game.dir === 2 ? 13 : 8));
+    ctx.fillRect(ex, ey, 3, 3);
+  }
+}
+
+var lastTick = 0;
+function loop(ts) {
+  try {
+    if (!lastTick) lastTick = ts;
+    if (game.running && ts - lastTick >= game.speed) {
+      lastTick = ts;
+      stepSnake();
+    }
+    draw();
+    window.requestAnimationFrame(loop);
+  } catch (e) {
+    showCrash('出了点状况，刷新一下页面再来（' + ((e && e.message) ? e.message : '画面中断') + '）');
+  }
+}
+
+/* 首屏先把空场画出来 */
+game.snake = [{ x: 6, y: 9 }, { x: 5, y: 9 }, { x: 4, y: 9 }];
+draw();
+syncHud();
+window.requestAnimationFrame(loop);
+</script>
+</body>
+</html>

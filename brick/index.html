@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1220">
+<meta name="description" content="打砖块·星球版：拖动球拍接住小球，把砖块全部敲掉。手机电脑都能玩，不用登录。">
+<title>打砖块 · 星球版</title>
+<style>
+  :root{
+    --bg:#0e1220; --panel:#182142; --line:#2a3a68; --ink:#eaf0ff; --dim:#8fa4d4;
+    --mint:#7fe3c4; --gold:#ffd79a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}
+  body{min-height:100vh;overflow-x:hidden}
+  .wrap{max-width:460px;margin:0 auto;padding:12px 12px 20px}
+  .hud{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+  .brand{display:flex;align-items:baseline;gap:6px;font-weight:700;font-size:16px}
+  .brand em{font-style:normal;font-size:12px;color:var(--mint);font-weight:600}
+  .chips{display:flex;gap:6px}
+  .chip{border:1px solid var(--line);background:#131a34;color:var(--dim);border-radius:999px;
+    padding:7px 11px;font-size:12px;cursor:pointer;line-height:1}
+  .chip:active{transform:scale(.97)}
+  .chips .on{color:var(--ink);border-color:#3a528f}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+  .stat span{display:block;font-size:11px;color:var(--dim)}
+  .stat b{display:block;font-size:19px;margin-top:2px;font-variant-numeric:tabular-nums}
+  .stage{position:relative;background:#101733;border:1px solid var(--line);border-radius:14px;
+    overflow:hidden;touch-action:none}
+  canvas{display:block;width:100%;height:auto}
+  .stage .tip{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:12px;
+    color:var(--dim);pointer-events:none}
+  .veil{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    background:rgba(9,13,30,.9);padding:16px;text-align:center}
+  .veil.hide{display:none}
+  .veil .card{max-width:320px;width:100%}
+  .veil h2{margin:0 0 8px;font-size:20px}
+  .veil p{margin:0 0 14px;font-size:13px;color:var(--dim);line-height:1.65}
+  .veil .big{font-size:28px;font-weight:800;color:var(--gold);margin:2px 0 12px;
+    font-variant-numeric:tabular-nums}
+  .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .btn{border:0;border-radius:999px;padding:11px 20px;font-size:14px;font-weight:700;cursor:pointer;
+    background:var(--mint);color:#0b2018}
+  .btn.ghost{background:#1c2650;color:var(--ink);border:1px solid var(--line)}
+  .btn:active{transform:scale(.98)}
+  .shareBox{display:none;margin:12px auto 0;max-width:320px;background:#131a34;border:1px solid var(--line);
+    border-radius:12px;padding:10px;font-size:12px;color:var(--ink);word-break:break-all;text-align:left}
+  .shareBox.on{display:block}
+  .shareBox .t{color:var(--dim);margin-bottom:6px}
+  .foot{margin-top:12px;font-size:12px;color:var(--dim);line-height:1.7;text-align:center}
+  a{color:var(--mint)}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(10px);
+    background:#1c2650;border:1px solid var(--line);color:var(--ink);padding:9px 14px;border-radius:10px;
+    font-size:13px;max-width:88vw;text-align:center;opacity:0;pointer-events:none;transition:.2s;z-index:40}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  .crash{position:fixed;left:0;right:0;top:0;background:#5a1f2c;color:#ffe8ec;font-size:13px;
+    padding:10px 14px;text-align:center;display:none;z-index:60;line-height:1.5}
+  .crash.on{display:block}
+</style>
+</head>
+<body>
+<div class="crash" id="crashBanner"></div>
+
+<div class="wrap">
+  <div class="hud">
+    <div class="brand">打砖块<em>星球版</em></div>
+    <div class="chips">
+      <button class="chip on" id="btnSound" type="button">音效开</button>
+      <button class="chip" id="btnReset" type="button">重来</button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><span>分数</span><b id="sScore">0</b></div>
+    <div class="stat"><span>剩余砖块</span><b id="sBrick">0</b></div>
+    <div class="stat"><span>命数</span><b id="sLife">3</b></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="cv" width="360" height="540" aria-label="打砖块游戏画面"></canvas>
+    <div class="tip" id="tip">拖动球拍，接住小球</div>
+
+    <section class="veil" id="startScreen">
+      <div class="card">
+        <h2>打砖块 · 星球版</h2>
+        <p>左右拖动屏幕底部移动球拍，接住小球反弹，把上面的砖块全部敲掉。<br>电脑用方向键，手机直接拖动。</p>
+        <div class="btns"><button class="btn" id="btnStart" type="button">开始玩</button></div>
+      </div>
+    </section>
+
+    <section class="veil hide" id="endScreen">
+      <div class="card">
+        <h2 id="endTitle">结算</h2>
+        <p id="endNote"></p>
+        <div class="big" id="endScore">0 分</div>
+        <div class="btns">
+          <button class="btn" id="btnShare" type="button">分享成绩</button>
+          <button class="btn ghost" id="btnAgain" type="button">再来一局</button>
+        </div>
+        <div class="shareBox" id="shareBox">
+          <div class="t">自动复制没成功，长按下面这一段手动复制：</div>
+          <div id="shareText"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="foot">不用登录，打开就能玩。<a href="../index.html">回到星球游戏厅</a></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* 打砖块 · 星球版
+ * 单文件小游戏：只用浏览器自带的画布与音效能力，不依赖任何外部资源。
+ */
+
+/* ========== 一、全局崩溃兜底：出错时页面顶部给一行中文提示，绝不白屏 ========== */
+function showCrash(text) {
+  try {
+    var bar = document.getElementById('crashBanner');
+    if (!bar) return;
+    bar.textContent = text;
+    bar.classList.add('on');
+  } catch (e) { /* 连提示都失败就静默，避免二次崩溃 */ }
+}
+
+window.onerror = function (msg, src, line, col, err) {
+  var detail = (err && err.message) ? err.message : msg;
+  showCrash('出了点状况，刷新一下页面再来（' + detail + '）');
+  return true;
+};
+
+window.addEventListener('unhandledrejection', function (ev) {
+  showCrash('出了点状况，刷新一下页面再来（异步任务没接住）');
+  try { ev.preventDefault(); } catch (e) { /* 忽略 */ }
+});
+
+/* ========== 二、小工具：提示条 / 本机最高分 / 音效，全部 try-catch 兜住 ========== */
+var toastTimer = null;
+function toast(text) {
+  try {
+    var t = document.getElementById('toast');
+    if (!t) return;
+    t.textContent = text;
+    t.classList.add('on');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('on'); }, 1800);
+  } catch (e) { /* 提示失败不影响玩法 */ }
+}
+
+var STORE_KEY = 'planet_brick_best_v1';
+function readBest() {
+  try {
+    var raw = window.localStorage.getItem(STORE_KEY);
+    var n = parseInt(raw, 10);
+    return (isFinite(n) && n > 0) ? n : 0;
+  } catch (e) { return 0; }  /* 隐私模式或存储被禁用时按 0 分处理 */
+}
+function saveBest(score) {
+  try {
+    if (score > readBest()) window.localStorage.setItem(STORE_KEY, String(score));
+  } catch (e) { /* 存不下只影响记录，不影响这一局 */ }
+}
+
+var soundOn = true;
+var audioCtx = null;
+function beep(freq, ms) {
+  if (!soundOn) return;
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
+    var osc = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    gain.gain.value = 0.05;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    var t0 = audioCtx.currentTime;
+    osc.start(t0);
+    osc.stop(t0 + (ms || 80) / 1000);
+  } catch (e) { /* 单个音效失败不影响玩其它 */ }
+}
+
+/* ========== 三、游戏本体 ========== */
+var W = 360, H = 540;
+var canvas = document.getElementById('cv');
+var ctx = canvas.getContext('2d');
+
+var PADDLE_W = 84, PADDLE_H = 11, PADDLE_Y = H - 46;
+var BALL_R = 7;
+var ROWS = 5, COLS = 7, GAP = 4, BRICK_H = 18, TOP_PAD = 46, SIDE_PAD = 14;
+var COLORS = ['#ffd79a', '#7fe3c4', '#8fb8ff', '#a78bfa', '#ff8ea3'];
+
+var game = {
+  running: false,
+  over: false,
+  score: 0,
+  lives: 3,
+  paddleX: (W - PADDLE_W) / 2,
+  ball: { x: W / 2, y: PADDLE_Y - BALL_R - 1, vx: 0, vy: 0, stuck: true },
+  bricks: []
+};
+
+function buildBricks() {
+  game.bricks = [];
+  var usable = W - SIDE_PAD * 2;
+  var bw = (usable - GAP * (COLS - 1)) / COLS;
+  for (var r = 0; r < ROWS; r++) {
+    for (var c = 0; c < COLS; c++) {
+      game.bricks.push({
+        x: SIDE_PAD + c * (bw + GAP),
+        y: TOP_PAD + r * (BRICK_H + GAP),
+        w: bw,
+        h: BRICK_H,
+        color: COLORS[r % COLORS.length],
+        alive: true,
+        hp: (r === 0 ? 2 : 1)   /* 最上面一排要敲两下 */
+      });
+    }
+  }
+}
+
+function countAlive() {
+  var n = 0;
+  for (var i = 0; i < game.bricks.length; i++) if (game.bricks[i].alive) n++;
+  return n;
+}
+
+function resetBall() {
+  game.ball.stuck = true;
+  game.ball.x = game.paddleX + PADDLE_W / 2;
+  game.ball.y = PADDLE_Y - BALL_R - 1;
+  game.ball.vx = 0;
+  game.ball.vy = 0;
+}
+
+function launchBall() {
+  if (!game.ball.stuck || !game.running) return;
+  game.ball.stuck = false;
+  game.ball.vy = -6.4;
+  game.ball.vx = (Math.random() < 0.5 ? -1 : 1) * 2.6;
+  beep(520, 70);
+}
+
+function syncHud() {
+  try {
+    document.getElementById('sScore').textContent = String(game.score);
+    document.getElementById('sBrick').textContent = String(countAlive());
+    document.getElementById('sLife').textContent = String(game.lives);
+  } catch (e) { /* HUD 失败不影响画面 */ }
+}
+
+function startGame() {
+  game.running = true;
+  game.over = false;
+  game.score = 0;
+  game.lives = 3;
+  game.paddleX = (W - PADDLE_W) / 2;
+  buildBricks();
+  resetBall();
+  try {
+    document.getElementById('startScreen').classList.add('hide');
+    document.getElementById('endScreen').classList.add('hide');
+    document.getElementById('shareBox').classList.remove('on');
+    document.getElementById('tip').textContent = '拖动球拍，接住小球';
+  } catch (e) { /* 忽略 */ }
+  syncHud();
+}
+
+function endGame(win) {
+  game.running = false;
+  game.over = true;
+  saveBest(game.score);
+  var best = readBest();
+  try {
+    document.getElementById('endTitle').textContent = win ? '砖块全清 · 通关' : '这一局结束';
+    document.getElementById('endNote').textContent = win
+      ? '砖块全部敲掉了' + (best > 0 ? '，本机最高 ' + best + ' 分。' : '。')
+      : '命数用完了' + (best > 0 ? '，本机最高 ' + best + ' 分。' : '。');
+    document.getElementById('endScore').textContent = String(game.score) + ' 分';
+    document.getElementById('shareBox').classList.remove('on');
+    document.getElementById('endScreen').classList.remove('hide');
+    document.getElementById('tip').textContent = '本局 ' + game.score + ' 分';
+  } catch (e) {
+    toast('结算页没弹出来，刷新一下页面再来');
+  }
+  beep(win ? 900 : 220, 260);
+}
+
+/* ---- 分享：四级降级，复制失败一定给中文提示，不静默 ---- */
+function shareResult() {
+  var text = '我在「打砖块·星球版」打了 ' + game.score + ' 分，你来试试？' + location.href;
+  /* 一级：系统分享面板（手机上常见） */
+  try {
+    if (navigator && typeof navigator.share === 'function') {
+      navigator.share({ title: '打砖块 · 星球版', text: text }).then(function () {
+        toast('已调起分享');
+      }).catch(function () {
+        copyFallback(text);
+      });
+      return;
+    }
+  } catch (e) { /* 掉到下一级 */ }
+
+  copyFallback(text);
+}
+
+function copyFallback(text) {
+  /* 二级：剪贴板接口 */
+  try {
+    if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).then(function () {
+        toast('成绩已复制，去粘贴给朋友');
+      }).catch(function () {
+        legacyCopy(text);
+      });
+      return;
+    }
+  } catch (e) { /* 掉到下一级 */ }
+
+  legacyCopy(text);
+}
+
+function legacyCopy(text) {
+  /* 三级：老式选中复制 */
+  try {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = document.execCommand && document.execCommand('copy');
+    document.body.removeChild(ta);
+    if (ok) {
+      toast('成绩已复制，去粘贴给朋友');
+      return;
+    }
+    throw new Error('execCommand 不支持');
+  } catch (e) {
+    /* 四级：什么都不行，就把文字摆出来让人手动复制，并明说 */
+    try {
+      document.getElementById('shareText').textContent = text;
+      document.getElementById('shareBox').classList.add('on');
+      toast('没能自动复制，请长按下面那段文字手动复制');
+    } catch (e2) {
+      toast('这台浏览器不支持分享，你可以手动把分数告诉朋友');
+    }
+  }
+}
+
+/* ---- 输入：鼠标 / 触摸 / 方向键 ---- */
+function movePaddleTo(clientX) {
+  try {
+    var rect = canvas.getBoundingClientRect();
+    var scale = W / (rect.width || W);
+    var x = (clientX - rect.left) * scale - PADDLE_W / 2;
+    game.paddleX = Math.max(0, Math.min(W - PADDLE_W, x));
+    if (game.ball.stuck) {
+      game.ball.x = game.paddleX + PADDLE_W / 2;
+      game.ball.y = PADDLE_Y - BALL_R - 1;
+    }
+  } catch (e) { /* 定位失败就保持原位 */ }
+}
+
+var stage = document.getElementById('stage');
+function onPointer(e) {
+  var pt = e.touches ? e.touches[0] : e;
+  if (!pt) return;
+  movePaddleTo(pt.clientX);
+}
+try {
+  stage.addEventListener('pointermove', onPointer, { passive: true });
+  stage.addEventListener('pointerdown', onPointer, { passive: true });
+  stage.addEventListener('touchmove', onPointer, { passive: true });
+  stage.addEventListener('touchstart', onPointer, { passive: true });
+  stage.addEventListener('click', function () { if (game.running) launchBall(); });
+  window.addEventListener('keydown', function (e) {
+    if (!game.running) return;
+    var step = 26;
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') game.paddleX = Math.max(0, game.paddleX - step);
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+      game.paddleX = Math.min(W - PADDLE_W, game.paddleX + step);
+    }
+    if (game.ball.stuck) { game.ball.x = game.paddleX + PADDLE_W / 2; }
+    if (e.key === ' ' && game.ball.stuck) { launchBall(); e.preventDefault(); }
+  });
+} catch (e) { /* 输入绑定失败就退化为固定球拍，不崩 */ }
+
+/* ---- 物理与绘制 ---- */
+function hitBrick(ball) {
+  for (var i = 0; i < game.bricks.length; i++) {
+    var b = game.bricks[i];
+    if (!b.alive) continue;
+    if (ball.x + BALL_R < b.x || ball.x - BALL_R > b.x + b.w) continue;
+    if (ball.y + BALL_R < b.y || ball.y - BALL_R > b.y + b.h) continue;
+
+    /* 判断从哪一侧撞进来：比较上下与左右的重叠深度 */
+    var overlapX = (ball.x < b.x + b.w / 2)
+      ? (ball.x + BALL_R - b.x)
+      : (b.x + b.w - (ball.x - BALL_R));
+    var overlapY = (ball.y < b.y + b.h / 2)
+      ? (ball.y + BALL_R - b.y)
+      : (b.y + b.h - (ball.y - BALL_R));
+
+    if (overlapX < overlapY) {
+      ball.vx = -ball.vx;
+    } else {
+      ball.vy = -ball.vy;
+    }
+
+    b.hp -= 1;
+    if (b.hp <= 0) {
+      b.alive = false;
+      game.score += 20;
+      beep(660, 60);
+    } else {
+      game.score += 5;
+      beep(420, 50);
+    }
+    syncHud();
+    if (countAlive() === 0) endGame(true);
+    return;
+  }
+}
+
+function step() {
+  var ball = game.ball;
+
+  if (!ball.stuck) {
+    ball.x += ball.vx;
+    ball.y += ball.vy;
+
+    /* 左右墙 */
+    if (ball.x - BALL_R < 0) { ball.x = BALL_R; ball.vx = Math.abs(ball.vx); beep(380, 40); }
+    if (ball.x + BALL_R > W) { ball.x = W - BALL_R; ball.vx = -Math.abs(ball.vx); beep(380, 40); }
+    /* 顶墙 */
+    if (ball.y - BALL_R < 0) { ball.y = BALL_R; ball.vy = Math.abs(ball.vy); beep(380, 40); }
+
+    /* 球拍 */
+    if (ball.vy > 0 && ball.y + BALL_R >= PADDLE_Y && ball.y - BALL_R <= PADDLE_Y + PADDLE_H) {
+      if (ball.x >= game.paddleX - BALL_R && ball.x <= game.paddleX + PADDLE_W + BALL_R) {
+        var rel = (ball.x - (game.paddleX + PADDLE_W / 2)) / (PADDLE_W / 2);
+        rel = Math.max(-1, Math.min(1, rel));
+        ball.vy = -Math.abs(ball.vy);
+        ball.vx = rel * 5.2;
+        ball.y = PADDLE_Y - BALL_R;
+        beep(560, 60);
+      }
+    }
+
+    /* 砖块 */
+    hitBrick(ball);
+    if (game.over) return;
+
+    /* 掉出底部 */
+    if (ball.y - BALL_R > H) {
+      game.lives -= 1;
+      syncHud();
+      beep(200, 220);
+      if (game.lives <= 0) { endGame(false); return; }
+      resetBall();
+    }
+  }
+
+  draw();
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function draw() {
+  /* 背景：深色星空 */
+  ctx.fillStyle = '#101733';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,215,154,.55)';
+  var dots = [[42, 22], [120, 12], [210, 26], [300, 16], [338, 38], [64, 500], [150, 514], [286, 508], [24, 300], [340, 260]];
+  for (var i = 0; i < dots.length; i++) {
+    ctx.fillRect(dots[i][0], dots[i][1], 1.6, 1.6);
+  }
+
+  /* 砖块 */
+  for (var j = 0; j < game.bricks.length; j++) {
+    var b = game.bricks[j];
+    if (!b.alive) continue;
+    ctx.globalAlpha = b.hp > 1 ? 1 : 0.82;
+    ctx.fillStyle = b.color;
+    roundRect(b.x, b.y, b.w, b.h, 5);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  /* 球拍 */
+  ctx.fillStyle = '#7fe3c4';
+  roundRect(game.paddleX, PADDLE_Y, PADDLE_W, PADDLE_H, 6);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.18)';
+  roundRect(game.paddleX + 8, PADDLE_Y + 3, PADDLE_W - 16, 2, 1);
+  ctx.fill();
+
+  /* 小球 */
+  ctx.beginPath();
+  ctx.arc(game.ball.x, game.ball.y, BALL_R, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff6e4';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,215,154,.8)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+var lastTs = 0, acc = 0, rafId = 0;
+function loop(ts) {
+  try {
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(48, ts - lastTs);
+    lastTs = ts;
+    acc += dt;
+    /* 固定步长推进，手机上也不飘 */
+    while (acc >= 16) {
+      if (game.running) step();
+      acc -= 16;
+    }
+    if (!game.running) draw();
+    rafId = window.requestAnimationFrame(loop);
+  } catch (e) {
+    showCrash('出了点状况，刷新一下页面再来（' + (e && e.message ? e.message : '画面中断') + '）');
+  }
+}
+
+/* ---- 按钮与开关 ---- */
+try {
+  document.getElementById('btnStart').addEventListener('click', startGame);
+  document.getElementById('btnAgain').addEventListener('click', startGame);
+  document.getElementById('btnReset').addEventListener('click', startGame);
+  document.getElementById('btnShare').addEventListener('click', shareResult);
+  document.getElementById('btnSound').addEventListener('click', function () {
+    soundOn = !soundOn;
+    this.textContent = soundOn ? '音效开' : '音效关';
+    this.classList.toggle('on', soundOn);
+    if (soundOn) beep(600, 60);
+  });
+} catch (e) { /* 按钮绑定失败不影响主流程 */ }
+
+/* 首屏：先把空场画出来，再等开始 */
+buildBricks();
+draw();
+syncHud();
+rafId = window.requestAnimationFrame(loop);
+</script>
+</body>
+</html>
