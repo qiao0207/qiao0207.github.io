@@ -99,6 +99,7 @@
         <div class="big" id="endScore">0 分</div>
         <div class="btns">
           <button class="btn" id="btnShare" type="button">分享成绩</button>
+          <button class="btn ghost" id="btnRevive" type="button" hidden>看广告 · 加一条命</button>
           <button class="btn ghost" id="btnAgain" type="button">再来一局</button>
         </div>
         <div class="shareBox" id="shareBox">
@@ -189,6 +190,110 @@ function beep(freq, ms) {
   } catch (e) { /* 单个音效失败不影响玩其它 */ }
 }
 
+/* ========== 二·五、激励视频广告位（微信小游戏流量主）
+ * 钱从哪来：微信小游戏流量主·激励视频。这里留的就是以后真正接钱的接口。
+ * 接法三步：
+ *   1) 打开微信小游戏后台 → 流量主 → 新建「激励视频」广告位，拿到广告位 ID（adunit-xxxxxx）；
+ *   2) 把下面的 adUnitId 换成那个 ID，并把 enabled 改成 true；
+ *   3) 小游戏里只要能拿到 wx.createRewardedVideoAd，本文件就会自己走真广告；
+ *      拿不到（网页版、没配 ID、广告拉取失败）一律走本地演示，绝不把玩家卡死。
+ * 每局最多给 1 次「看广告加一条命」，上限写在 maxPerRound 里。
+ * ========== */
+var AD_CONFIG = {
+  enabled: false,                 /* 配好广告位 ID 之后改成 true */
+  appId: 'wx0000000000000000',    /* 微信小游戏 AppID，注册下来后填这里 */
+  adUnitId: 'adunit-0000000000000000', /* 激励视频广告位 ID，填这里 */
+  maxPerRound: 1,                 /* 每局最多看几次激励视频 */
+  rewardLives: 1                  /* 看完一次加几条命 */
+};
+
+var adState = { usedThisRound: 0, loading: false };
+
+(function initAdSdk() {
+  /* 只有真·小游戏环境才有 wx；网页版没有，就当没有广告能力 */
+  try {
+    if (typeof wx !== 'undefined' && wx && typeof wx.createRewardedVideoAd === 'function') {
+      AD_CONFIG.hasSdk = true;
+    } else {
+      AD_CONFIG.hasSdk = false;
+    }
+  } catch (e) { AD_CONFIG.hasSdk = false; }
+})();
+
+function canShowAd() {
+  return adState.usedThisRound < (AD_CONFIG.maxPerRound || 0);
+}
+
+/* 统一入口：看完广告回调 onDone(true)，没看成回调 onDone(false)。 */
+function showRewardedVideo(onDone) {
+  onDone = onDone || function () {};
+  if (!canShowAd()) {
+    toast('这局已经用过一次了');
+    onDone(false);
+    return;
+  }
+  if (!AD_CONFIG.enabled || !AD_CONFIG.hasSdk) {
+    /* 没配广告位或不是小游戏环境：走本地演示，不把玩家卡在这儿 */
+    toast('广告位还没配好，这次直接送你一条命');
+    adState.usedThisRound++;
+    onDone(true);
+    return;
+  }
+  if (adState.loading) return;
+  adState.loading = true;
+  try {
+    var ad = wx.createRewardedVideoAd({ adUnitId: AD_CONFIG.adUnitId });
+    var settled = false;
+    function close(err, res) {
+      if (settled) return;
+      settled = true;
+      adState.loading = false;
+      /* res.isEnded 为 true 才算看完，中途关掉不给奖励 */
+      var finished = !err && res && res.isEnded !== false;
+      adState.usedThisRound++;
+      try { ad.offClose(close); } catch (e1) { /* 忽略 */ }
+      if (finished) { onDone(true); }
+      else { toast('广告没看完，这次没加成'); onDone(false); }
+    }
+    ad.onClose(close);
+    ad.show().catch(function () {
+      ad.load().then(function () { return ad.show(); }).catch(function () {
+        if (settled) return;
+        settled = true;
+        adState.loading = false;
+        toast('广告没拉起来，这次直接送你一条命');
+        adState.usedThisRound++;
+        onDone(true);
+      });
+    });
+  } catch (e) {
+    adState.loading = false;
+    toast('广告位出错了，这次直接送你一条命');
+    adState.usedThisRound++;
+    onDone(true);
+  }
+}
+
+/* 结算页「看广告 · 加一条命」：只在本局命数用光、且还有额度时出现 */
+function useRevive() {
+  var btn = document.getElementById('btnRevive');
+  if (btn) btn.disabled = true;
+  showRewardedVideo(function (ok) {
+    if (btn) btn.disabled = false;
+    if (!ok) return;
+    game.lives = (AD_CONFIG.rewardLives || 1);
+    game.over = false;
+    game.running = true;
+    try {
+      document.getElementById('endScreen').classList.add('hide');
+      document.getElementById('tip').textContent = '加了一条命，接着打';
+    } catch (e) { /* 忽略 */ }
+    resetBall();
+    syncHud();
+    toast('加了一条命，接着打');
+  });
+}
+
 /* ========== 三、游戏本体 ========== */
 var W = 360, H = 540;
 var canvas = document.getElementById('cv');
@@ -264,6 +369,8 @@ function startGame() {
   game.score = 0;
   game.lives = 3;
   game.paddleX = (W - PADDLE_W) / 2;
+  adState.usedThisRound = 0;   /* 新一局，激励视频额度重置 */
+  adState.loading = false;
   buildBricks();
   resetBall();
   try {
@@ -287,6 +394,13 @@ function endGame(win) {
       : '命数用完了' + (best > 0 ? '，本机最高 ' + best + ' 分。' : '。');
     document.getElementById('endScore').textContent = String(game.score) + ' 分';
     document.getElementById('shareBox').classList.remove('on');
+    /* 激励视频入口：没输（命用完）且本局还有额度时才给按钮 */
+    var rv = document.getElementById('btnRevive');
+    if (rv) {
+      var show = (!win) && canShowAd();
+      if (show) { rv.removeAttribute('hidden'); } else { rv.setAttribute('hidden', ''); }
+      rv.disabled = false;
+    }
     document.getElementById('endScreen').classList.remove('hide');
     document.getElementById('tip').textContent = '本局 ' + game.score + ' 分';
   } catch (e) {
@@ -553,6 +667,7 @@ try {
   document.getElementById('btnAgain').addEventListener('click', startGame);
   document.getElementById('btnReset').addEventListener('click', startGame);
   document.getElementById('btnShare').addEventListener('click', shareResult);
+  document.getElementById('btnRevive').addEventListener('click', useRevive);
   document.getElementById('btnSound').addEventListener('click', function () {
     soundOn = !soundOn;
     this.textContent = soundOn ? '音效开' : '音效关';
