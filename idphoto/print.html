@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>证照拍拍 · 证件照排版打印</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+body{background:#f5f7fa;min-height:100vh;padding:16px}
+.wrap{max-width:960px;margin:0 auto}
+h1{font-size:22px;color:#1a2233;text-align:center;margin:18px 0 6px}
+.sub{text-align:center;color:#7a8399;font-size:13px;margin-bottom:20px}
+.card{background:#fff;border-radius:14px;padding:20px;box-shadow:0 2px 12px rgba(20,40,80,.08);margin-bottom:16px}
+.upload{border:2px dashed #b9c4dc;border-radius:12px;padding:36px 20px;text-align:center;color:#7a8399;cursor:pointer}
+.upload:hover{border-color:#2563eb;color:#2563eb}
+.specs{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chip{padding:8px 14px;border:1px solid #dbe2ef;border-radius:20px;font-size:13px;cursor:pointer;color:#4a5568;background:#fff}
+.chip.sel{background:#2563eb;color:#fff;border-color:#2563eb}
+canvas{max-width:100%;border-radius:8px;display:block;margin:12px auto 0}
+.btn{display:inline-block;padding:10px 22px;border:none;border-radius:10px;font-size:15px;cursor:pointer;background:#16a34a;color:#fff}
+.btn:disabled{background:#c3cbe0;cursor:not-allowed}
+.row{display:flex;gap:12px;justify-content:center;margin-top:14px}
+.tip{color:#7a8399;font-size:13px;line-height:1.7;margin-top:10px}
+.foot{text-align:center;color:#a5adc0;font-size:12px;margin:24px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🪪 证照拍拍 · 排版打印</h1>
+  <div class="sub">上传已换好底色的证件照 → 自动排满 6 寸相纸 → 下载后直接拿去打印。全程浏览器本地处理。</div>
+  <div class="card">
+    <label class="upload">📷 点击选择证件照（最好是已换好底色的成品照）<input type="file" id="file" accept="image/*" hidden></label>
+    <div class="specs">
+      <div class="chip sel" data-w="295" data-h="413">一寸 295×413</div>
+      <div class="chip" data-w="413" data-h="579">二寸 413×579</div>
+    </div>
+    <canvas id="cv"></canvas>
+    <div class="row">
+      <button class="btn" id="dl" disabled>⬇️ 下载 6 寸排版图</button>
+    </div>
+    <p class="tip">6 寸相纸＝1800×1200 像素（300dpi）；一寸排 8 张、二寸排 4 张，自动留裁切间距。打印时选「无边距、原图尺寸」即可。</p>
+  </div>
+  <div class="foot">证照拍拍 © AI公司·工具小程序小队 · 本地处理 · 图片不出你的设备</div>
+</div>
+<script>
+let img=null, spec={w:295,h:413};
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const file=document.getElementById('file');
+file.addEventListener('change',e=>{ if(e.target.files[0]) load(e.target.files[0]); });
+function load(f){ const i=new Image(); i.onload=()=>{img=i; draw();}; i.src=URL.createObjectURL(f); }
+document.querySelectorAll('.chip').forEach(el=>el.addEventListener('click',()=>{
+  document.querySelectorAll('.chip').forEach(x=>x.classList.remove('sel'));
+  el.classList.add('sel'); spec={w:+el.dataset.w,h:+el.dataset.h}; if(img) draw();
+}));
+function draw(){
+  const PW=1800, PH=1200, gap=20;
+  cv.width=PW; cv.height=PH;
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,PW,PH);
+  let cols,rows;
+  if(spec.w===295){ cols=5; rows=2; } else { cols=3; rows=2; }
+  // 自适应：按照片宽高比在格内 contain
+  const cellW=(PW-(cols+1)*gap)/cols, cellH=(PH-(rows+1)*gap)/rows;
+  const s=Math.min(cellW/spec.w, cellH/spec.h);
+  const w=spec.w*s, h=spec.h*s;
+  for(let r=0;r<rows;r++) for(let c=0;c<cols;c++){
+    ctx.drawImage(img, gap+c*(cellW+gap)+(cellW-w)/2, gap+r*(cellH+gap)+(cellH-h)/2, w, h);
+  }
+  document.getElementById('dl').disabled=false;
+}
+document.getElementById('dl').addEventListener('click',()=>{
+  const a=document.createElement('a');
+  a.download='证照拍拍-6寸排版-'+spec.w+'x'+spec.h+'.png';
+  a.href=cv.toDataURL('image/png'); a.click();
+});
+</script>
+</body>
+</html>
