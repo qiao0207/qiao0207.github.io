@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>证照拍拍 · 证件照底色替换器</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+body{background:#f5f7fa;min-height:100vh;padding:16px}
+.wrap{max-width:960px;margin:0 auto}
+h1{font-size:22px;color:#1a2233;text-align:center;margin:18px 0 6px}
+.sub{text-align:center;color:#7a8399;font-size:13px;margin-bottom:20px}
+.card{background:#fff;border-radius:14px;padding:20px;box-shadow:0 2px 12px rgba(20,40,80,.08);margin-bottom:16px}
+.tip{color:#7a8399;font-size:13px;line-height:1.7}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px}
+.colors{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.swatch{width:44px;height:44px;border-radius:10px;border:3px solid #e3e8f0;cursor:pointer;position:relative}
+.swatch.sel{border-color:#2563eb;transform:scale(1.08)}
+.swatch span{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:11px;color:#7a8399;white-space:nowrap}
+#picker{width:44px;height:44px;border:none;background:none;cursor:pointer}
+canvas{max-width:100%;border-radius:8px;display:block;margin:0 auto}
+.btn{display:inline-block;padding:10px 22px;border:none;border-radius:10px;font-size:15px;cursor:pointer;background:#2563eb;color:#fff}
+.btn:disabled{background:#c3cbe0;cursor:not-allowed}
+.btn.green{background:#16a34a}
+.specs{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:8px 14px;border:1px solid #dbe2ef;border-radius:20px;font-size:13px;cursor:pointer;color:#4a5568;background:#fff}
+.chip.sel{background:#2563eb;color:#fff;border-color:#2563eb}
+#fileInput{display:none}
+.upload{border:2px dashed #b9c4dc;border-radius:12px;padding:36px 20px;text-align:center;color:#7a8399;cursor:pointer;transition:.2s}
+.upload:hover{border-color:#2563eb;color:#2563eb}
+.status{text-align:center;color:#16a34a;font-size:13px;margin-top:10px;min-height:18px}
+.foot{text-align:center;color:#a5adc0;font-size:12px;margin:24px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🪪 证照拍拍 · 底色替换器</h1>
+  <div class="sub">上传照片 → 自动抠人像 → 一键换底色 → 下载标准证件照。全程在你的浏览器本地处理，照片不上传服务器。</div>
+
+  <div class="card">
+    <label class="upload" id="dropZone">📷 点击选择照片（JPG/PNG，人像清晰效果最佳）<input type="file" id="fileInput" accept="image/*"></label>
+    <div class="row">
+      <div class="specs" id="specs">
+        <div class="chip" data-w="295" data-h="413">一寸 295×413</div>
+        <div class="chip sel" data-w="413" data-h="579">二寸 413×579</div>
+        <div class="chip" data-w="358" data-h="441">社保 358×441</div>
+      </div>
+    </div>
+    <div class="row colors">
+      <div class="swatch sel" data-c="#438EDB" style="background:#438EDB"><span>蓝底</span></div>
+      <div class="swatch" data-c="#FFFFFF" style="background:#fff"><span>白底</span></div>
+      <div class="swatch" data-c="#FF0000" style="background:#f00"><span>红底</span></div>
+      <div class="swatch" data-c="#3C8F5C" style="background:#3C8F5C"><span>渐变绿</span></div>
+      <div class="swatch" data-c="#6D9EEB" style="background:#6D9EEB"><span>浅蓝</span></div>
+      <input type="color" id="picker" value="#438EDB" title="自定义颜色">
+    </div>
+  </div>
+
+  <div class="card">
+    <canvas id="cv"></canvas>
+    <div class="status" id="status"></div>
+    <div class="row" style="justify-content:center">
+      <button class="btn" id="reBtn" disabled>重新抠图</button>
+      <button class="btn green" id="dlBtn" disabled>⬇️ 下载成品照</button>
+    </div>
+    <p class="tip" style="margin-top:12px">处理说明：模型加载约几秒（首次较慢），之后全本地运行；换色即时生效，无需重复上传。</p>
+  </div>
+
+  <div class="foot">证照拍拍 © AI公司·工具小程序小队 · 浏览器本地处理 · 图片不出你的设备</div>
+</div>
+
+<script type="module">
+let srcImg=null, cutCanvas=null, color='#438EDB', spec={w:413,h:579}, processing=false;
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const statusEl=document.getElementById('status');
+const fileInput=document.getElementById('fileInput');
+
+document.getElementById('dropZone').addEventListener('click',()=>fileInput.click());
+fileInput.addEventListener('change',e=>{ if(e.target.files[0]) loadFile(e.target.files[0]); });
+
+async function loadFile(file){
+  const img=new Image();
+  img.onload=()=>{ srcImg=img; process(); };
+  img.src=URL.createObjectURL(file);
+}
+
+async function process(){
+  if(processing||!srcImg) return;
+  processing=true;
+  statusEl.textContent='⏳ 正在抠图（首次需加载模型，请稍候）…';
+  document.getElementById('dlBtn').disabled=true;
+  document.getElementById('reBtn').disabled=true;
+  try{
+    const bgRemoval=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.8/dist/browser.mjs');
+    const blob=await bgRemoval.removeBackground(srcImg,{output:{format:'image/png'}});
+    const cut=new Image();
+    await new Promise(r=>{cut.onload=r; cut.src=URL.createObjectURL(blob);});
+    cutCanvas=document.createElement('canvas');
+    cutCanvas.width=cut.width; cutCanvas.height=cut.height;
+    cutCanvas.getContext('2d').drawImage(cut,0,0);
+    render();
+    statusEl.textContent='✅ 完成，选颜色即时预览';
+    document.getElementById('dlBtn').disabled=false;
+    document.getElementById('reBtn').disabled=false;
+  }catch(err){
+    statusEl.textContent='❌ 抠图失败：'+err.message+'（可检查网络后点重新抠图）';
+  }
+  processing=false;
+}
+
+function render(){
+  if(!cutCanvas) return;
+  cv.width=spec.w; cv.height=spec.h;
+  ctx.fillStyle=color; ctx.fillRect(0,0,spec.w,spec.h);
+  const s=Math.min(spec.w/cutCanvas.width, spec.h/cutCanvas.height);
+  const w=cutCanvas.width*s, h=cutCanvas.height*s;
+  ctx.drawImage(cutCanvas,(spec.w-w)/2,(spec.h-h)/2,w,h);
+}
+
+document.querySelectorAll('.swatch').forEach(el=>el.addEventListener('click',()=>{
+  document.querySelectorAll('.swatch').forEach(x=>x.classList.remove('sel'));
+  el.classList.add('sel'); color=el.dataset.c; render();
+}));
+document.getElementById('picker').addEventListener('input',e=>{ color=e.target.value; render(); });
+document.querySelectorAll('.chip').forEach(el=>el.addEventListener('click',()=>{
+  document.querySelectorAll('.chip').forEach(x=>x.classList.remove('sel'));
+  el.classList.add('sel'); spec={w:+el.dataset.w,h:+el.dataset.h}; render();
+}));
+document.getElementById('reBtn').addEventListener('click',()=>{ if(srcImg) process(); });
+document.getElementById('dlBtn').addEventListener('click',()=>{
+  const a=document.createElement('a');
+  a.download='证照拍拍-证件照-'+spec.w+'x'+spec.h+'.png';
+  a.href=cv.toDataURL('image/png'); a.click();
+});
+</script>
+</body>
+</html>
