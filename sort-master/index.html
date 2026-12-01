@@ -567,7 +567,7 @@ function startLevel(lv){
 function winLevel(){
   S.running=false; stopTimer();
   var used=Math.max(1, Math.round((performance.now()-S.startTS)/1000));
-  var gain=CFG.coinPerLevel + S.sortedCount*CFG.coinPerItem;
+  var gain=CFG.coinPerLevel + S.items.length*CFG.coinPerItem;
   S.coins+=CFG.coinPerLevel;
   updateCoins();
   document.getElementById('winStats').textContent='用时 '+used+' 秒 · 本关 +'+gain+' 金币 · 当前 '+S.coins;
