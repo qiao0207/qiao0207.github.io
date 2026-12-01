@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>弹球消除 · 星球版</title>
+<style>
+:root{--bg1:#0b0d2a;--panel:#171a3d;--line:#2c2f5e;--ink:#f0f2ff;--muted:#9aa0c9;--gold:#ffcf5c;--mint:#5ce8c0}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:radial-gradient(1200px 700px at 50% -10%,#1b1f52,var(--bg1));color:var(--ink);min-height:100dvh}
+.app{max-width:460px;margin:0 auto;padding:12px 12px 24px}
+.hud{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.brand{font-size:18px;font-weight:700}
+.chip{font-size:13px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.stats{display:flex;gap:8px;margin-bottom:10px}
+.stat{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}
+.stat b{display:block;font-size:18px}
+.stat span{font-size:12px;color:var(--muted)}
+canvas{display:block;width:100%;border:1px solid var(--line);border-radius:14px;background:#0a0c26;touch-action:none}
+.adslot{margin:12px 0;border:1px dashed var(--line);border-radius:12px;padding:10px;text-align:center;font-size:12px;color:var(--muted)}
+.veil{position:fixed;inset:0;background:rgba(5,7,24,.72);display:flex;align-items:center;justify-content:center;z-index:50;overflow-y:auto}
+.is-hidden{display:none!important}
+.card{width:92%;max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;text-align:center;position:relative;z-index:1}
+.kicker{font-size:12px;color:var(--gold);letter-spacing:2px;margin-bottom:6px}
+.title{font-size:24px;font-weight:800;margin-bottom:8px}
+.lead{font-size:14px;color:var(--muted);margin-bottom:14px;line-height:1.6}
+.rules{text-align:left;font-size:13px;color:var(--muted);margin:0 0 14px 18px;line-height:1.8}
+.btn{display:inline-block;border:none;border-radius:12px;padding:12px 22px;font-size:16px;font-weight:700;cursor:pointer;margin:4px}
+.btn-primary{background:var(--gold);color:#3a2a00}
+.btn-quiet{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#22264f;border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:14px;opacity:0;transition:.25s;z-index:99;pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hud"><div class="brand">🪐 弹球消除 · 星球版</div><div class="chip" id="chipLife">⭐ 剩 3 条命</div></div>
+  <div class="stats">
+    <div class="stat"><b id="stScore">0</b><span>得分</span></div>
+    <div class="stat"><b id="stLevel">1</b><span>关卡</span></div>
+    <div class="stat"><b id="stBricks">0</b><span>剩砖</span></div>
+  </div>
+  <canvas id="cv" width="430" height="560"></canvas>
+  <div class="adslot">🎯 第 2 关与复活前可看激励广告，多领一条命（广告位已预留）</div>
+  <div class="toast" id="toast"></div>
+</div>
+<div class="veil" id="startVeil">
+  <div class="card">
+    <div class="kicker">BRICK POP · PLANET</div>
+    <div class="title">弹球消除 · 星球版</div>
+    <p class="lead">按住屏幕瞄准，松手发射，清空全部星球砖即过关。</p>
+    <ul class="rules"><li>砖被打到会碎并得分</li><li>球掉出底线扣一条命</li><li>命用完游戏结束，可看广告复活</li></ul>
+    <button class="btn btn-primary" id="btnStart">开始游戏</button>
+  </div>
+</div>
+<div class="veil is-hidden" id="endVeil">
+  <div class="card">
+    <div class="kicker">RESULT</div>
+    <div class="title" id="endTitle">游戏结束</div>
+    <p class="lead" id="endLead">本局得分 0 · 到达第 1 关</p>
+    <div id="adWrap" style="margin:6px 0 10px"></div>
+    <button class="btn btn-primary" id="btnRestart">再来一局</button>
+    <button class="btn btn-quiet" id="btnShare">分享成绩</button>
+  </div>
+</div>
+<script>
+(function(){
+'use strict';
+try{
+window.GAME_AD={AD_UNIT_ID:'',MIN_INTERVAL_MS:30000};
+window.showReward=function(cb){
+  try{
+    var now=Date.now();
+    if(window.__lastRewardAt&&(now-window.__lastRewardAt)<window.GAME_AD.MIN_INTERVAL_MS){toast('广告冷却中，稍后再试');return;}
+    window.__lastRewardAt=now;
+    var bridge=window.__GAME_ADS__;
+    if(bridge&&typeof bridge.reward==='function'){
+      Promise.resolve(bridge.reward(window.GAME_AD.AD_UNIT_ID||'brickpop_revive')).then(function(){cb(true);}).catch(function(){toast('广告未就绪');cb(false);});
+    }else{
+      toast('演示环境：模拟看完激励广告');setTimeout(function(){cb(true);},400);
+    }
+  }catch(e){toast('广告调用失败');cb(false);}
+};
+function toast(msg){try{var t=document.getElementById('toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._tm);t._tm=setTimeout(function(){t.classList.remove('on');},1800);}catch(e){}}
+function lsGet(k,d){try{var v=localStorage.getItem(k);return v==null?d:v;}catch(e){return d;}}
+function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+var best=parseInt(lsGet('brickpop_best','0'),10)||0;
+var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+var COLORS=['#ff6b8a','#ffc55c','#5ce8c0','#6ba8ff','#c78bff'];
+var W=cv.width,H=cv.height,ROW=6,COL=7,BW=(W-2*12)/COL,BH=22;
+var st=null,raf=0,aiming=false,aimX=0;
+function makeLevel(n){
+  var bricks=[],extra=Math.min(2,Math.floor((n-1)/2));
+  for(var r=0;r<ROW+extra&&r<9;r++){for(var c=0;c<COL;c++){
+    if((r*7+c*3+n)%10<7)bricks.push({x:12+c*BW,y:40+r*(BH+6),hp:1+(r+n)%3,col:COLORS[(r+c)%5],alive:true});
+  }}
+  return bricks;
+}
+function newGame(){
+  st={score:0,level:1,life:3,bricks:makeLevel(1),balls:[],launched:false,over:false,fall:0};
+  updateHud();loop();
+}
+function updateHud(){
+  document.getElementById('stScore').textContent=st.score;
+  document.getElementById('stLevel').textContent=st.level;
+  var alive=st.bricks.filter(function(b){return b.alive;}).length;
+  document.getElementById('stBricks').textContent=alive;
+  document.getElementById('chipLife').textContent='⭐ 剩 '+st.life+' 条命';
+}
+function loop(){if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);}
+function tick(){
+  try{update();}catch(e){}
+  draw();
+  if(!st.over)loop();
+}
+function update(){
+  var balls=st.balls;
+  if(!st.launched)return;
+  for(var i=balls.length-1;i>=0;i--){
+    var b=balls[i];
+    b.x+=b.vx;b.y+=b.vy;
+    if(b.x<8){b.x=8;b.vx=-b.vx;}if(b.x>W-8){b.x=W-8;b.vx=-b.vx;}
+    if(b.y<8){b.y=8;b.vy=-b.vy;}
+    for(var j=0;j<st.bricks.length;j++){
+      var k=st.bricks[j];
+      if(!k.alive)continue;
+      if(b.x>k.x-8&&b.x<k.x+BW+8&&b.y>k.y-8&&b.y<k.y+BH+8){
+        k.hp--;if(k.hp<=0){k.alive=false;st.score+=10;}else{st.score+=3;}
+        var ox=Math.min(Math.abs(b.x-k.x),Math.abs(b.x-k.x-BW)),oy=Math.min(Math.abs(b.y-k.y),Math.abs(b.y-k.y-BH));
+        if(ox>oy)b.vx=-b.vx;else b.vy=-b.vy;
+        break;
+      }
+    }
+    if(b.y>H+20)balls.splice(i,1);
+  }
+  if(balls.length===0){
+    if(st.score>0)st.fall++;
+    if(st.fall>=1){st.fall=0;st.life--;updateHud();
+      if(st.life<=0){endGame(false);return;}
+      toast('球掉了，剩 '+st.life+' 条命');
+    }
+    var alive=st.bricks.filter(function(b){return b.alive;}).length;
+    if(alive===0){st.level++;st.bricks=makeLevel(st.level);toast('第 '+st.level+' 关！');}
+    st.launched=false;
+    updateHud();
+    if(st.level===2&&!st._ad2){st._ad2=true;offerAd();}
+  }
+}
+function offerAd(){
+  var w=document.getElementById('adWrap');
+  w.innerHTML='<button class="btn btn-quiet" id="btnAd">▶ 看广告领 1 条命</button>';
+  document.getElementById('btnAd').onclick=function(){showReward(function(ok){if(ok){st.life++;updateHud();w.innerHTML='';toast('领取成功，+1 命');}});};
+}
+function endGame(win){
+  st.over=true;if(raf)cancelAnimationFrame(raf);
+  if(st.score>best){best=st.score;lsSet('brickpop_best',String(best));toast('新纪录！');}
+  document.getElementById('endTitle').textContent=win?'通关！':'游戏结束';
+  document.getElementById('endLead').textContent='本局得分 '+st.score+' · 到达第 '+st.level+' 关 · 最佳 '+best;
+  document.getElementById('endVeil').classList.remove('is-hidden');
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  for(var i=0;i<40;i++){ctx.fillStyle='rgba(255,255,255,'+(0.04+(i%5)*0.02)+')';ctx.fillRect((i*97)%W,(i*211)%H,1.6,1.6);}
+  if(st){
+    st.bricks.forEach(function(k){
+      if(!k.alive)return;
+      ctx.fillStyle=k.col;roundRect(k.x,k.y,BW,BH,6);ctx.fill();
+      ctx.fillStyle='rgba(0,0,0,.25)';ctx.font='bold 11px sans-serif';ctx.textAlign='center';
+      if(k.hp>1)ctx.fillText(k.hp,k.x+BW/2,k.y+BH-7);
+    });
+    ctx.strokeStyle='#39406e';ctx.setLineDash([6,6]);ctx.beginPath();ctx.moveTo(0,H-14);ctx.lineTo(W,H-14);ctx.stroke();ctx.setLineDash([]);
+    st.balls.forEach(function(b){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(b.x,b.y,7,0,Math.PI*2);ctx.fill();});
+    if(aiming){
+      var sx=W/2,sy=H-24,dx=aimX-sx,dy=-Math.abs(aimY0- sy)-160,len=Math.sqrt(dx*dx+dy*dy)||1;
+      ctx.strokeStyle='rgba(255,255,255,.5)';ctx.setLineDash([4,6]);ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+dx/len*120,sy+dy/len*120);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle='#ffcf5c';ctx.beginPath();ctx.arc(sx,sy,9,0,Math.PI*2);ctx.fill();
+    }else{
+      ctx.fillStyle='rgba(255,255,255,.35)';ctx.font='12px sans-serif';ctx.textAlign='center';
+      ctx.fillText(st.launched?'':'按住屏幕左右滑动瞄准，松手发射',W/2,H-22);
+    }
+  }
+}
+var aimY0=H-24;
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function pos(e){var r=cv.getBoundingClientRect(),p=e.touches?e.touches[0]:e;return{x:(p.clientX-r.left)*(W/r.width)};}
+cv.addEventListener('pointerdown',function(e){if(!st||st.over)return;aiming=true;aimX=pos(e).x;e.preventDefault();});
+cv.addEventListener('pointermove',function(e){if(aiming)aimX=pos(e).x;e.preventDefault();});
+cv.addEventListener('pointerup',function(e){
+  if(!aiming||!st||st.over)return;aiming=false;
+  var sx=W/2,dx=pos(e).x-sx;
+  st.balls=[{x:sx,y:aimY0,vx:dx*0.12,vy:-7.5}];
+  st.launched=true;e.preventDefault();
+});
+document.getElementById('btnStart').onclick=function(){document.getElementById('startVeil').classList.add('is-hidden');newGame();};
+document.getElementById('btnRestart').onclick=function(){document.getElementById('endVeil').classList.add('is-hidden');newGame();};
+document.getElementById('btnShare').onclick=function(){
+  var txt='我在「弹球消除·星球版」拿到 '+st.score+' 分，到达第 '+st.level+' 关，来挑战我！';
+  if(navigator.share){navigator.share({text:txt}).catch(function(){});}
+  else if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){toast('成绩已复制，去粘贴分享');}).catch(function(){toast(txt);});}
+  else toast(txt);
+};
+newGame();st.launched=false;
+}catch(err){
+  document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;inset:0;background:#0b0d2a;color:#fff;display:flex;align-items:center;justify-content:center;z-index:999">游戏加载出错，请刷新重试</div>');
+}
+})();
+</script>
+</body>
+</html>
