@@ -15,7 +15,7 @@ canvas { width:100%; height:100%; display:block; }
 #hud .pill { background:rgba(10,16,28,.72); border:1px solid rgba(120,200,255,.25); border-radius:16px; padding:6px 14px; color:#cfe8ff; font-size:14px; font-weight:600; pointer-events:auto; cursor:pointer; }
 #hud .pill b { color:#ffd76e; }
 #hud .pill.nopoint { pointer-events:none; cursor:default; }
-#timerWrap { position:absolute; top:46px; left:50%; transform:translateX(-50%); width:46%; max-width:320px; height:6px; background:rgba(255,255,255,.12); border-radius:3px; overflow:hidden; z-index:5; }
+#timerWrap { position:absolute; top:56px; left:50%; transform:translateX(-50%); width:46%; max-width:320px; height:6px; background:rgba(255,255,255,.12); border-radius:3px; overflow:hidden; z-index:5; }
 #timerBar { height:100%; width:100%; background:linear-gradient(90deg,#39d98a,#ffd76e,#ff6b6b); border-radius:3px; transition:width .3s linear; }
 
 /* 弹层 */
@@ -215,7 +215,7 @@ function layoutLevel(){
   var n=S.items.length;
   var margin=30;
   var parkH=Math.max(44, h*0.07);       // 寄存槽高度
-  var zoneTop=parkH + h*0.10;
+  var zoneTop=parkH + 52;
   var zoneBottom=h*0.70;
   var cols=Math.max(3, Math.ceil(Math.sqrt(n*1.6)));
   var rows=Math.ceil(n/cols);
@@ -245,7 +245,7 @@ function layoutLevel(){
 function parkRect(i){
   var w=S.width, ph=Math.max(44, S.height*0.07);
   var pw=w/(CFG.slotMax+1);
-  return { x:pw*(i+1), y:ph*0.72, w:pw*0.86, h:ph*0.8 };
+  return { x:pw*(i+1), y:ph+34, w:pw*0.86, h:ph*0.8 };
 }
 function hitPark(x,y){
   for(var i=0;i<S.slots;i++){
