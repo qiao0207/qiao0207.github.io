@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>低多边形收纳大师</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+html,body { width:100%; height:100%; overflow:hidden; background:#1a2332; font-family:"PingFang SC","Microsoft YaHei",sans-serif; touch-action:manipulation; }
+#game { width:100%; height:100%; position:relative; }
+canvas { width:100%; height:100%; display:block; }
+
+/* HUD */
+#hud { position:absolute; top:0; left:0; right:0; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; pointer-events:none; z-index:5; }
+#hud .pill { background:rgba(10,16,28,.72); border:1px solid rgba(120,200,255,.25); border-radius:16px; padding:6px 14px; color:#cfe8ff; font-size:14px; font-weight:600; pointer-events:auto; cursor:pointer; }
+#hud .pill b { color:#ffd76e; }
+#hud .pill.nopoint { pointer-events:none; cursor:default; }
+#timerWrap { position:absolute; top:46px; left:50%; transform:translateX(-50%); width:46%; max-width:320px; height:6px; background:rgba(255,255,255,.12); border-radius:3px; overflow:hidden; z-index:5; }
+#timerBar { height:100%; width:100%; background:linear-gradient(90deg,#39d98a,#ffd76e,#ff6b6b); border-radius:3px; transition:width .3s linear; }
+
+/* 弹层 */
+.overlay { position:absolute; inset:0; background:rgba(8,12,22,.86); display:flex; align-items:center; justify-content:center; z-index:20; backdrop-filter:blur(3px); }
+.panel { width:86%; max-width:420px; background:linear-gradient(160deg,#243047,#1a2332); border:1px solid rgba(120,200,255,.3); border-radius:20px; padding:28px 22px; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,.6); }
+.panel h1 { color:#fff; font-size:24px; margin-bottom:6px; letter-spacing:1px; }
+.panel h2 { color:#ffd76e; font-size:20px; margin-bottom:10px; }
+.panel p { color:#9fb6d4; font-size:14px; line-height:1.7; margin-bottom:18px; }
+.btn { display:block; width:100%; padding:13px; border:none; border-radius:14px; font-size:16px; font-weight:700; margin-top:10px; cursor:pointer; letter-spacing:1px; }
+.btn-primary { background:linear-gradient(135deg,#4facfe,#2d7dd2); color:#fff; box-shadow:0 6px 18px rgba(45,125,210,.45); }
+.btn-ad { background:linear-gradient(135deg,#ffd76e,#f0a030); color:#3a2400; box-shadow:0 6px 18px rgba(240,160,48,.4); position:relative; }
+.btn-ad::after { content:"AD"; position:absolute; right:10px; top:6px; font-size:10px; background:rgba(0,0,0,.35); color:#ffd76e; padding:2px 6px; border-radius:6px; }
+.btn-plain { background:rgba(255,255,255,.08); color:#9fb6d4; font-size:14px; padding:10px; }
+.hidden { display:none !important; }
+
+/* 广告演示层 */
+#adLayer { position:absolute; inset:0; background:#0d1420; z-index:40; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#7f96b5; }
+#adBox { width:300px; height:250px; border:2px dashed #2d7dd2; border-radius:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; margin-bottom:22px; background:rgba(45,125,210,.08); }
+#adBox .logo { font-size:40px; }
+#adBox .t1 { color:#4facfe; font-weight:700; font-size:16px; }
+#adBox .t2 { font-size:12px; color:#7f96b5; }
+#adCount { font-size:14px; color:#ffd76e; margin-bottom:10px; }
+#adClose { padding:10px 34px; background:linear-gradient(135deg,#39d98a,#22a35f); border:none; border-radius:12px; color:#fff; font-size:15px; font-weight:700; cursor:pointer; }
+
+/* 收纳完成提示 */
+#toast { position:absolute; top:34%; left:50%; transform:translate(-50%,-50%) scale(.6); background:rgba(57,217,138,.95); color:#fff; padding:10px 26px; border-radius:30px; font-size:18px; font-weight:800; opacity:0; transition:all .25s; z-index:15; pointer-events:none; box-shadow:0 8px 30px rgba(57,217,138,.5); }
+#toast.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+
+#floatCoins { position:absolute; color:#ffd76e; font-weight:800; font-size:15px; pointer-events:none; z-index:12; opacity:0; }
+@keyframes floatUp { 0%{opacity:1; transform:translateY(0)} 100%{opacity:0; transform:translateY(-40px)} }
+#floatCoins.anim { animation:floatUp .8s ease-out forwards; }
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="cv"></canvas>
+  <div id="hud">
+    <div class="pill">金币 <b id="coins">0</b></div>
+    <div class="pill nopoint">第 <b id="levelNo">1</b> 关</div>
+    <div class="pill" id="slotPill">槽位 <b id="slotsInfo">4</b> ＋</div>
+  </div>
+  <div id="timerWrap"><div id="timerBar"></div></div>
+  <div id="toast"></div>
+  <div id="floatCoins"></div>
+
+  <!-- 开始页 -->
+  <div class="overlay" id="startPage">
+    <div class="panel">
+      <h1>低多边形收纳大师</h1>
+      <p>把混乱的物品拖进对应的分类筐，全部归位即过关<br>东西太乱？拖到上方寄存槽先存起来<br>槽位不够时点「槽位」看广告解锁</p>
+      <button class="btn btn-primary" id="btnStart">开始收纳</button>
+    </div>
+  </div>
+
+  <!-- 过关页 -->
+  <div class="overlay hidden" id="winPage">
+    <div class="panel">
+      <h2>收纳完成！</h2>
+      <p id="winStats">用时 -- · 获得金币 --</p>
+      <button class="btn btn-ad" id="btnDouble">看广告 · 收益翻倍</button>
+      <button class="btn btn-primary" id="btnNext">下一关</button>
+    </div>
+  </div>
+
+  <!-- 失败页 -->
+  <div class="overlay hidden" id="losePage">
+    <div class="panel">
+      <h2 style="color:#ff6b6b">时间到！</h2>
+      <p>还差 <b id="remainCount" style="color:#ffd76e">--</b> 件没归位<br>看广告加 20 秒继续收纳</p>
+      <button class="btn btn-ad" id="btnMoreTime">看广告 · 加 20 秒</button>
+      <button class="btn btn-primary" id="btnRetry">重新挑战</button>
+    </div>
+  </div>
+
+  <!-- 槽位页（卡住看广告加一槽位） -->
+  <div class="overlay hidden" id="slotPage">
+    <div class="panel">
+      <h2>寄存槽位</h2>
+      <p>当前槽位 <b id="slotNow" style="color:#ffd76e">4</b> / 7<br>看广告立刻解锁 1 个新槽位<br>槽位越多，越能从容收纳</p>
+      <button class="btn btn-ad" id="btnAdSlot">看广告 · 加 1 槽位</button>
+      <button class="btn btn-plain" id="btnSlotClose">关闭</button>
+    </div>
+  </div>
+
+  <!-- 广告演示层（模拟激励视频） -->
+  <div id="adLayer" class="hidden">
+    <div id="adCount">广告播放中… 3</div>
+    <div id="adBox">
+      <div class="logo">🎬</div>
+      <div class="t1">演示广告位</div>
+      <div class="t2">激励视频 · data-ad-slot</div>
+    </div>
+    <button id="adClose" class="hidden">关闭领奖</button>
+  </div>
+</div>
+<script>
+"use strict";
+/* ============ 全局错误兜底：不出白屏 ============ */
+window.addEventListener('error', function(e){
+  try{
+    var g=document.getElementById('game');
+    if(g && !document.getElementById('__recovered')){
+      var d=document.createElement('div');
+      d.id='__recovered';
+      d.style.cssText='position:absolute;inset:0;background:#1a2332;color:#cfe8ff;display:flex;align-items:center;justify-content:center;z-index:99;font-size:16px;text-align:center;padding:20px;';
+      d.innerHTML='页面开小差了，点击重试<br><button onclick="location.reload()" style="margin-top:14px;padding:10px 30px;border:none;border-radius:12px;background:#2d7dd2;color:#fff;font-size:15px;cursor:pointer">重新开始</button>';
+      g.appendChild(d);
+    }
+  }catch(_){}
+});
+
+/* ============ 配置 ============ */
+var CFG = {
+  slotBase: 4,        // 初始寄存槽位数
+  slotMax: 7,         // 槽位上限
+  chaosTick: 6,       // 未寄存物品每隔几秒被吹乱一批
+  baseTime: 40,       // 关卡基础时限
+  perItemTime: 2.2,   // 每件追加时限
+  adRewardTime: 20,   // 广告加时秒数
+  coinPerItem: 2,
+  coinPerLevel: 10
+};
+
+/* ============ 状态 ============ */
+var S = {
+  running:false, level:1, coins:0, slots:CFG.slotBase,
+  items:[], bins:[], park:[], dragging:null, dragOffX:0, dragOffY:0,
+  timeLeft:0, curMax:1, timerId:null, startTS:0, width:0, height:0,
+  adSlot:null, chaosId:null
+};
+
+var cv = document.getElementById('cv');
+var ctx = cv.getContext('2d');
+var DPR = Math.min(window.devicePixelRatio||1, 2);
+
+/* ============ 分类定义（低多边形几何色系） ============ */
+var CATS = [
+  { id:'fruit',  name:'水果', color:'#ff6b6b', color2:'#c0392b' },
+  { id:'tool',   name:'工具', color:'#4facfe', color2:'#2d6cc0' },
+  { id:'leaf',   name:'植物', color:'#39d98a', color2:'#1f9e63' },
+  { id:'star',   name:'星辰', color:'#ffd76e', color2:'#d4a017' },
+  { id:'ice',    name:'冰晶', color:'#b8e6ff', color2:'#5aa8d8' }
+];
+
+var ITEM_NAMES = {
+  fruit:['低模苹果','多面橙','角果梨','棱莓'],
+  tool: ['扳手','锤模','螺丝锥','齿轮'],
+  leaf: ['蕨叶','松枝','仙人掌','蘑菇'],
+  star: ['星芒','月棱','彗尾','日核'],
+  ice:  ['冰棱','雪晶','霜块','寒珠']
+};
+
+/* ============ 关卡生成 ============ */
+function levelConf(lv){
+  return {
+    itemTotal: Math.min(8 + lv*2, 18),
+    catCount:  Math.min(3 + Math.floor((lv-1)/2), CATS.length),
+    time: CFG.baseTime + Math.min(8 + lv*2, 18)*CFG.perItemTime
+  };
+}
+
+function pickDistinct(arr, n){
+  var pool=arr.slice(), out=[];
+  while(out.length<n && pool.length){ out.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]); }
+  return out;
+}
+function shuffle(a){
+  for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
+}
+
+function genLevel(lv){
+  var conf=levelConf(lv);
+  var cats=pickDistinct(CATS, conf.catCount);
+  var items=[];
+  for(var i=0;i<conf.itemTotal;i++){
+    var c=cats[i % cats.length];
+    var names=ITEM_NAMES[c.id];
+    items.push({
+      cat:c.id,
+      name:names[i % names.length],
+      x:0, y:0, tx:0, ty:0, size:1, rot:(Math.random()*0.5-0.25),
+      sorted:false, parked:false
+    });
+  }
+  shuffle(items);
+  S.items=items;
+  S.bins=cats;
+  S.park=[];
+  layoutLevel();
+  document.getElementById('slotsInfo').textContent=S.slots;
+  armChaos();
+}
+
+/* ============ 布局 ============ */
+function layoutLevel(){
+  var w=S.width, h=S.height;
+  var n=S.items.length;
+  var margin=30;
+  var parkH=Math.max(44, h*0.07);       // 寄存槽高度
+  var zoneTop=parkH + h*0.10;
+  var zoneBottom=h*0.70;
+  var cols=Math.max(3, Math.ceil(Math.sqrt(n*1.6)));
+  var rows=Math.ceil(n/cols);
+  var cellW=(w-margin*2)/cols, cellH=(zoneBottom-zoneTop)/rows;
+  for(var i=0;i<n;i++){
+    var it=S.items[i];
+    if(it.parked && it.slotIdx!=null && S.park[it.slotIdx]) continue; // 寄存中的不动
+    var col=i%cols, row=Math.floor(i/cols);
+    var px=margin+cellW*col+cellW/2+(Math.random()*cellW*0.3-cellW*0.15);
+    var py=zoneTop+cellH*row+cellH/2+(Math.random()*cellH*0.3-cellH*0.15);
+    it.tx=px; it.ty=py; it.x=px; it.y=py;
+    it.size=Math.min(cellW,cellH)*0.40;
+  }
+  // 分类筐
+  var bn=S.bins.length;
+  var bw=Math.min((w-40)/bn, 120);
+  var gap=(w-bn*bw)/(bn+1);
+  for(var b=0;b<bn;b++){
+    var bin=S.bins[b];
+    bin.x=gap+b*(bw+gap)+bw/2;
+    bin.y=h*0.855;
+    bin.w=bw; bin.h=h*0.10;
+  }
+}
+
+/* ============ 寄存槽位 ============ */
+function parkRect(i){
+  var w=S.width, ph=Math.max(44, S.height*0.07);
+  var pw=w/(CFG.slotMax+1);
+  return { x:pw*(i+1), y:ph*0.72, w:pw*0.86, h:ph*0.8 };
+}
+function hitPark(x,y){
+  for(var i=0;i<S.slots;i++){
+    var r=parkRect(i);
+    if(Math.abs(x-r.x)<r.w/2 && Math.abs(y-r.y)<r.h/2) return i;
+  }
+  return -1;
+}
+function drawPark(){
+  for(var i=0;i<S.slots;i++){
+    var r=parkRect(i);
+    var occupied = S.park[i] != null;
+    ctx.save();
+    ctx.setLineDash([5,4]);
+    ctx.strokeStyle= occupied ? 'rgba(255,215,110,.8)' : 'rgba(140,180,230,.4)';
+    ctx.lineWidth=1.5;
+    if(ctx.setLineDash) ctx.setLineDash([5,4]);
+    ctx.strokeRect(r.x-r.w/2, r.y-r.h/2, r.w, r.h);
+    ctx.setLineDash([]);
+    ctx.fillStyle= occupied ? 'rgba(255,215,110,.85)' : 'rgba(140,180,230,.45)';
+    ctx.font='10px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(occupied?'已寄存':'槽'+(i+1), r.x, r.y);
+    ctx.restore();
+  }
+  // 多余槽位提示
+  if(S.slots < CFG.slotMax){
+    var nx=parkRect(S.slots).x;
+    ctx.fillStyle='rgba(255,215,110,.5)';
+    ctx.font='10px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('＋广告解锁', nx, parkRect(S.slots).y);
+  }
+}
+
+/* ============ 绘制 ============ */
+function drawPoly(pts, fill, stroke, lw){
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0],pts[0][1]);
+  for(var i=1;i<pts.length;i++) ctx.lineTo(pts[i][0],pts[i][1]);
+  ctx.closePath();
+  ctx.fillStyle=fill; ctx.fill();
+  if(stroke){ ctx.strokeStyle=stroke; ctx.lineWidth=lw||1.5; ctx.stroke(); }
+}
+function scalePts(pts,s){ return pts.map(function(p){ return [p[0]*s, p[1]*s]; }); }
+function shade(hex, amt){
+  var r=parseInt(hex.slice(1,3),16)+amt, g=parseInt(hex.slice(3,5),16)+amt, b=parseInt(hex.slice(5,7),16)+amt;
+  r=Math.max(0,Math.min(255,r)); g=Math.max(0,Math.min(255,g)); b=Math.max(0,Math.min(255,b));
+  return 'rgb('+r+','+g+','+b+')';
+}
+
+function drawItemShape(cat, x, y, s, rot, alpha){
+  ctx.save();
+  ctx.translate(x,y); ctx.rotate(rot||0);
+  ctx.globalAlpha=alpha==null?1:alpha;
+  var dk='#0c1220';
+  var c1='#fff', c2='#888';
+  for(var i=0;i<CATS.length;i++){ if(CATS[i].id===cat){ c1=CATS[i].color; c2=CATS[i].color2; } }
+  var f;
+  if(cat==='fruit'){
+    f=[[0,-1],[-0.9,-0.2],[-0.6,0.8],[0.6,0.8],[0.9,-0.2]];
+    drawPoly(scalePts(f,s),c1,dk,2);
+    drawPoly([[0,-s],[-s*0.5,-s*0.3],[0,s*0.5],[s*0.45,-s*0.35]],shade(c1,20),null);
+    ctx.strokeStyle='#5a3e28'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(0,-s); ctx.quadraticCurveTo(s*0.3,-s*1.4,s*0.15,-s*1.5); ctx.stroke();
+  } else if(cat==='tool'){
+    f=[[-0.9,-0.5],[-0.3,-0.7],[0.9,-0.7],[0.9,0.7],[-0.3,0.5],[-0.9,0.3]];
+    drawPoly(scalePts(f,s*0.8),c1,dk,2);
+    drawPoly([[-s*0.7,-s*0.3],[-s*0.2,-s*0.5],[s*0.3,-s*0.5],[s*0.3,s*0.3],[-s*0.2,s*0.35]],shade(c1,22),null);
+    ctx.fillStyle=c2; ctx.beginPath(); ctx.arc(s*0.55,0,s*0.22,0,7); ctx.fill();
+  } else if(cat==='leaf'){
+    f=[[0,1],[0.5,0.2],[0.75,-0.4],[0.3,-0.9],[0,-1],[-0.3,-0.9],[-0.75,-0.4],[-0.5,0.2]];
+    drawPoly(scalePts(f,s),c1,dk,2);
+    ctx.strokeStyle=c2; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(0,s); ctx.lineTo(0,-s*0.9); ctx.stroke();
+    for(var li=-3;li<=3;li++){
+      ctx.beginPath(); ctx.moveTo(0,li*s*0.28); ctx.lineTo(s*0.45*(li%2?1:-1),li*s*0.28-s*0.16); ctx.stroke();
+    }
+  } else if(cat==='star'){
+    var pts=[];
+    for(var k=0;k<10;k++){
+      var r=(k%2===0)?s:s*0.45;
+      var a=-Math.PI/2 + k*Math.PI/5;
+      pts.push([Math.cos(a)*r, Math.sin(a)*r]);
+    }
+    drawPoly(pts,c1,dk,2);
+    var inner=[];
+    for(var k2=0;k2<10;k2+=2){ inner.push([pts[k2][0]*0.5, pts[k2][1]*0.5]); }
+    drawPoly(inner,shade(c1,28),null);
+  } else {
+    f=[[0,-1],[0.65,0],[0,1],[-0.65,0]];
+    drawPoly(scalePts(f,s),c1,dk,2);
+    drawPoly([[0,-s],[s*0.32,0],[0,s*0.5]],shade(c1,24),null);
+    ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(0,-s); ctx.lineTo(0,s); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function draw(){
+  var w=S.width,h=S.height;
+  ctx.clearRect(0,0,w,h);
+  var bg=ctx.createLinearGradient(0,0,0,h);
+  bg.addColorStop(0,'#22314a'); bg.addColorStop(1,'#1a2332');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,w,h);
+  ctx.globalAlpha=0.06;
+  for(var i=0;i<8;i++){
+    var x=(i*137)%w, y=(i*89)%(h*0.6), r=40+(i%3)*30;
+    drawPoly([[x,y-r],[x+r*0.9,y+r*0.6],[x-r*0.9,y+r*0.6]], '#8ec5ff');
+  }
+  ctx.globalAlpha=1;
+
+  drawPark();
+
+  // 分类筐
+  for(var b=0;b<S.bins.length;b++){
+    var bin=S.bins[b];
+    ctx.save();
+    ctx.translate(bin.x, bin.y);
+    var bw2=bin.w/2, bh2=bin.h/2;
+    drawPoly([[-bw2,-bh2],[bw2,-bh2],[bw2*0.78,bh2],[-bw2*0.78,bh2]], 'rgba(20,30,50,.85)', bin.color, 2.5);
+    drawPoly([[-bw2*0.9,-bh2*0.55],[bw2*0.9,-bh2*0.55],[bw2*0.72,bh2*0.9],[-bw2*0.72,bh2*0.9]], 'rgba(0,0,0,.25)');
+    ctx.fillStyle=bin.color; ctx.font='bold '+Math.max(12,bin.w*0.14)+'px sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(bin.name, 0, -bh2*0.72);
+    var cnt=0, total=0;
+    for(var q=0;q<S.items.length;q++){ if(S.items[q].cat===bin.id){ total++; if(S.items[q].sorted) cnt++; } }
+    ctx.fillStyle='rgba(255,255,255,.8)'; ctx.font=Math.max(10,bin.w*0.11)+'px sans-serif';
+    ctx.fillText(cnt+'/'+total, 0, bh2*0.45);
+    ctx.restore();
+  }
+
+  // 物品
+  for(var j=0;j<S.items.length;j++){
+    var it=S.items[j];
+    if(it.sorted) continue;
+    var lift = (S.dragging===it)? 1.18 : 1;
+    var alpha = (S.dragging===it)? 0.95 : 1;
+    var wob = Math.sin(performance.now()/400 + j)*2;
+    drawItemShape(it.cat, it.x, it.y + wob*0.3, it.size*lift, it.rot, alpha);
+    if(S.dragging===it){
+      var hb=hitBin(it.x, it.y);
+      var pi=hitPark(it.x, it.y);
+      var target=null;
+      if(hb && hb.id===it.cat) target=hb;
+      if(pi>=0 && S.park[pi]==null) target={park:true, pi:pi};
+      if(target){
+        ctx.save();
+        ctx.globalAlpha=0.5;
+        ctx.strokeStyle='#ffd76e'; ctx.lineWidth=4;
+        if(target.park){
+          var pr=parkRect(target.pi);
+          ctx.strokeRect(pr.x-pr.w/2, pr.y-pr.h/2, pr.w, pr.h);
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(target.x-target.w/2, target.y-target.h/2);
+          ctx.lineTo(target.x+target.w/2, target.y-target.h/2);
+          ctx.lineTo(target.x+target.w*0.39, target.y+target.h/2);
+          ctx.lineTo(target.x-target.w*0.39, target.y+target.h/2);
+          ctx.closePath(); ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+  }
+}
+
+function loop(){ draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+/* ============ 输入 ============ */
+function ptFromEvent(e){
+  var r=cv.getBoundingClientRect();
+  var t = (e.touches && e.touches[0]) || e;
+  return { x:(t.clientX-r.left)*(S.width/r.width), y:(t.clientY-r.top)*(S.height/r.height) };
+}
+function topItemAt(x,y){
+  var best=null, bestD=1e9;
+  for(var i=S.items.length-1;i>=0;i--){
+    var it=S.items[i];
+    if(it.sorted) continue;
+    var d=Math.hypot(it.x-x, it.y-y);
+    if(d < it.size*1.5 && d<bestD){ bestD=d; best=it; }
+  }
+  return best;
+}
+function hitBin(x,y){
+  for(var i=0;i<S.bins.length;i++){
+    var b=S.bins[i];
+    if(Math.abs(x-b.x)<b.w/2 && Math.abs(y-b.y)<b.h*0.9) return b;
+  }
+  return null;
+}
+function onDown(e){
+  if(!S.running) return;
+  var p=ptFromEvent(e);
+  var it=topItemAt(p.x,p.y);
+  if(it){
+    // 从寄存槽拿起：清槽
+    if(it.parked && it.slotIdx!=null && S.park[it.slotIdx]===it){
+      S.park[it.slotIdx]=null; it.parked=false; it.slotIdx=null;
+    }
+    S.dragging=it;
+    S.dragOffX=it.x-p.x; S.dragOffY=it.y-p.y;
+    e.preventDefault();
+  }
+}
+function onMove(e){
+  if(!S.dragging) return;
+  var p=ptFromEvent(e);
+  S.dragging.x=p.x+S.dragOffX;
+  S.dragging.y=p.y+S.dragOffY;
+  e.preventDefault();
+}
+function onUp(e){
+  if(!S.dragging) return;
+  var it=S.dragging; S.dragging=null;
+  var bin=hitBin(it.x,it.y);
+  if(bin && bin.id===it.cat){ sortItem(it, bin); return; }
+  var pi=hitPark(it.x,it.y);
+  if(pi>=0 && S.park[pi]==null){
+    it.parked=true; it.slotIdx=pi; S.park[pi]=it;
+    var r=parkRect(pi);
+    it.tx=r.x; it.ty=r.y; it.x=r.x; it.y=r.y;
+    it.size=Math.min(r.w,r.h)*0.42;
+    showToast('已寄存槽'+(pi+1));
+    return;
+  }
+  snapBack(it);
+}
+function snapBack(it){
+  var sx=it.x, sy=it.y;
+  var st=performance.now();
+  function anim(){
+    var t=Math.min(1,(performance.now()-st)/220);
+    it.x=sx+(it.tx-sx)*t; it.y=sy+(it.ty-sy)*t;
+    if(t<1) requestAnimationFrame(anim);
+  }
+  requestAnimationFrame(anim);
+}
+
+cv.addEventListener('mousedown', onDown);
+cv.addEventListener('mousemove', onMove);
+window.addEventListener('mouseup', onUp);
+cv.addEventListener('touchstart', onDown, {passive:false});
+cv.addEventListener('touchmove', onMove, {passive:false});
+window.addEventListener('touchend', onUp);
+
+/* ============ 归位逻辑 ============ */
+function sortItem(it, bin){
+  it.sorted=true;
+  if(it.parked && it.slotIdx!=null){ S.park[it.slotIdx]=null; it.parked=false; it.slotIdx=null; }
+  S.coins += CFG.coinPerItem;
+  updateCoins();
+  showToast('✓ 归位成功 +'+CFG.coinPerItem);
+  floatCoins(it.x, it.y, '+'+CFG.coinPerItem);
+  checkWin();
+}
+function checkWin(){
+  var remain=S.items.filter(function(i){return !i.sorted;}).length;
+  if(remain===0 && S.running){ winLevel(); }
+}
+function showToast(t){
+  var el=document.getElementById('toast');
+  el.textContent=t;
+  el.classList.add('show');
+  setTimeout(function(){ el.classList.remove('show'); }, 700);
+}
+function floatCoins(x,y,t){
+  var el=document.getElementById('floatCoins');
+  el.textContent=t;
+  el.style.left=(x/S.width*100)+'%';
+  el.style.top=(y/S.height*100)+'%';
+  el.classList.remove('anim');
+  void el.offsetWidth;
+  el.classList.add('anim');
+}
+function updateCoins(){ document.getElementById('coins').textContent=S.coins; }
+
+/* ============ 吹乱机制（槽位保护） ============ */
+function armChaos(){
+  if(S.chaosId) clearInterval(S.chaosId);
+  S.chaosId=setInterval(function(){
+    if(!S.running) return;
+    var loose=S.items.filter(function(i){return !i.sorted && !i.parked && S.dragging!==i;});
+    if(loose.length===0) return;
+    var victim=loose[Math.floor(Math.random()*loose.length)];
+    victim.tx=S.width*0.5+(Math.random()-0.5)*S.width*0.55;
+    victim.ty=S.height*0.42+(Math.random()-0.5)*S.height*0.3;
+    victim.x=victim.tx; victim.y=victim.ty;
+    showToast('乱流来了！寄存槽可保护物品');
+  }, CFG.chaosTick*1000);
+}
+
+/* ============ 计时 ============ */
+function startTimer(sec){
+  stopTimer();
+  S.timeLeft=sec; S.curMax=Math.max(sec, S.curMax);
+  updateTimerBar();
+  S.timerId=setInterval(function(){
+    S.timeLeft--;
+    updateTimerBar();
+    if(S.timeLeft<=0){ stopTimer(); loseLevel(); }
+  },1000);
+}
+function stopTimer(){ if(S.timerId){ clearInterval(S.timerId); S.timerId=null; } }
+function updateTimerBar(){
+  var pct=Math.max(0, S.timeLeft/S.curMax);
+  document.getElementById('timerBar').style.width=(pct*100)+'%';
+}
+
+/* ============ 关卡流程 ============ */
+function startLevel(lv){
+  S.level=lv; S.running=true;
+  document.getElementById('levelNo').textContent=lv;
+  genLevel(lv);
+  var conf=levelConf(lv);
+  S.curMax=conf.time;
+  S.startTS=performance.now();
+  startTimer(conf.time);
+  hide('startPage'); hide('winPage'); hide('losePage'); hide('slotPage');
+}
+function winLevel(){
+  S.running=false; stopTimer();
+  var used=Math.max(1, Math.round((performance.now()-S.startTS)/1000));
+  var gain=CFG.coinPerLevel + S.sortedCount*CFG.coinPerItem;
+  S.coins+=CFG.coinPerLevel;
+  updateCoins();
+  document.getElementById('winStats').textContent='用时 '+used+' 秒 · 本关 +'+gain+' 金币 · 当前 '+S.coins;
+  show('winPage');
+}
+function loseLevel(){
+  S.running=false; stopTimer();
+  var remain=S.items.filter(function(i){return !i.sorted;}).length;
+  document.getElementById('remainCount').textContent=remain;
+  show('losePage');
+}
+
+/* ============ 广告（演示层，模拟激励视频） ============ */
+function playAd(slot, onDone){
+  S.adSlot=slot;
+  var layer=document.getElementById('adLayer');
+  var cnt=document.getElementById('adCount');
+  var cls=document.getElementById('adClose');
+  layer.classList.remove('hidden');
+  cls.classList.add('hidden');
+  cnt.textContent='广告播放中… 3';
+  var n=3;
+  var t=setInterval(function(){
+    n--;
+    if(n>0){ cnt.textContent='广告播放中… '+n; }
+    else{
+      clearInterval(t);
+      cnt.textContent='广告播放完毕';
+      cls.classList.remove('hidden');
+    }
+  },800);
+  cls.onclick=function(){
+    layer.classList.add('hidden');
+    var s=S.adSlot; S.adSlot=null;
+    if(onDone) onDone(s);
+  };
+}
+
+/* 广告点位1：过关双倍收益 */
+document.getElementById('btnDouble').onclick=function(){
+  playAd('rewarded_double', function(){
+    var gain=CFG.coinPerLevel + S.items.length*CFG.coinPerItem;
+    S.coins+=gain;
+    updateCoins();
+    document.getElementById('winStats').textContent='翻倍成功！再得 '+gain+' 金币 · 当前 '+S.coins;
+    document.getElementById('btnDouble').classList.add('hidden');
+  });
+};
+
+/* 广告点位2：失败加时续玩 */
+document.getElementById('btnMoreTime').onclick=function(){
+  playAd('rewarded_time', function(){
+    S.running=true;
+    S.curMax+=CFG.adRewardTime;
+    startTimer(CFG.adRewardTime);
+    hide('losePage');
+    showToast('+'+CFG.adRewardTime+'秒 继续收纳');
+  });
+};
+
+/* 广告点位3：加一寄存槽位 */
+document.getElementById('btnAdSlot').onclick=function(){
+  if(S.slots>=CFG.slotMax){ showToast('槽位已满'); hide('slotPage'); return; }
+  playAd('rewarded_slot', function(){
+    S.slots++;
+    document.getElementById('slotsInfo').textContent=S.slots;
+    document.getElementById('slotNow').textContent=S.slots;
+    showToast('新槽位已解锁！');
+    hide('slotPage');
+  });
+};
+
+/* 槽位入口 */
+document.getElementById('slotPill').onclick=function(){
+  document.getElementById('slotNow').textContent=S.slots;
+  show('slotPage');
+};
+document.getElementById('btnSlotClose').onclick=function(){ hide('slotPage'); };
+
+/* ============ 页面切换 ============ */
+function show(id){ document.getElementById(id).classList.remove('hidden'); }
+function hide(id){ document.getElementById(id).classList.add('hidden'); }
+
+document.getElementById('btnStart').onclick=function(){ startLevel(1); };
+document.getElementById('btnNext').onclick=function(){
+  hide('winPage');
+  document.getElementById('btnDouble').classList.remove('hidden');
+  startLevel(S.level+1);
+};
+document.getElementById('btnRetry').onclick=function(){
+  hide('losePage');
+  startLevel(S.level);
+};
+
+/* ============ 尺寸 ============ */
+function resize(){
+  var r=cv.getBoundingClientRect();
+  S.width=Math.max(320, r.width||window.innerWidth);
+  S.height=Math.max(480, r.height||window.innerHeight);
+  cv.width=S.width*DPR; cv.height=S.height*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  if(S.items.length) layoutLevel();
+}
+window.addEventListener('resize', resize);
+resize();
+
+/* ============ 启动 ============ */
+updateCoins();
+document.getElementById('slotsInfo').textContent=S.slots;
+</script>
+</body>
+</html>
