@@ -36,6 +36,8 @@
   .btn{border:0;border-radius:999px;padding:11px 20px;font-size:14px;font-weight:700;cursor:pointer;background:var(--mint);color:#0b2018}
   .btn.ghost{background:#1c2650;color:var(--ink);border:1px solid var(--line)}
   .btn:active{transform:scale(.98)}
+  .btn.ad{background:#ffd79a;color:#4a2c00}
+  .adWrap{margin:10px auto 0;max-width:320px;background:#131a34;border:1px dashed #3a528f;border-radius:12px;padding:8px 10px;font-size:11px;color:var(--dim);line-height:1.6}
   .shareBox{display:none;margin:12px auto 0;max-width:320px;background:#131a34;border:1px solid var(--line);border-radius:12px;padding:10px;font-size:12px;word-break:break-all;text-align:left}
   .shareBox.on{display:block}
   .shareBox .t{color:var(--dim);margin-bottom:6px}
@@ -89,9 +91,11 @@
         <p id="endNote"></p>
         <div class="big" id="endScore">0 分</div>
         <div class="btns">
+          <button class="btn ad" id="btnRevive" type="button">看广告复活</button>
           <button class="btn" id="btnShare" type="button">分享成绩</button>
           <button class="btn ghost" id="btnAgain" type="button">再来一局</button>
         </div>
+        <div class="adWrap" id="adNote">广告位预留：复活机会每局限 1 次，看完 3 秒演示广告即可原地满血复活。</div>
         <div class="shareBox" id="shareBox">
           <div class="t">自动复制没成功，长按下面这一段手动复制：</div>
           <div id="shareText"></div>
@@ -111,6 +115,14 @@
 </div>
 
 <div class="toast" id="toast"></div>
+
+<div class="veil hide" id="adBar" style="z-index:9">
+  <div class="card">
+    <h2>广告位</h2>
+    <p id="adBarText">广告播放中 3 秒…</p>
+    <p style="font-size:11px">此处为广告位预留，正式接入广告 SDK 后替换。</p>
+  </div>
+</div>
 
 <script>
 /* 贪吃蛇 · 星球版
@@ -192,12 +204,14 @@ var game = {
   nextDir: 1,
   food: { x: 5, y: 5 },
   timer: 0,
-  speed: 190          /* 毫秒一步，吃到光点会略快一点，但有下限 */
+  speed: 190,         /* 毫秒一步，吃到光点会略快一点，但有下限 */
+  revived: false      /* 本局是否已用过复活（广告位：每局限 1 次） */
 };
 
 function startGame() {
   game.running = true;
   game.over = false;
+  game.revived = false;
   game.score = 0;
   game.speed = 190;
   game.snake = [{ x: 6, y: 9 }, { x: 5, y: 9 }, { x: 4, y: 9 }];
@@ -281,10 +295,70 @@ function endGame(reason) {
       + (best > 0 ? '，本机最高 ' + best + ' 分。' : '。');
     document.getElementById('endScore').textContent = String(game.score) + ' 分';
     document.getElementById('shareBox').classList.remove('on');
+    var btnRev = document.getElementById('btnRevive');
+    var adNote = document.getElementById('adNote');
+    if (game.revived) {
+      btnRev.style.display = 'none';
+      adNote.textContent = '本局复活机会已用完，广告位预留位照常展示。';
+      adNote.style.display = 'block';
+    } else {
+      btnRev.style.display = '';
+      adNote.textContent = '广告位预留：复活机会每局限 1 次，看完 3 秒演示广告即可原地满血复活。';
+      adNote.style.display = 'block';
+    }
     document.getElementById('endScreen').classList.remove('hide');
   } catch (e) { toast('结算页没弹出来，刷新一下页面再来'); }
   beep(200, 260);
 }
+
+/* ---- 广告位预留 + 看广告复活 ----
+ * 正式接广告时，只需把 showAdDemo() 换成广告 SDK 调用，回调里照旧走 reviveNow()。
+ * 接入点：window.PlanetGames.showAd({ onDone, onSkip, onClose })
+ */
+var PlanetGames = window.PlanetGames || {};
+PlanetGames.showAd = PlanetGames.showAd || function (opt) {
+  /* 演示广告：3 秒倒计时条，模拟真实广告播放过程 */
+  try {
+    var bar = document.getElementById('adBar');
+    var txt = document.getElementById('adBarText');
+    bar.classList.remove('hide');
+    var left = 3;
+    txt.textContent = '广告播放中 ' + left + ' 秒…';
+    var t = window.setInterval(function () {
+      left -= 1;
+      if (left > 0) { txt.textContent = '广告播放中 ' + left + ' 秒…'; return; }
+      window.clearInterval(t);
+      bar.classList.add('hide');
+      opt.onDone();
+    }, 1000);
+  } catch (e) { opt.onDone(); }
+};
+
+function reviveNow() {
+  /* 原地满血复活：保留分数，蛇回安全位，给 1 秒起步缓冲 */
+  game.over = false;
+  game.revived = true;
+  game.running = true;
+  game.speed = 190;
+  var midX = Math.floor(COLS / 2), midY = Math.floor(ROWS / 2);
+  game.snake = [{ x: midX, y: midY }, { x: midX - 1, y: midY }, { x: midX - 2, y: midY }];
+  game.dir = 1;
+  game.nextDir = 1;
+  placeFood();
+  lastTick = 0;
+  try {
+    document.getElementById('endScreen').classList.add('hide');
+    document.getElementById('startScreen').classList.add('hide');
+  } catch (e) { /* 忽略 */ }
+  syncHud();
+  toast('复活成功，继续！');
+  beep(880, 120);
+}
+
+document.getElementById('btnRevive').addEventListener('click', function () {
+  if (game.revived) { toast('本局复活机会已用完'); return; }
+  PlanetGames.showAd({ onDone: reviveNow });
+});
 
 /* ---- 分享：四级降级，失败一定有中文提示 ---- */
 function shareResult() {
