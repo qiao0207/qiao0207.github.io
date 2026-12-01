@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>抽卡收集·星球图鉴</title>
+<style>
+:root{
+  --bg1:#0b0620; --bg2:#1a1038; --mint:#7de8c3; --gold:#ffd76e; --ink:#e8e4ff;
+  --dim:#9a92c9; --card:#221647; --line:#3d2f6e;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent; margin:0; padding:0;}
+html,body{height:100%;}
+body{
+  font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink); background:radial-gradient(1200px 700px at 70% -10%, #2b1a5e 0%, var(--bg1) 55%), var(--bg1);
+  overflow:hidden; user-select:none; touch-action:manipulation;
+}
+#stars{position:fixed; inset:0; z-index:0; pointer-events:none;}
+.app{position:relative; z-index:1; height:100%; display:flex; flex-direction:column; max-width:520px; margin:0 auto; padding:10px 14px;}
+.errbar{display:none; position:fixed; top:0; left:0; right:0; background:#8a2b2b; color:#fff; padding:8px 12px; font-size:13px; z-index:99;}
+.errbar.show{display:block;}
+header{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0;}
+h1{font-size:17px; letter-spacing:1px;}
+h1 .sub{display:block; font-size:11px; color:var(--dim); font-weight:400; letter-spacing:0;}
+.res{display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;}
+.pill{background:rgba(125,232,195,.12); border:1px solid var(--line); border-radius:999px; padding:4px 10px; font-size:12px; white-space:nowrap;}
+.pill b{color:var(--gold);}
+.tabs{display:flex; gap:8px; margin:6px 0;}
+.tab{flex:1; text-align:center; padding:8px 0; border-radius:10px; border:1px solid var(--line); color:var(--dim); font-size:14px; background:rgba(34,22,71,.5);}
+.tab.on{color:var(--mint); border-color:var(--mint); background:rgba(125,232,195,.1); font-weight:600;}
+main{flex:1; overflow-y:auto; padding-bottom:8px;}
+.view{display:none;}
+.view.on{display:block;}
+.panel{background:rgba(34,22,71,.55); border:1px solid var(--line); border-radius:14px; padding:12px; margin-top:8px;}
+.btn{
+  display:block; width:100%; border:none; border-radius:12px; padding:13px 0; font-size:15px; font-weight:700;
+  color:#0b0620; background:linear-gradient(180deg,var(--mint),#4fc9a0); cursor:pointer; margin-top:10px;
+}
+.btn:active{transform:scale(.98);}
+.btn.gold{background:linear-gradient(180deg,var(--gold),#e8a93c);}
+.btn.ghost{background:transparent; color:var(--dim); border:1px solid var(--line); font-weight:400;}
+.btn:disabled{opacity:.45;}
+.btn small{display:block; font-size:11px; font-weight:400; opacity:.75;}
+#arena{position:relative; height:56vh; min-height:300px; border:1px solid var(--line); border-radius:14px; margin-top:8px; overflow:hidden; background:rgba(11,6,32,.6);}
+#arena .hint{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:8px; color:var(--dim); font-size:13px; text-align:center; padding:0 20px;}
+.meteor{position:absolute; width:46px; height:46px; margin:-23px 0 0 -23px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center; font-size:24px; cursor:pointer;
+  background:radial-gradient(circle at 32% 30%, rgba(255,255,255,.35), rgba(125,232,195,.25) 40%, rgba(61,47,110,.5));
+  border:1px solid rgba(125,232,195,.6); animation:twinkle 1.2s infinite alternate;}
+.meteor.gold{border-color:var(--gold); background:radial-gradient(circle at 32% 30%, rgba(255,255,255,.4), rgba(255,215,110,.3) 40%, rgba(120,80,20,.5));}
+@keyframes twinkle{from{filter:brightness(.85);}to{filter:brightness(1.25);}}
+.bar{display:flex; justify-content:space-between; font-size:13px; color:var(--dim); margin-top:8px;}
+.bar b{color:var(--ink);}
+.gacha-row{display:flex; gap:10px; margin-top:8px;}
+.gacha-btn{flex:1; border:none; border-radius:12px; padding:12px 0; font-weight:700; font-size:14px; color:#0b0620; cursor:pointer;}
+.gacha-btn.single{background:linear-gradient(180deg,var(--mint),#4fc9a0);}
+.gacha-btn.ten{background:linear-gradient(180deg,var(--gold),#e8a93c);}
+.gacha-btn small{display:block; font-weight:400; font-size:11px; opacity:.8;}
+.pity{font-size:12px; color:var(--dim); margin-top:6px; text-align:center;}
+.modal{position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; background:rgba(5,3,15,.82); padding:16px;}
+.modal.on{display:flex;}
+.modal .inner{width:100%; max-width:480px; max-height:86vh; overflow-y:auto; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px;}
+.results{display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin:10px 0;}
+.results.one{grid-template-columns:1fr;}
+.card{border-radius:10px; padding:10px 4px; text-align:center; border:1px solid var(--line); background:rgba(11,6,32,.5); animation:pop .35s backwards;}
+.card .em{font-size:26px;}
+.card .nm{font-size:10px; margin-top:4px; line-height:1.2;}
+.card.new{box-shadow:0 0 0 2px var(--gold) inset;}
+.card .tag{font-size:9px; margin-top:2px; opacity:.8;}
+.card.new .tag{color:var(--gold);}
+@keyframes pop{from{transform:scale(.4); opacity:0;}to{transform:scale(1); opacity:1;}}
+.progress{height:8px; background:rgba(61,47,110,.6); border-radius:99px; overflow:hidden; margin-top:8px;}
+.progress i{display:block; height:100%; background:linear-gradient(90deg,var(--mint),var(--gold)); border-radius:99px; transition:width .4s;}
+.book{display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:10px;}
+.cell{border-radius:10px; border:1px solid var(--line); background:rgba(11,6,32,.5); padding:8px 2px; text-align:center; min-height:64px;}
+.cell .em{font-size:22px;}
+.cell .nm{font-size:9px; color:var(--dim); margin-top:3px; line-height:1.2;}
+.cell.locked{opacity:.55;}
+.cell.locked .em{filter:grayscale(1) brightness(.6);}
+.cell.r-SSR{border-color:var(--gold);}
+.milestones{display:flex; flex-direction:column; gap:6px; margin-top:8px; font-size:12px;}
+.ms{display:flex; justify-content:space-between; color:var(--dim);}
+.ms.done{color:var(--mint);}
+.toast{position:fixed; left:50%; bottom:12vh; transform:translateX(-50%); background:rgba(20,12,45,.95); border:1px solid var(--mint); color:var(--mint); padding:10px 18px; border-radius:10px; font-size:14px; z-index:60; opacity:0; transition:opacity .25s; pointer-events:none; max-width:80vw; text-align:center;}
+.toast.on{opacity:1;}
+.footnote{font-size:11px; color:var(--dim); margin-top:10px; line-height:1.6;}
+.r-N{color:#b9b3e0;} .r-R{color:#7ec8ff;} .r-SR{color:#c79bff;} .r-SSR{color:var(--gold);}
+</style>
+</head>
+<body>
+<div class="errbar" id="errbar">哎呀，页面出了点小问题，已自动处理。刷新可重开。</div>
+<div id="stars"></div>
+<div class="app">
+  <header>
+    <h1>✨ 抽卡收集·星球图鉴<span class="sub">攒星币 · 抽卡 · 集齐 30 颗星球</span></h1>
+    <div class="res">
+      <span class="pill">⭐ 星币 <b id="coins">0</b></span>
+      <span class="pill">🔭 图鉴 <b id="cprog">0/30</b></span>
+    </div>
+  </header>
+  <div class="tabs">
+    <div class="tab on" id="tab-play">🚀 寻星赚币</div>
+    <div class="tab" id="tab-book">📖 星球图鉴</div>
+  </div>
+  <main>
+    <section class="view on" id="view-play">
+      <div class="bar"><span>寻找划过的流星与星球</span><span>本局 <b id="r-coins">0</b> 币 · <b id="r-time">60</b> 秒</span></div>
+      <div id="arena">
+        <div class="hint" id="arena-hint">
+          <div style="font-size:34px">☄️</div>
+          <div>60 秒一局：流星划过时点它赚星币<br>普通 +5，金色流星 +15<br>一局 1 分钟，攒够就来抽卡</div>
+        </div>
+      </div>
+      <button class="btn" id="btn-start">开始寻星（60 秒一局）</button>
+      <div class="panel">
+        <div style="font-size:14px; font-weight:600; margin-bottom:2px;">🎰 星际扭蛋机</div>
+        <div style="font-size:12px; color:var(--dim);">抽卡得星球图鉴，抽到重复的自动换成 5 星币</div>
+        <div class="gacha-row">
+          <button class="gacha-btn single" id="btn-g1">单抽<small>⭐ 10 星币</small></button>
+          <button class="gacha-btn ten" id="btn-g10">十连抽<small>⭐ 90 星币（省 10）</small></button>
+        </div>
+        <div class="pity" id="pity-txt">已 0/20 次未出稀有以上 · 满 20 次必出稀有以上</div>
+      </div>
+      <div class="footnote" id="foot-earn">小贴士：星币不够时，再玩一局寻星就能补上。</div>
+    </section>
+    <section class="view" id="view-book">
+      <div class="panel">
+        <div style="font-size:14px; font-weight:600;">收集进度 <span id="b-count" style="color:var(--gold)">0/30</span></div>
+        <div class="progress"><i id="b-bar" style="width:0%"></i></div>
+        <div class="milestones" id="ms-list"></div>
+      </div>
+      <div class="book" id="book"></div>
+      <div class="footnote">
+        图鉴稀有度：普通(白) / 稀有(蓝) / 史诗(紫) / 传说(金)。<br>
+        收集里程碑：10 种 +50 币 · 20 种 +100 币 · 25 种 +200 币 · 集齐 30 种解锁「银河收藏家」称号。<br>
+        <span id="foot-note">图鉴条目为天文事实占位版，待需求拆解产品经理的 30 种星球图鉴设定文案到位后替换。</span>
+      </div>
+      <button class="btn ghost" id="btn-share">📤 分享给好友</button>
+      <button class="btn ghost" id="btn-reset">清空存档重开</button>
+    </section>
+  </main>
+</div>
+<div class="modal" id="modal">
+  <div class="inner">
+    <div style="font-size:15px; font-weight:700;" id="m-title">抽卡结果</div>
+    <div class="results one" id="m-results"></div>
+    <div style="font-size:12px; color:var(--dim);" id="m-note"></div>
+    <button class="btn" id="m-close">收下</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+/* 全局兜底：报错不白屏 */
+(function(){
+  var bar=document.getElementById('errbar');
+  function show(){bar.className='errbar show';}
+  window.addEventListener('error',show);
+  window.addEventListener('unhandledrejection',show);
+})();
+function $(id){return document.getElementById(id);}
+function toast(msg){
+  var t=$('toast'); t.textContent=msg; t.className='toast on';
+  clearTimeout(toast._h); toast._h=setTimeout(function(){t.className='toast';},2200);
+}
+/* 星空背景 */
+(function(){
+  var box=$('stars'), html='';
+  for(var i=0;i<70;i++){
+    var s=Math.random()*2+1;
+    html+='<div style="position:absolute;left:'+(Math.random()*100)+'%;top:'+(Math.random()*100)+'%;width:'+s+'px;height:'+s+'px;border-radius:50%;background:rgba(232,228,255,'+(Math.random()*.7+.2)+');"></div>';
+  }
+  box.innerHTML=html;
+})();
+/* 存档：localStorage 先探测，不可用降级内存 */
+var MEM=null;
+function storageOK(){try{var k='__t';localStorage.setItem(k,'1');localStorage.removeItem(k);return true;}catch(e){return false;}}
+var HAS_LS=storageOK();
+function save(){
+  if(!HAS_LS){MEM={c:S.coins,b:S.book,p:S.pity,ms:S.msClaimed};return;}
+  try{localStorage.setItem('gacha_star_v1',JSON.stringify({c:S.coins,b:S.book,p:S.pity,ms:S.msClaimed}));}catch(e){}
+}
+function load(){
+  var raw=null;
+  if(HAS_LS){try{raw=localStorage.getItem('gacha_star_v1');}catch(e){}}
+  if(!raw&&MEM)raw=JSON.stringify(MEM);
+  if(!raw)return;
+  try{
+    var d=JSON.parse(raw);
+    if(d&&typeof d==='object'){
+      S.coins=Number(d.c)||0;
+      if(d.b&&typeof d.b==='object'){for(var k in d.b){if(d.b[k]&&PLANET_MAP[k])S.book[k]=true;}}
+      S.pity=Number(d.p)||0;
+      S.msClaimed=Array.isArray(d.ms)?d.ms.filter(function(x){return typeof x==='number';}):[];
+    }
+  }catch(e){/* 存档损坏回落默认值 */}
+}
+/* 30 种星球图鉴（天文事实占位版，待文案替换） */
+var PLANETS=[
+ {id:'meteor', em:'☄️', name:'流星', r:'N', fact:'闯入大气层发光的小天体'},
+ {id:'moon', em:'🌙', name:'月球', r:'N', fact:'地球唯一的天然卫星'},
+ {id:'mercury', em:'🌑', name:'水星', r:'N', fact:'离太阳最近的行星'},
+ {id:'venus', em:'🌕', name:'金星', r:'N', fact:'夜空中最亮的行星'},
+ {id:'mars', em:'🔴', name:'火星', r:'N', fact:'红色沙尘之星'},
+ {id:'comet', em:'💫', name:'彗星', r:'N', fact:'拖着长尾巴的冰质天体'},
+ {id:'asteroid', em:'🪨', name:'小行星', r:'N', fact:'火星与木星间的碎石带'},
+ {id:'dwarf', em:'🟤', name:'褐矮星', r:'N', fact:'介于行星与恒星之间的星'},
+ {id:'icemoon', em:'❄️', name:'冰卫星', r:'N', fact:'表面覆盖冰壳的卫星'},
+ {id:'whitedwarf', em:'⚪', name:'白矮星', r:'N', fact:'恒星燃尽后的致密残骸'},
+ {id:'blueice', em:'🔵', name:'蓝冰巨行星', r:'N', fact:'冰与气构成的远日行星'},
+ {id:'dust', em:'🌫️', name:'星尘云', r:'N', fact:'漂浮在星际间的细小颗粒'},
+ {id:'earth', em:'🌍', name:'地球', r:'R', fact:'已知唯一有生命的行星'},
+ {id:'jupiter', em:'🟠', name:'木星', r:'R', fact:'太阳系最大的行星'},
+ {id:'saturn', em:'🪐', name:'土星', r:'R', fact:'拥有壮观光环的行星'},
+ {id:'uranus', em:'🩵', name:'天王星', r:'R', fact:'躺着自转的冰巨星'},
+ {id:'neptune', em:'🔷', name:'海王星', r:'R', fact:'狂风肆虐的蓝色巨星'},
+ {id:'pluto', em:'🫧', name:'冥王星', r:'R', fact:'柯伊伯带的矮行星'},
+ {id:'ceres', em:'🥎', name:'谷神星', r:'R', fact:'小行星带中最大的天体'},
+ {id:'eris', em:'🧊', name:'阋神星', r:'R', fact:'比冥王星更远的矮行星'},
+ {id:'centaurs', em:'🛸', name:'半人马小天体', r:'R', fact:'游走在巨行星之间的天体'},
+ {id:'redstar', em:'🟥', name:'红矮星', r:'R', fact:'数量最多、寿命最长的恒星'},
+ {id:'supernova', em:'💥', name:'超新星遗迹', r:'SR', fact:'恒星爆炸后的绚烂残骸'},
+ {id:'neutron', em:'⭐️', name:'中子星', r:'SR', fact:'一勺物质重达亿万吨'},
+ {id:'bluegiant', em:'💙', name:'蓝巨星', r:'SR', fact:'明亮炽热的大质量恒星'},
+ {id:'redgiant', em:'🧡', name:'红巨星', r:'SR', fact:'膨胀到吞没行星的晚年恒星'},
+ {id:'pulsar', em:'📡', name:'脉冲星', r:'SR', fact:'按节拍闪灯的旋转中子星'},
+ {id:'blackhole', em:'🕳️', name:'黑洞', r:'SSR', fact:'连光都无法逃逸的引力深渊'},
+ {id:'nebula', em:'🌌', name:'星云之心', r:'SSR', fact:'恒星的育婴房'},
+ {id:'quasar', em:'🌟', name:'类星体', r:'SSR', fact:'宇宙中最亮的天体之一'}
+];
+var PLANET_MAP={};
+for(var i=0;i<PLANETS.length;i++)PLANET_MAP[PLANETS[i].id]=PLANETS[i];
+var RARITY_W={N:62,R:26,SR:9,SSR:3};
+var RARITY_NAME={N:'普通',R:'稀有',SR:'史诗',SSR:'传说'};
+var S={coins:0, book:{}, pity:0, msClaimed:[]};
+var MILESTONES=[[10,50],[20,100],[25,200]];
+load();
+$('tab-play').onclick=function(){switchTab('play');};
+$('tab-book').onclick=function(){switchTab('book');};
+function switchTab(v){
+  $('tab-play').className='tab'+(v==='play'?' on':'');
+  $('tab-book').className='tab'+(v==='book'?' on':'');
+  $('view-play').className='view'+(v==='play'?' on':'');
+  $('view-book').className='view'+(v==='book'?' on':'');
+  if(v==='book')renderBook();
+}
+function refresh(){
+  $('coins').textContent=S.coins;
+  var n=Object.keys(S.book).length;
+  $('cprog').textContent=n+'/30';
+  $('pity-txt').textContent='已 '+(S.pity%20)+'/20 次未出稀有以上 · 满 20 次必出稀有以上';
+  $('btn-g1').disabled=S.coins<10;
+  $('btn-g10').disabled=S.coins<90;
+}
+/* 寻星局 */
+var ROUND=60, rTimer=null, spawnTimer=null, rState={on:false,t:0,c:0};
+$('btn-start').onclick=function(){
+  if(rState.on)return;
+  rState={on:true,t:ROUND,c:0};
+  $('arena-hint').style.display='none';
+  var olds=document.querySelectorAll('#arena .meteor');
+  for(var i=0;i<olds.length;i++)olds[i].remove();
+  $('btn-start').disabled=true;
+  $('r-coins').textContent='0'; $('r-time').textContent=ROUND;
+  rTimer=setInterval(tick,1000);
+  spawnTimer=setInterval(spawn,900);
+  spawn();
+};
+function tick(){
+  rState.t--;
+  $('r-time').textContent=Math.max(rState.t,0);
+  if(rState.t<=0)endRound();
+}
+function spawn(){
+  if(!rState.on)return;
+  var a=$('arena'), w=a.clientWidth||360, h=a.clientHeight||320;
+  var gold=Math.random()<0.18;
+  var m=document.createElement('div');
+  m.className='meteor'+(gold?' gold':'');
+  m.textContent=gold?'⭐':(Math.random()<0.5?'☄️':'🪐');
+  m.style.left=(30+Math.random()*(w-60))+'px';
+  m.style.top=(30+Math.random()*(h-60))+'px';
+  m.dataset.val=gold?'15':'5';
+  var life=setTimeout(function(){if(m.parentNode)m.remove();},2600);
+  m.onclick=function(e){
+    e.stopPropagation();
+    if(!rState.on)return;
+    var v=Number(m.dataset.val);
+    rState.c+=v;
+    $('r-coins').textContent=rState.c;
+    m.remove(); clearTimeout(life);
+    var f=document.createElement('div');
+    f.textContent='+'+v;
+    var r=a.getBoundingClientRect();
+    var x=(e.clientX||r.left+r.width/2)-(r.left), y=(e.clientY||r.top+r.height/2)-(r.top);
+    f.style.cssText='position:absolute;left:'+x+'px;top:'+(y-20)+'px;color:#ffd76e;font-size:14px;font-weight:700;pointer-events:none;transform:translateX(-50%);';
+    a.appendChild(f);
+    setTimeout(function(){f.remove();},600);
+  };
+  a.appendChild(m);
+}
+function endRound(){
+  clearInterval(rTimer); clearInterval(spawnTimer);
+  rState.on=false;
+  var olds=document.querySelectorAll('#arena .meteor');
+  for(var i=0;i<olds.length;i++)olds[i].remove();
+  var c=rState.c;
+  S.coins+=c;
+  $('btn-start').disabled=false;
+  var h=$('arena-hint');
+  h.style.display='flex';
+  h.innerHTML='<div style="font-size:30px">🪙</div><div>本局结束，赚到 <b style="color:#ffd76e">'+c+'</b> 星币<br>星币已入账，去抽卡吧！</div>';
+  h.onclick=function(){h.innerHTML='<div style="font-size:34px">☄️</div><div>60 秒一局：流星划过时点它赚星币<br>普通 +5，金色流星 +15<br>一局 1 分钟，攒够就来抽卡</div>';};
+  refresh(); save();
+  toast('本局 +'+c+' 星币');
+}
+/* 抽卡 */
+function pickRarity(){
+  if(S.pity>=20){S.pity=0; return Math.random()<0.25?'SSR':'SR';}
+  var t=0,k;
+  for(k in RARITY_W)t+=RARITY_W[k];
+  var r=Math.random()*t;
+  var got='N';
+  for(k in RARITY_W){
+    if(r<RARITY_W[k]){got=k;break;}
+    r-=RARITY_W[k];
+  }
+  if(got==='N'||got==='R')S.pity++;
+  else S.pity=0;
+  return got;
+}
+function pickPlanet(){
+  var rar=pickRarity();
+  var pool=[];
+  for(var i=0;i<PLANETS.length;i++)if(PLANETS[i].r===rar)pool.push(PLANETS[i]);
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+function gacha(n){
+  var cost=n===1?10:90;
+  if(S.coins<cost){toast('星币不够，去寻星赚一点吧');return;}
+  S.coins-=cost;
+  var out=[],newCnt=0,dupRefund=0;
+  for(var i=0;i<n;i++){
+    var p=pickPlanet();
+    var isNew=!S.book[p.id];
+    if(isNew){S.book[p.id]=true;newCnt++;}
+    else dupRefund+=5;
+    out.push({p:p,isNew:isNew});
+  }
+  if(dupRefund>0)S.coins+=dupRefund;
+  var bonus=checkMilestones();
+  if(bonus>0)S.coins+=bonus;
+  refresh(); save();
+  showModal(out,dupRefund);
+}
+$('btn-g1').onclick=function(){gacha(1);};
+$('btn-g10').onclick=function(){gacha(10);};
+/* 广告位接入点（激励视频）：宿主接 SDK 时实现 window.__GAME_ADS__.reward(slotId) 返回 Promise<boolean>；
+   未接入时按降级链处理并提示。 */
+window.GAME_AD = { AD_UNIT_ID:'', MIN_INTERVAL_MS:30000 };
+var lastAd=0;
+function showReward(cb){
+  var now=Date.now();
+  if(now-lastAd < window.GAME_AD.MIN_INTERVAL_MS){ toast('广告冷却中，稍后再点'); cb(false); return; }
+  lastAd=now;
+  try{
+    var g=window.__GAME_ADS__;
+    if(g && typeof g.reward==='function'){ g.reward('bonus_coins').then(function(ok){ cb(!!ok); }, function(){ cb(false); }); return; }
+  }catch(e){}
+  cb(false);  /* 未接 SDK：降级，不阻塞玩法 */
+}
+var adBtn=document.createElement('button');
+adBtn.className='btn';
+adBtn.textContent='看广告领 20 星币';
+adBtn.onclick=function(){
+  showReward(function(ok){
+    if(ok){S.coins+=20;refresh();save();toast('广告奖励到账 +20 星币');}
+    else toast('广告位还没接好，先去寻星赚吧');
+  });
+};
+$('btn-g10').parentNode.insertBefore(adBtn,$('btn-g10').nextSibling);
+function checkMilestones(){
+  var n=Object.keys(S.book).length, bonus=0;
+  for(var i=0;i<MILESTONES.length;i++){
+    var m=MILESTONES[i];
+    if(n>=m[0]&&S.msClaimed.indexOf(m[0])<0){S.msClaimed.push(m[0]);bonus+=m[1];toast('里程碑达成：集齐 '+m[0]+' 种，奖励 '+m[1]+' 星币！');}
+  }
+  if(n>=30&&S.msClaimed.indexOf(30)<0){S.msClaimed.push(30);bonus+=500;setTimeout(function(){toast('🏆 银河收藏家达成！30 种图鉴全部集齐！');},1400);}
+  return bonus;
+}
+function showModal(out,dupRefund){
+  var box=$('m-results');
+  box.className='results '+(out.length===1?'one':'ten');
+  var html='';
+  for(var i=0;i<out.length;i++){
+    var p=out[i].p;
+    html+='<div class="card'+(out[i].isNew?' new':'')+'" style="animation-delay:'+(i*0.06)+'s">'
+      +'<div class="em">'+p.em+'</div>'
+      +'<div class="nm r-'+p.r+'">'+p.name+'</div>'
+      +'<div class="tag">'+(out[i].isNew?'新图鉴!':'重复+5')+'</div>'
+      +'<div class="tag r-'+p.r+'">'+RARITY_NAME[p.r]+'</div></div>';
+  }
+  box.innerHTML=html;
+  var nNew=0;
+  for(var j=0;j<out.length;j++)if(out[j].isNew)nNew++;
+  $('m-note').textContent='新增 '+nNew+' 种图鉴'+(dupRefund>0?' · 重复返还 '+dupRefund+' 星币':'');
+  $('m-title').textContent=out.length===1?'单抽结果':'十连结果';
+  $('modal').className='modal on';
+}
+$('m-close').onclick=function(){$('modal').className='modal';};
+/* 图鉴 */
+function renderBook(){
+  var n=Object.keys(S.book).length;
+  $('b-count').textContent=n+'/30';
+  $('b-bar').style.width=(n/30*100).toFixed(1)+'%';
+  var html='';
+  for(var i=0;i<MILESTONES.length;i++){
+    var m=MILESTONES[i];
+    html+='<div class="ms'+(n>=m[0]?' done':'')+'"><span>集齐 '+m[0]+' 种</span><span>'+(n>=m[0]?'已领 ✓ +'+m[1]+'币':'+'+m[1]+' 币')+'</span></div>';
+  }
+  html+='<div class="ms'+(n>=30?' done':'')+'"><span>集齐 30 种</span><span>'+(n>=30?'🏆 银河收藏家':'+500 币')+'</span></div>';
+  $('ms-list').innerHTML=html;
+  var cells='';
+  for(var k=0;k<PLANETS.length;k++){
+    var p=PLANETS[k], got=!!S.book[p.id];
+    cells+='<div class="cell'+(got?'':' locked')+'" data-id="'+p.id+'">'
+      +'<div class="em">'+(got?p.em:'❓')+'</div>'
+      +'<div class="nm">'+(got?p.name:'？？？')+'</div></div>';
+  }
+  $('book').innerHTML=cells;
+  var cs=document.querySelectorAll('#book .cell');
+  for(var j=0;j<cs.length;j++){
+    cs[j].onclick=(function(cell){
+      return function(){
+        var p=PLANET_MAP[cell.dataset.id];
+        toast(p&&S.book[p.id]?p.name+'：'+p.fact:'还没抽到，继续加油！');
+      };
+    })(cs[j]);
+  }
+}
+/* 分享四级降级 */
+$('btn-share').onclick=function(){
+  var n=Object.keys(S.book).length;
+  var text='我在「抽卡收集·星球图鉴」已集齐 '+n+'/30 种星球图鉴，快来挑战我！';
+  var url=location.href.split('#')[0];
+  if(navigator.share){
+    navigator.share({title:'抽卡收集·星球图鉴',text:text,url:url}).catch(function(){copyShare(text+' '+url);});
+  }else copyShare(text+' '+url);
+};
+function copyShare(text){
+  function ok(){toast('已复制，去粘贴给好友吧');}
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(ok).catch(function(){legacyCopy(text)?ok():manualCopy(text);});
+  }else legacyCopy(text)?ok():manualCopy(text);
+}
+function legacyCopy(text){
+  try{
+    var ta=document.createElement('textarea');
+    ta.value=text; ta.style.cssText='position:fixed;opacity:0;';
+    document.body.appendChild(ta); ta.select();
+    var okR=document.execCommand('copy'); ta.remove();
+    return okR;
+  }catch(e){return false;}
+}
+function manualCopy(text){
+  $('m-title').textContent='长按复制分享';
+  $('m-results').className='results one';
+  $('m-results').innerHTML='<div class="card" style="font-size:12px;word-break:break-all;line-height:1.6;">'+text+'</div>';
+  $('m-note').textContent='长按上方文字 → 全选 → 复制';
+  $('modal').className='modal on';
+}
+/* 清档：二次确认 */
+$('btn-reset').onclick=function(){
+  var b=$('btn-reset');
+  if(b.dataset.arm==='1'){
+    S={coins:0,book:{},pity:0,msClaimed:[]};
+    if(HAS_LS){try{localStorage.removeItem('gacha_star_v1');}catch(e){}}
+    MEM=null;
+    delete b.dataset.arm;
+    b.textContent='清空存档重开';
+    refresh(); toast('存档已清空，重新开始');
+  }else{
+    b.dataset.arm='1';
+    b.textContent='再点一次确认清空';
+    setTimeout(function(){delete b.dataset.arm;b.textContent='清空存档重开';},3000);
+  }
+};
+/* 启动 */
+refresh();
+if(!HAS_LS){
+  $('foot-earn').textContent='提示：当前浏览器暂不支持本地存档，本次进度关页后不保留。';
+}
+</script>
+</body>
+</html>
+
