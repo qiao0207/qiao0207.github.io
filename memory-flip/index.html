@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1026">
+<title>记忆翻牌·星球版</title>
+<style>
+:root{
+  --bg:#0b1026; --bg2:#131a3a; --card:#1c2452; --card2:#242e66;
+  --ink:#eef1ff; --dim:#9aa3c8; --gold:#ffd166; --good:#4ade80; --bad:#f87171;
+  --ad:#f4c542;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0; padding:0}
+body{
+  min-height:100vh; color:var(--ink);
+  background:radial-gradient(1200px 700px at 70% -10%, #1b2461 0%, var(--bg2) 45%, var(--bg) 100%);
+  font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  overflow-x:hidden;
+}
+.stars{position:fixed; inset:0; z-index:0; pointer-events:none}
+.stars i{position:absolute; width:2px; height:2px; border-radius:50%; background:#fff; opacity:.7; animation:tw 3s infinite}
+@keyframes tw{0%,100%{opacity:.25}50%{opacity:.9}}
+.wrap{position:relative; z-index:1; max-width:720px; margin:0 auto; padding:14px 14px 40px}
+h1{font-size:20px; margin:6px 0 2px; letter-spacing:1px}
+.sub{color:var(--dim); font-size:13px; margin-bottom:12px}
+.bar{
+  display:flex; gap:8px; flex-wrap:wrap; align-items:center;
+  background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1);
+  border-radius:12px; padding:8px 12px; margin-bottom:12px; font-size:13px;
+}
+.bar b{color:var(--gold)}
+.bar .right{margin-left:auto; display:flex; gap:8px}
+button{
+  font:inherit; color:var(--ink); background:var(--card2);
+  border:1px solid rgba(255,255,255,.18); border-radius:10px; padding:8px 14px; cursor:pointer;
+}
+button:active{transform:scale(.97)}
+#board{display:grid; gap:10px}
+.card{aspect-ratio:3/4; perspective:600px; cursor:pointer}
+.in{position:relative; width:100%; height:100%; transform-style:preserve-3d; transition:transform .35s}
+.card.open .in,.card.done .in{transform:rotateY(180deg)}
+.face{
+  position:absolute; inset:0; backface-visibility:hidden; border-radius:12px;
+  display:flex; align-items:center; justify-content:center; flex-direction:column; gap:4px;
+  border:1px solid rgba(255,255,255,.14);
+}
+.back{background:linear-gradient(145deg,#26306e,#161d47)}
+.back::after{content:"✦"; font-size:24px; color:#8fa0ff}
+.front{transform:rotateY(180deg); background:linear-gradient(145deg,#2a3374,#1a2153)}
+.planet{border-radius:50%; position:relative; flex:none}
+.ring{
+  position:absolute; left:50%; top:50%;
+  width:150%; height:36%; transform:translate(-50%,-50%) rotate(-18deg);
+  border:3px solid rgba(255,210,130,.85); border-radius:50%;
+  border-top-color:transparent; border-bottom-color:transparent;
+}
+.pname{font-size:11px; color:var(--dim)}
+.card.done .front{outline:2px solid var(--good); filter:brightness(1.15)}
+.card.done{animation:pop .35s}
+@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.08)}100%{transform:scale(1)}}
+.card.wrong .front{outline:2px solid var(--bad)}
+.overlay{
+  position:fixed; inset:0; z-index:10; display:none;
+  align-items:center; justify-content:center; background:rgba(5,8,22,.82);
+}
+.overlay.show{display:flex}
+.panel{
+  width:min(92vw,420px); background:linear-gradient(160deg,#1d265c,#121840);
+  border:1px solid rgba(255,255,255,.16); border-radius:18px; padding:22px; text-align:center;
+  animation:up .3s;
+}
+@keyframes up{from{transform:translateY(18px); opacity:0}to{transform:none; opacity:1}}
+.panel h2{margin:4px 0 8px; font-size:24px; color:var(--gold)}
+.panel.win h2{color:var(--good)}
+.stats{color:var(--dim); font-size:14px; line-height:1.9; margin:6px 0 14px}
+.stats b{color:var(--ink); font-size:18px}
+/* 胜利结算页广告位预留：激励视频位（300×250，上线后接广告 SDK） */
+.adslot{
+  margin:0 auto 16px; width:300px; height:250px; max-width:100%;
+  border:2px dashed var(--ad); border-radius:12px;
+  display:flex; align-items:center; justify-content:center; flex-direction:column; gap:6px;
+  color:var(--ad); font-size:13px; background:rgba(244,197,66,.06);
+}
+.adslot span{font-size:11px; color:var(--dim)}
+.btns{display:flex; gap:10px; justify-content:center; flex-wrap:wrap}
+.btns .primary{background:linear-gradient(140deg,#3f55d9,#2b3aa8); border-color:transparent; font-weight:600; padding:10px 22px}
+.foot{color:#6b74a0; font-size:11px; text-align:center; margin-top:22px; line-height:1.8}
+@media (max-width:420px){ h1{font-size:18px} .bar{font-size:12px} }
+</style>
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="wrap">
+  <h1>🪐 记忆翻牌·星球版</h1>
+  <div class="sub">翻出成对的星球，翻完一副进入下一星域，三段星域全部通关即胜利</div>
+
+  <div class="bar">
+    <div>星域 <b id="lv">1</b>/3</div>
+    <div>步数 <b id="moves">0</b> ｜ 配对 <b id="pairs">0</b>/<b id="total">6</b></div>
+    <div>用时 <b id="time">0</b> 秒</div>
+    <div class="right"><button id="restart" type="button">重新开始</button></div>
+  </div>
+
+  <div id="board" aria-live="polite"></div>
+
+  <div class="foot">代码技术官-记忆翻牌·星球版-可玩小游戏-v1.0-20261202</div>
+</div>
+
+<!-- 胜利/结算弹层（含广告位预留） -->
+<div class="overlay" id="overlay">
+  <div class="panel" id="panel">
+    <h2 id="ptitle">通关！</h2>
+    <div class="stats" id="pstats"></div>
+    <div class="adslot" id="adslot" data-ad-slot="rewarded_victory">
+      广告位预留 · 激励视频位
+      <span>300×250 · 上线后接入广告 SDK</span>
+    </div>
+    <div class="btns">
+      <button id="btnNext" class="primary" type="button">进入下一星域</button>
+      <button id="btnAgain" class="primary" type="button">再来一局</button>
+      <button id="btnClose" type="button">继续</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ===== 兜底层：关键逻辑全部 try/catch + 全局错误兜底，不出白屏 ===== */
+function safe(fn, label){
+  try{ return fn(); }catch(e){
+    try{ console.error("[guard:"+label+"]", e); }catch(_){}
+    return undefined;
+  }
+}
+var recovered=false;
+function showRecover(msg){
+  if(recovered) return; recovered=true;
+  safe(function(){
+    var ov=document.getElementById("overlay");
+    document.getElementById("panel").classList.remove("win");
+    document.getElementById("adslot").style.display="none";
+    document.getElementById("btnNext").style.display="none";
+    document.getElementById("btnAgain").style.display="";
+    document.getElementById("btnClose").style.display="";
+    document.getElementById("ptitle").textContent="哎呀，出了一点小状况";
+    document.getElementById("pstats").textContent=(msg||"")+" 点「再来一局」即可重新开始。";
+    ov.classList.add("show");
+  },"showRecover");
+}
+window.addEventListener("error", function(ev){ showRecover("页面出错"); });
+window.addEventListener("unhandledrejection", function(){ showRecover("后台任务异常"); });
+
+/* ===== 星球皮肤（纯 CSS，统一星球风格） ===== */
+var PLANETS=[
+  {n:"水星", s:38, bg:"radial-gradient(circle at 32% 30%, #c9c4bb, #8d867c 60%, #5f5a52)"},
+  {n:"金星", s:44, bg:"radial-gradient(circle at 32% 30%, #f5d9a0, #d9a75f 60%, #a97c3f)"},
+  {n:"地球", s:46, bg:"radial-gradient(circle at 32% 30%, #7ec8f0, #2e7fc2 55%, #1b4f86)"},
+  {n:"月球", s:36, bg:"radial-gradient(circle at 32% 30%, #e8e8ee, #b9bccb 60%, #8f93a6)"},
+  {n:"火星", s:42, bg:"radial-gradient(circle at 32% 30%, #f0a184, #d4593a 60%, #963a24)"},
+  {n:"木星", s:54, bg:"repeating-linear-gradient(0deg,#d9b48a 0 12%,#b98a5e 12% 24%,#e8cfa8 24% 36%,#a5764e 36% 48%)"},
+  {n:"土星", s:46, bg:"radial-gradient(circle at 32% 30%, #f2d9a7, #d9b56e 60%, #a8863f)", ring:true},
+  {n:"天王星", s:44, bg:"radial-gradient(circle at 32% 30%, #bff0ee, #6fc9cf 60%, #3f96a0)"},
+  {n:"海王星", s:42, bg:"radial-gradient(circle at 32% 30%, #8fb8ff, #3f6fd9 60%, #2547a0)"},
+  {n:"冥王星", s:32, bg:"radial-gradient(circle at 32% 30%, #d8cfc4, #a89e90 60%, #7a7266)"}
+];
+
+/* ===== 关卡：三段星域 12/16/20 张 ===== */
+var LEVELS=[{n:1,pairs:6},{n:2,pairs:8},{n:3,pairs:10}];
+var state={lv:0, open:[], lock:false, moves:0, pairs:0, total:0, t0:0, timer:null, elapsed:0, over:false};
+
+function $(id){ return document.getElementById(id); }
+
+function startTimer(){
+  stopTimer();
+  state.t0=Date.now()-state.elapsed*1000;
+  state.timer=setInterval(function(){ safe(function(){
+    state.elapsed=Math.floor((Date.now()-state.t0)/1000);
+    $("time").textContent=state.elapsed;
+  },"tick"); },1000);
+}
+function stopTimer(){ safe(function(){ if(state.timer){ clearInterval(state.timer); state.timer=null; } },"stopTimer"); }
+
+function shuffle(a){ for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+
+/* ===== 渲染一关 ===== */
+function renderLevel(){
+  safe(function(){
+    var cfg=LEVELS[state.lv];
+    state.total=cfg.pairs;
+    state.open=[]; state.lock=false; state.moves=0; state.pairs=0; state.over=false;
+    $("lv").textContent=cfg.n;
+    $("moves").textContent="0";
+    $("pairs").textContent="0";
+    $("total").textContent=cfg.pairs;
+    $("time").textContent="0";
+    state.elapsed=0; startTimer();
+
+    var picks=PLANETS.slice(0,cfg.pairs);
+    var deck=shuffle(picks.concat(picks.map(function(p){ return {n:p.n,s:p.s,bg:p.bg,ring:p.ring}; })));
+    var cols = cfg.pairs<=6?4 : (cfg.pairs<=8?4:5);
+    var b=$("board");
+    b.style.gridTemplateColumns="repeat("+cols+",1fr)";
+    var html="";
+    for(var i=0;i<deck.length;i++){
+      var p=deck[i];
+      html+='<div class="card" data-name="'+p.n+'" tabindex="0" role="button" aria-label="星球牌">'
+        +'<div class="in">'
+        +'<div class="face back"></div>'
+        +'<div class="face front">'
+        +'<div class="planet" style="width:'+p.s+'px;height:'+p.s+'px;background:'+p.bg+'">'
+        +(p.ring?'<div class="ring"></div>':"")
+        +'</div>'
+        +'<div class="pname">'+p.n+'</div>'
+        +'</div></div></div>';
+    }
+    b.innerHTML=html;
+  },"renderLevel");
+}
+
+/* ===== 翻牌主逻辑 ===== */
+function onCard(el){
+  safe(function(){
+    if(state.over||state.lock) return;
+    if(el.classList.contains("open")||el.classList.contains("done")) return;
+    el.classList.add("open");
+    state.open.push(el);
+    if(state.open.length<2) return;
+    state.lock=true; state.moves++;
+    $("moves").textContent=state.moves;
+    var a=state.open[0], c=state.open[1];
+    var hit=a.getAttribute("data-name")===c.getAttribute("data-name");
+    if(hit){
+      setTimeout(function(){ safe(function(){
+        a.classList.add("done"); c.classList.add("done");
+        a.classList.remove("open"); c.classList.remove("open");
+        state.open=[]; state.lock=false;
+        state.pairs++; $("pairs").textContent=state.pairs;
+        if(state.pairs>=state.total){ levelClear(); }
+      },"match"); },350);
+    }else{
+      a.classList.add("wrong"); c.classList.add("wrong");
+      setTimeout(function(){ safe(function(){
+        a.classList.remove("open","wrong"); c.classList.remove("open","wrong");
+        state.open=[]; state.lock=false;
+      },"unflip"); },650);
+    }
+  },"onCard");
+}
+
+/* ===== 过关 / 胜利结算 ===== */
+function levelClear(){
+  safe(function(){
+    stopTimer();
+    state.over=true;
+    var last=state.lv>=LEVELS.length-1;
+    var ov=$("overlay");
+    document.getElementById("panel").classList.add("win");
+    document.getElementById("adslot").style.display="";
+    document.getElementById("btnNext").style.display=last?"none":"";
+    document.getElementById("btnAgain").style.display="";
+    document.getElementById("btnClose").style.display=last?"none":"";
+    $("ptitle").textContent = last?"🏆 全部星域通关！":"星域 "+(state.lv+1)+" 通关！";
+    $("pstats").innerHTML="总步数 <b>"+state.moves+"</b> ｜ 用时 <b>"+state.elapsed+"</b> 秒<br>"
+      + (last?"三段星域全部翻完，成绩已结算。":"翻完一副，进入下一片星域继续挑战。");
+    ov.classList.add("show");
+  },"levelClear");
+}
+
+/* ===== 重开 / 下一关 / 再来一局（全路径重置，无刷新） ===== */
+function resetAll(){
+  safe(function(){
+    stopTimer();
+    state.lv=0; state.elapsed=0;
+    $("overlay").classList.remove("show");
+    renderLevel();
+  },"resetAll");
+}
+function nextLevel(){
+  safe(function(){
+    stopTimer();
+    state.lv=Math.min(state.lv+1, LEVELS.length-1);
+    $("overlay").classList.remove("show");
+    renderLevel();
+  },"nextLevel");
+}
+
+/* ===== 事件绑定（只绑一次） ===== */
+var bound=false;
+function bind(){
+  if(bound) return; bound=true;
+  safe(function(){
+    $("board").addEventListener("click", function(e){
+      var el=e.target.closest(".card"); if(el) onCard(el);
+    });
+    $("board").addEventListener("keydown", function(e){
+      if(e.key==="Enter"||e.key===" "){
+        var el=e.target.closest(".card"); if(el){ e.preventDefault(); onCard(el); }
+      }
+    });
+    $("restart").addEventListener("click", resetAll);
+    $("btnAgain").addEventListener("click", resetAll);
+    $("btnNext").addEventListener("click", nextLevel);
+    $("btnClose").addEventListener("click", function(){ safe(function(){
+      $("overlay").classList.remove("show");
+    },"close"); });
+  },"bind");
+}
+
+/* 星空背景 */
+safe(function(){
+  var box=$("stars"); var h="";
+  for(var i=0;i<70;i++){
+    h+='<i style="left:'+(Math.random()*100).toFixed(2)+'%;top:'+(Math.random()*100).toFixed(2)+'%;animation-delay:'+(Math.random()*3).toFixed(2)+'s"></i>';
+  }
+  box.innerHTML=h;
+},"stars");
+
+if(document.readyState==="loading"){
+  document.addEventListener("DOMContentLoaded", function(){ safe(function(){ bind(); renderLevel(); },"dom-ready"); });
+}else{
+  safe(function(){ bind(); renderLevel(); },"immediate");
+}
+</script>
+</body>
+</html>
