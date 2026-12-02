@@ -313,6 +313,7 @@
     game.distance += game.speed * dt;
     game.meters = Math.floor(game.distance / 22);
     game.score = game.meters + game.shards * 10;
+    if (window.AK) { var _pm = Math.floor(game.meters / 500); if (_pm > 0 && _pm !== game.passMk) { game.passMk = _pm; AK.sfx("pass"); } }
     game.invuln = Math.max(0, game.invuln - dt);
 
     if (game.hintTimer > 0) {
@@ -588,6 +589,7 @@
   function finalizeDebrief() {
     if (game.mode === "debrief") return;
     game.mode = "debrief";
+    if (window.AK) AK.sfx("settle");
     stopLoop();
     drawFrame(performance.now());
     syncHud(true);
