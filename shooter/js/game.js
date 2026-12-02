@@ -264,6 +264,7 @@ window.OrbitalGame = (function () {
   }
 
   function announce(n) {
+    if (window.AK && n > 1) AK.sfx("pass");
     if (hooks.onWave) {
       hooks.onWave({ index: n, name: pad2(n) + " · " + sectorName(n) });
     }
@@ -633,6 +634,7 @@ window.OrbitalGame = (function () {
     var gain = Math.round(base * mult * (1 + (wave - 1) * 0.08));
     score += gain;
     kills += 1;
+    if (window.AK) AK.sfx("score");
 
     if (f.kind === "giant") {
       bossAlive = false;
@@ -710,6 +712,7 @@ window.OrbitalGame = (function () {
 
   function die() {
     if (state !== "playing") return;
+    if (window.AK) AK.sfx("fail");
     state = "over";
     burst(player.x, player.y, "#e6c188", 40, 1.4);
     burst(player.x, player.y, "#d4604a", 24, 1.0);

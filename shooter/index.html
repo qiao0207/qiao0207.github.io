@@ -144,5 +144,98 @@
   <script defer src="js/sprites.js"></script>
   <script defer src="js/game.js"></script>
   <script defer src="js/main.js"></script>
+<script>
+/* AudioKit v1: 循环BGM+五类音效+静音键+首响解锁（WebAudio合成，无外部资源） */
+(function () {
+  if (window.AK) return;
+  var LS = 'ak_muted_v1';
+  var muted = false;
+  try { muted = localStorage.getItem(LS) === '1'; } catch (e) { muted = false; }
+  var ctx = null, unlocked = false, bgmTimer = null, beat = 0;
+  var VOL_BGM = 0.055, VOL_SFX = 0.14;
+
+  function ensure() {
+    if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; } }
+    return ctx;
+  }
+  function tone(f, t0, dur, vol, type) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  /* BGM：五声音阶琶音循环，前馈调度真 loop */
+  var SCALE = [261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 587.3, 659.3];
+  var MELODY = [0, 2, 4, 5, 4, 2, 0, 1, 2, 4, 3, 2, 0, 2, 1, 0];
+  var STEP = 0.24;
+  function bgmBeat() {
+    if (muted || !ctx || ctx.state !== 'running') return;
+    var t = ctx.currentTime + 0.05;
+    var n = MELODY[beat % MELODY.length];
+    tone(SCALE[n], t, STEP * 0.9, VOL_BGM, 'triangle');
+    if (beat % 4 === 0) tone(SCALE[0] / 2, t, STEP * 1.8, VOL_BGM * 0.9, 'sine');
+    if (beat % 8 === 4) tone(SCALE[5], t, STEP * 1.2, VOL_BGM * 0.7, 'sine');
+    beat++;
+  }
+  function startBgm() {
+    if (bgmTimer) return;
+    bgmTimer = setInterval(bgmBeat, STEP * 1000);
+  }
+  function stopBgm() { if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; } }
+  function unlock() {
+    if (unlocked) return;
+    var c = ensure(); if (!c) return;
+    unlocked = true;
+    if (c.state === 'suspended') {
+      c.resume().then(function () { if (!muted) startBgm(); }).catch(function () {});
+    } else if (!muted) startBgm();
+  }
+  var SFX = {
+    click:  function (t) { tone(880, t, 0.06, VOL_SFX, 'square'); },
+    score:  function (t) { tone(660, t, 0.09, VOL_SFX, 'sine'); tone(990, t + 0.09, 0.12, VOL_SFX, 'sine'); },
+    pass:   function (t) { var f = [523.3, 659.3, 784.0, 1046.5]; for (var i = 0; i < 4; i++) tone(f[i], t + i * 0.09, 0.16, VOL_SFX, 'triangle'); },
+    fail:   function (t) { tone(330, t, 0.18, VOL_SFX, 'sawtooth'); tone(220, t + 0.18, 0.28, VOL_SFX, 'sawtooth'); },
+    settle: function (t) { tone(523.3, t, 0.14, VOL_SFX, 'sine'); tone(659.3, t + 0.14, 0.14, VOL_SFX, 'sine'); tone(784.0, t + 0.28, 0.22, VOL_SFX, 'sine'); }
+  };
+  function sfx(name) {
+    if (muted || !unlocked) return;
+    var c = ensure(); if (!c) return;
+    if (c.state === 'suspended') { c.resume(); }
+    var fn = SFX[name]; if (!fn) return;
+    try { fn(c.currentTime + 0.01); } catch (e) {}
+  }
+  /* 静音键：右上角，刷新记住选择 */
+  var btn = document.createElement('button');
+  btn.setAttribute('aria-label', '静音开关');
+  btn.style.cssText = 'position:fixed;top:8px;right:8px;z-index:2147483647;width:34px;height:34px;border-radius:50%;border:1px solid rgba(0,0,0,.25);background:rgba(255,255,255,.85);font-size:16px;line-height:1;cursor:pointer;padding:0;';
+  function render() { btn.textContent = muted ? '\uD83D\uDD07' : '\uD83D\uDD0A'; }
+  render();
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    muted = !muted;
+    try { localStorage.setItem(LS, muted ? '1' : '0'); } catch (e2) {}
+    render();
+    if (muted) { stopBgm(); } else { unlock(); if (ctx && ctx.state === 'running') startBgm(); }
+  });
+  /* 首次用户点击解锁 + 通用点击音（AK_AUTO_CLICK=false 可关） */
+  document.addEventListener('pointerdown', function () { unlock(); }, true);
+  if (window.AK_AUTO_CLICK !== false) {
+    document.addEventListener('pointerup', function (e) {
+      if (btn.contains(e.target)) return;
+      sfx('click');
+    }, true);
+  }
+  function mount() {
+    var host = document.body || document.documentElement;
+    if (host && !btn.parentNode) host.appendChild(btn);
+  }
+  if (document.body) { mount(); } else { document.addEventListener('DOMContentLoaded', mount); }
+  window.AK = { sfx: sfx, unlock: unlock, isMuted: function () { return muted; } };
+})();
+</script>
+
 </body>
 </html>

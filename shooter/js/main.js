@@ -211,6 +211,7 @@
     }
     if (el.resultScore) el.resultScore.textContent = "0";
     if (el.resultPanel) el.resultPanel.hidden = false;
+    if (window.AK) AK.sfx("settle");
     countUp(el.resultScore, stats.score);
 
     if (el.btnAdRevive) {
