@@ -634,7 +634,6 @@ footer .btn{flex:1; border:none; border-radius:10px; padding:11px 0; font-size:1
   <footer>
     <button class="btn" id="btnShare">分享战绩</button>
     <button class="btn" id="btnReset">重置矿场</button>
-    <button class="btn" id="btnAd">广告双倍</button>
   </footer>
 </div>
 
@@ -814,12 +813,6 @@ window.GAME_AD = { AD_UNIT_ID:'', MIN_INTERVAL_MS:30000 };
     }catch(e){}
     cb(false);  /* 未接 SDK：降级，不阻塞玩法 */
   }
-  $('btnAd').addEventListener('click', function(){
-    showReward(function(ok){
-      if(ok){ var b=Math.max(S.coin, mchPS()*60); gain(b); toast('广告奖励：+'+fmt(b)+' 币'); }
-      else{ toast('广告位还没接好，先挖矿吧'); }
-    });
-  });
 
   /* ---- 分享四级降级 ---- */
   function shareText(){

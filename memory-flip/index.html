@@ -634,10 +634,6 @@ button:active{transform:scale(.97)}
   <div class="panel" id="panel">
     <h2 id="ptitle">通关！</h2>
     <div class="stats" id="pstats"></div>
-    <div class="adslot" id="adslot" data-ad-slot="rewarded_victory">
-      广告位预留 · 激励视频位
-      <span>300×250 · 上线后接入广告 SDK</span>
-    </div>
     <div class="btns">
       <button id="btnNext" class="primary" type="button">进入下一星域</button>
       <button id="btnAgain" class="primary" type="button">再来一局</button>
@@ -661,7 +657,6 @@ function showRecover(msg){
   safe(function(){
     var ov=document.getElementById("overlay");
     document.getElementById("panel").classList.remove("win");
-    document.getElementById("adslot").style.display="none";
     document.getElementById("btnNext").style.display="none";
     document.getElementById("btnAgain").style.display="";
     document.getElementById("btnClose").style.display="";
@@ -778,7 +773,6 @@ function levelClear(){
     var last=state.lv>=LEVELS.length-1;
     var ov=$("overlay");
     document.getElementById("panel").classList.add("win");
-    document.getElementById("adslot").style.display="";
     document.getElementById("btnNext").style.display=last?"none":"";
     document.getElementById("btnAgain").style.display="";
     document.getElementById("btnClose").style.display=last?"none":"";

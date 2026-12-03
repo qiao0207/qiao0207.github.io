@@ -1724,6 +1724,7 @@ window.SPR = (function () {
     S.seedT = 0;
     S.combo = 1;
     S.selected = null;
+    S.revived = false;
     S.maxTier = 1;
     S.cleared = false;
     S.nearWarned = false;
@@ -1900,15 +1901,19 @@ window.SPR = (function () {
         tierName(S.goal) + '</b> 还差 <b>' + gap + '</b> 级。' +
         (gap <= 1 ? '再给你 30 秒就能拿下。' : '') + '</p>' +
       '<div class="modal-foot">' +
-        '<button class="btn ad" data-act="revive">看广告 · +30 秒复活</button>' +
+        (S.revived
+          ? ''
+          : '<button class="btn ad" data-act="revive">看广告 · +30 秒复活</button>') +
         '<button class="btn ghost" data-act="retry">重来本关</button>' +
       '</div>'
     );
   }
 
   function revive() {
+    if (S.revived) return;
     closeModal();
     runAd(function () {
+      S.revived = true;
       S.timeLeft = 30;
       S.timeTotal = Math.max(S.timeTotal, 30);
       S.running = true;

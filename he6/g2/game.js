@@ -870,6 +870,7 @@
       "命中 <b>" + state.hits + "</b> 次，点空 <b>" + state.miss + "</b> 次，命中率 <b>" + acc + "%</b>。" +
       "最高连击 <b>" + state.maxCombo + "</b>。" +
       (isBest ? "<br>新纪录，刷新了最高分！" : "<br>最高纪录：" + state.best + " 分。");
+    btnRevive.style.display = state.revived ? "none" : "";
     GS.showVeil("resultScreen");
     GS.sfx.stopMusic();
     GS.sfx.play("over");
@@ -878,6 +879,7 @@
 
   function revive() {
     if (state.playing) return;
+    if (state.revived) { GS.toast("本局复活机会已用完"); btnRevive.style.display = "none"; return; }
     GS.ads.reward("revive").then(function (ok) {
       if (!ok) {
         GS.toast("广告未完成，复活未生效");

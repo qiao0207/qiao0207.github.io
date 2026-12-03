@@ -702,7 +702,6 @@ body.ag-muted .ag-mute-btn{color:#98a0b8}
     <div id="board-wrap"><div id="board"></div><div id="fx"></div></div>
     <div id="bottombar">
       <button class="booster" id="booster-hint" data-test="booster-hint">💡提示 <span class="cnt" id="hint-cnt">1</span></button>
-      <button class="btn gold" id="btn-more-hints" data-test="btn-more-hints" style="margin-top:0;padding:8px 16px;">+提示（看视频）</button>
     </div>
     <div class="lace lace-bottom"></div>
   </div>
@@ -1119,7 +1118,7 @@ function goNext(){
     return;
   }
   // 广告位1：关卡间插屏（只在关卡切换时机弹，绝不打断操作）
-  showInterstitial(function(){ startLevel(levelIdx+1); });
+  startLevel(levelIdx+1);
 }
 
 // ---------- 道具与广告位2 ----------
@@ -1163,11 +1162,11 @@ function bind(){
     startLevel(levelReached-1);
   };
   $("btn-next").onclick=goNext;
-  $("btn-restart-all").onclick=function(){ hide($("allclear-modal")); showInterstitial(function(){ startLevel(0); }); };
+  $("btn-restart-all").onclick=function(){ hide($("allclear-modal")); startLevel(0); };
   $("btn-retry").onclick=function(){ hide($("lose-modal")); startLevel(levelIdx); };
   $("btn-lose-hint").onclick=askRewardMoves;
   $("booster-hint").onclick=useHint;
-  $("btn-more-hints").onclick=askRewardHint;
+  $("btn-more-hints").style.display="none";
   $("ad-icon-btn").onclick=askRewardHint;
   window.addEventListener("resize", function(){ if(!$("game-ui").classList.contains("hidden")){ layoutBoard(); renderAll(false); } });
 }

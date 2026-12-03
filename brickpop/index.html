@@ -562,7 +562,6 @@ canvas{display:block;width:100%;border:1px solid var(--line);border-radius:14px;
     <div class="stat"><b id="stBricks">0</b><span>剩砖</span></div>
   </div>
   <canvas id="cv" width="430" height="560"></canvas>
-  <div class="adslot">🎯 第 2 关与复活前可看激励广告，多领一条命（广告位已预留）</div>
   <div class="toast" id="toast"></div>
 </div>
 <div class="veil" id="startVeil">
@@ -579,7 +578,6 @@ canvas{display:block;width:100%;border:1px solid var(--line);border-radius:14px;
     <div class="kicker">RESULT</div>
     <div class="title" id="endTitle">游戏结束</div>
     <p class="lead" id="endLead">本局得分 0 · 到达第 1 关</p>
-    <div id="adWrap" style="margin:6px 0 10px"></div>
     <button class="btn btn-primary" id="btnRestart">再来一局</button>
     <button class="btn btn-quiet" id="btnShare">分享成绩</button>
   </div>
@@ -664,13 +662,7 @@ function update(){
     if(alive===0){st.level++;st.bricks=makeLevel(st.level);toast('第 '+st.level+' 关！');}
     st.launched=false;
     updateHud();
-    if(st.level===2&&!st._ad2){st._ad2=true;offerAd();}
   }
-}
-function offerAd(){
-  var w=document.getElementById('adWrap');
-  w.innerHTML='<button class="btn btn-quiet" id="btnAd">▶ 看广告领 1 条命</button>';
-  document.getElementById('btnAd').onclick=function(){showReward(function(ok){if(ok){st.life++;updateHud();w.innerHTML='';toast('领取成功，+1 命');}});};
 }
 function endGame(win){
   st.over=true;if(raf)cancelAnimationFrame(raf);

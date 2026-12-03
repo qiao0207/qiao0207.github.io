@@ -604,7 +604,6 @@ footer .btn{flex:1; border:none; border-radius:10px; padding:11px 0; font-size:1
   <footer>
     <button class="btn" id="btnShare">分享战绩</button>
     <button class="btn" id="btnRestart">再来一局</button>
-    <button class="btn" id="btnAd">广告+1分</button>
   </footer>
 </div>
 
@@ -816,13 +815,6 @@ window.GAME_AD = { AD_UNIT_ID:'', MIN_INTERVAL_MS:30000 };
     }catch(e){}
     cb(false);
   }
-  $('btnAd').addEventListener('click', function(){
-    if(S.finished){ toast('对局已结束，先再来一局'); return; }
-    showReward(function(ok){
-      if(ok){ S.sR++; S.sB++; renderScore(); toast('双方各 +1（广告奖励）'); }
-      else{ toast('广告位还没接好，继续抢答吧'); }
-    });
-  });
 
   /* ---- 分享四级降级 ---- */
   function shareText(){

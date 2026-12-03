@@ -616,7 +616,6 @@ canvas { width:100%; height:100%; display:block; }
     <div class="panel">
       <h2>寄存槽位</h2>
       <p>当前槽位 <b id="slotNow" style="color:#ffd76e">4</b> / 7<br>看广告立刻解锁 1 个新槽位<br>槽位越多，越能从容收纳</p>
-      <button class="btn btn-ad" id="btnAdSlot">看广告 · 加 1 槽位</button>
       <button class="btn btn-plain" id="btnSlotClose">关闭</button>
     </div>
   </div>
@@ -1149,17 +1148,6 @@ document.getElementById('btnMoreTime').onclick=function(){
   });
 };
 
-/* 广告点位3：加一寄存槽位 */
-document.getElementById('btnAdSlot').onclick=function(){
-  if(S.slots>=CFG.slotMax){ showToast('槽位已满'); hide('slotPage'); return; }
-  playAd('rewarded_slot', function(){
-    S.slots++;
-    document.getElementById('slotsInfo').textContent=S.slots;
-    document.getElementById('slotNow').textContent=S.slots;
-    showToast('新槽位已解锁！');
-    hide('slotPage');
-  });
-};
 
 /* 槽位入口 */
 document.getElementById('slotPill').onclick=function(){

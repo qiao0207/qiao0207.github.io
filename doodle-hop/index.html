@@ -107,7 +107,8 @@
   function reset() {
     makePlats();
     S.px = W / 2; S.py = -40; S.vx = 0; S.vy = 0; S.tx = W / 2;
-    S.alt = 0; S.best = 0; S.revives = 0;
+    S.alt = 0; S.best = 0; S.revives = 0; S.reviveUsed = false;
+    document.getElementById('btnAd').style.display = '';
     S.cam = 0; S.startAltY = -40;
     updateBar();
   }
@@ -339,8 +340,11 @@
     }, 1000);
   }
   document.getElementById('btnAd').addEventListener('click', function () {
+    if (S.reviveUsed) return;
     playAd('revive', function (ok) {
       if (!ok) return;
+      S.reviveUsed = true;
+      document.getElementById('btnAd').style.display = 'none';
       // 复活：回到当前镜头内最高的平台上方
       S.revives++;
       var top = null;

@@ -1793,6 +1793,7 @@ body {
     state.right = 0;
     state.cur = null;
     state.lock = false;
+    state.revived = false;
     buildPool();
     state.roundDeadline = Date.now() + ROUND_MS;
     elScore.textContent = "0";
@@ -1812,6 +1813,7 @@ body {
     clearInterval(state.timerId);
     state.running = false;
     state.lock = true;
+    if (btnRevive) btnRevive.style.display = state.revived ? "none" : "";
     GS.sfx.stopMusic();
     GS.sfx.play("over");
     hideCombo();
@@ -1885,8 +1887,11 @@ body {
     GS.sfx.init().attach(btnSound, "音效开", "音效关");
     GS.ads.register("banner_bottom", GS.$("adSlot"));
     GS.on(btnRevive, "click", function () {
+      if (state.revived) { GS.toast("本局复活机会已用完"); btnRevive.style.display = "none"; return; }
       GS.ads.reward("revive").then(function (ok) {
         if (ok && !state.running) {
+          state.revived = true;
+          btnRevive.style.display = "none";
           state.roundDeadline = Date.now() + 30 * 1000;
           state.lock = false;
           state.running = true;

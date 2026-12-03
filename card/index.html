@@ -890,16 +890,6 @@ function showReward(cb){
   }catch(e){}
   cb(false);  /* 未接 SDK：降级，不阻塞玩法 */
 }
-var adBtn=document.createElement('button');
-adBtn.className='btn';
-adBtn.textContent='看广告领 20 星币';
-adBtn.onclick=function(){
-  showReward(function(ok){
-    if(ok){S.coins+=20;refresh();save();toast('广告奖励到账 +20 星币');}
-    else toast('广告位还没接好，先去寻星赚吧');
-  });
-};
-$('btn-g10').parentNode.insertBefore(adBtn,$('btn-g10').nextSibling);
 function checkMilestones(){
   var n=Object.keys(S.book).length, bonus=0;
   for(var i=0;i<MILESTONES.length;i++){

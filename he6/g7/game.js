@@ -803,7 +803,6 @@
     GS.hideVeil("startScreen");
     GS.hideVeil("resultScreen");
     showHint(false);
-    GS.ads.show("banner_bottom");
     GS.sfx.play("start");
     GS.sfx.music("runner");
     GS.track("game_start", { game: "planet_jump" });
@@ -1230,7 +1229,6 @@
     GS.on(GS.$("btnRevive"), "click", revive);
 
     GS.ads.register("banner_bottom", GS.$("adSlot"));
-    GS.ads.show("banner_bottom");
     GS.sfx.init().attach(GS.$("btnSound"), "音效开", "音效关");
 
     // 待机画面

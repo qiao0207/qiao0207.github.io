@@ -696,7 +696,7 @@ var grid = [];          /* ROWS x COLS，存颜色索引或 -1 */
 var hand = [];          /* 3 个 {cells, colorIdx} 或 null */
 var score = 0, combo = 0;
 var best = 0, memBest = 0;
-var gameOver = false;
+var gameOver = false, reviveUsed = false;
 var canvas = document.getElementById("board");
 var ctx = canvas.getContext("2d");
 var dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
@@ -875,9 +875,11 @@ function endGame(){
     almost.innerHTML = "已是最高纪录 <b>" + best + "</b>，能更远的，再来一把！";
   }
   updateHUD();
+  document.getElementById("btnAd").style.display = reviveUsed ? "none" : "";
   document.getElementById("overOverlay").classList.add("show");
 }
 function restart(){
+  reviveUsed = false;
   gameOver = false; score = 0; combo = 0;
   newGrid(); refillHand(); drawBoard(); updateHUD();
   document.getElementById("overOverlay").classList.remove("show");
@@ -952,8 +954,10 @@ document.getElementById("btnRestart").addEventListener("click", function(){
   beep(523, 0.08, 0.04); restart();
 });
 document.getElementById("btnAd").addEventListener("click", function(){
-  if (!gameOver) return;
+  if (!gameOver || reviveUsed) return;
   GameAd.showRewardVideo("revive", function(){
+    reviveUsed = true;
+    document.getElementById("btnAd").style.display = "none";
     /* 复活：清掉最底部有方块的 2 行（不够再清 2 行），原地继续 */
     var cleared = 0, r = ROWS - 1;
     while (cleared < 2 && r >= 0){

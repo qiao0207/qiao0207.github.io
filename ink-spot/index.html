@@ -24,7 +24,6 @@
 <body>
 <div id="stage">
   <canvas id="cv"></canvas>
-  <button id="btnHint">提示 ×3</button>
   <div id="startPanel" class="panel show">
     <p class="ptitle">水墨寻异</p>
     <p class="psub" id="startSub">每日一题 · 12月3日<br>上下两幅水墨出自同源，藏着 5 处不同。<br>点出全部 5 处即过关，点错扣 5 秒。</p>
@@ -113,7 +112,6 @@
     S.found = []; S.wrong = 0;
     S.timeLeft = TIME0; S.hints = HINTS0;
     S.hintIdx = -1; S.hintUntil = 0; S.spent = 0;
-    document.getElementById('btnHint').textContent = '提示 ×' + S.hints;
   }
 
   function brush(pts, w, alpha, col) {
@@ -346,22 +344,8 @@
     document.getElementById('failSub').textContent = '已寻得 ' + S.found.length + ' / ' + TOTAL_DIFF + ' 处不同';
     show('failPanel');
   }
-  function useHint() {
-    if (S.mode !== 'play' || S.hints <= 0) return;
-    playAd('hint', function (ok) {
-      if (!ok) { S.mode = 'play'; show(null); return; }
-      S.mode = 'play';
-      var left = S.diffs.filter(function (d) { return S.found.indexOf(d) < 0; });
-      if (!left.length) return;
-      S.hints--;
-      document.getElementById('btnHint').textContent = '提示 ×' + S.hints;
-      S.hintIdx = S.diffs.indexOf(left[0]);
-      S.hintUntil = now() + 4;
-      if (window.AK) AK.sfx('click');
-    });
-  }
 
-  window.GAME_AD_CONFIG = window.GAME_AD_CONFIG || { slots: { revive: { adUnitId: '' }, hint: { adUnitId: '' } } };
+  window.GAME_AD_CONFIG = window.GAME_AD_CONFIG || { slots: { revive: { adUnitId: '' } } };
   var adTimer = null;
   function playAd(slot, done) {
     var cfg = (window.GAME_AD_CONFIG.slots || {})[slot] || {};
@@ -415,7 +399,6 @@
       playAd('revive', function (ok) { if (ok) resumeWithBonus(); else settleGiveup(); });
     });
     document.getElementById('btnGiveup').addEventListener('click', function () { if (window.AK) AK.sfx('click'); settleGiveup(); });
-    document.getElementById('btnHint').addEventListener('click', function () { useHint(); });
     cv.addEventListener('pointerdown', function (e) {
       if (S.mode === 'play') { if (window.AK) AK.sfx('click'); tapPanel(e.clientX, e.clientY); }
     });

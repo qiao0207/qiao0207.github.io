@@ -450,6 +450,7 @@
       state.combo = 0;
       state.hits = 0;
       state.misses = 0;
+      state.revived = false;
       state.golds = 0;
       state.leftMs = ROUND_SEC * 1000;
       state.nextSpawnMs = SPAWN_MS_START;
@@ -507,7 +508,7 @@
       var share = GS.$("shareStatus");
       if (share) share.textContent = "";
       var revive = GS.$("btnRevive");
-      if (revive) revive.disabled = false;
+      if (revive) revive.disabled = !!state.revived;
       GS.showModal("resultScreen");
     } catch (e) {
       showCrash("结算页没能正常显示", "结算");
@@ -559,6 +560,7 @@
 
   /* ---------- 复活：走广告位接入点，未接广告时明确提示，不假装成功 ---------- */
   function revive() {
+    if (state.revived) { GS.toast("本局复活机会已用完"); return; }
     var btn = GS.$("btnRevive");
     if (btn) btn.disabled = true;
     GS.ads.reward("reward_revive").then(function (ok) {
@@ -566,6 +568,7 @@
         state.ending = false;
         state.running = true;
         state.leftMs = 10000;
+        state.revived = true;
         state.spawnTimer = 160;
         state.lastTs = 0;
         var field = GS.$("field");

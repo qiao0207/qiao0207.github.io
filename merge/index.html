@@ -898,7 +898,7 @@ function endGame(win){
     document.getElementById("finalS").textContent = score;
     var btnAd = document.getElementById("btnAd");
     var hint = document.getElementById("adHint");
-    if (adUsed){ btnAd.style.display = "none"; hint.textContent = ""; }
+    if (adUsed || win){ btnAd.style.display = "none"; hint.textContent = ""; }
     else {
       btnAd.style.display = "block";
       hint.textContent = AdSlot.configured() ? "看完广告复活：清掉最低级 " + GAME_AD.REVIVE_CLEAR_TILES + " 格继续玩" : "演示层复活：清掉最低级 " + GAME_AD.REVIVE_CLEAR_TILES + " 格继续玩";

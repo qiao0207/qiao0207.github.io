@@ -875,16 +875,6 @@
     GS.on(btnAgain, "click", startGame);
     GS.on(btnHint, "click", hint);
     GS.on(btnRestart, "click", startGame);
-    GS.on(btnShare, "click", function () {
-      GS.ads.reward("revive").then(function (ok) {
-        if (!ok) {
-          GS.toast("广告未完成，奖励未发放");
-          return;
-        }
-        startGame();
-        GS.toast("已重新开局");
-      });
-    });
     GS.on(document.getElementById("startScreen"), "pointerup", function (ev) {
       if (ev.target && ev.target.id === "btnStart") startGame();
     });
