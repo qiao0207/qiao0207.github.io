@@ -340,6 +340,7 @@
   }
   function timeOut() {
     S.mode = 'fail';
+    document.getElementById('btnAd').style.display = S.reviveUsed ? 'none' : '';
     if (window.AK) AK.sfx('fail');
     document.getElementById('failSub').textContent = '已寻得 ' + S.found.length + ' / ' + TOTAL_DIFF + ' 处不同';
     show('failPanel');
@@ -374,6 +375,8 @@
   }
   function start() {
     planRound();
+    S.reviveUsed = false;
+    document.getElementById('btnAd').style.display = '';
     S.mode = 'play'; S.t0 = now();
     show(null);
     if (window.AK) AK.sfx('click');
@@ -396,7 +399,8 @@
     document.getElementById('btnAgain').addEventListener('click', function () { if (window.AK) AK.sfx('click'); start(); });
     document.getElementById('btnHome').addEventListener('click', function () { if (window.AK) AK.sfx('click'); S.mode = 'start'; show('startPanel'); });
     document.getElementById('btnAd').addEventListener('click', function () {
-      playAd('revive', function (ok) { if (ok) resumeWithBonus(); else settleGiveup(); });
+      if (S.reviveUsed) return;
+      playAd('revive', function (ok) { if (ok) { S.reviveUsed = true; document.getElementById('btnAd').style.display = 'none'; resumeWithBonus(); } else settleGiveup(); });
     });
     document.getElementById('btnGiveup').addEventListener('click', function () { if (window.AK) AK.sfx('click'); settleGiveup(); });
     cv.addEventListener('pointerdown', function (e) {
