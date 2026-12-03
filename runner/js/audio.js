@@ -36,10 +36,10 @@
     }
   };
 
-  SoundKit.prototype.unlock = function () {
+  SoundKit.prototype.unlock = function () { if (window.AGKit) { window.AGKit.unlock(); return; }
     try {
       if (!this.ctx) {
-        var Ctx = window.AudioContext || window.webkitAudioContext;
+        var Ctx = (window.AGKit ? null : (window.AudioContext || window.webkitAudioContext));
         if (!Ctx) return;
         this.ctx = new Ctx();
         this.master = this.ctx.createGain();
@@ -52,13 +52,13 @@
     }
   };
 
-  SoundKit.prototype.setMuted = function (muted) {
+  SoundKit.prototype.setMuted = function (muted) { if (window.AGKit) { window.AGKit.setMuted(muted); return; }
     this.muted = !!muted;
     safeSetMuted(this.muted);
     this.applyMutedClass();
   };
 
-  SoundKit.prototype.toggle = function () {
+  SoundKit.prototype.toggle = function () { if (window.AGKit) { window.AGKit.toggle(); return this.muted; }
     this.setMuted(!this.muted);
     if (!this.muted) {
       this.unlock();
@@ -67,7 +67,7 @@
     return this.muted;
   };
 
-  SoundKit.prototype.blip = function (freq, duration, type, volume, slideTo, delay) {
+  SoundKit.prototype.blip = function (freq, duration, type, volume, slideTo, delay) { if (window.AGKit) return;
     if (this.muted) return;
     this.unlock();
     if (!this.ctx || !this.master) return;
