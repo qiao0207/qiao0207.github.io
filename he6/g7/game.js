@@ -823,6 +823,8 @@
       "捡到 <b>" + state.stars + "</b> 颗星星，跳了 <b>" + state.jumpCount + "</b> 次。" +
       (isBest ? "<br>新纪录，刷新了最高分！" : "<br>最高纪录：" + state.best + " 分。");
     elBest.textContent = "最高纪录：" + state.best + " 分";
+    var rv = document.getElementById("btnRevive");
+    if (rv) rv.style.display = state.revived ? "none" : "";
     GS.showVeil("resultScreen");
     showHint(true);
     GS.sfx.stopMusic();
