@@ -1201,6 +1201,7 @@ body{
     if (!running) return;
     running = false;
     locked = true;
+    try { var _ab = document.getElementById('adBtn'); if (_ab) _ab.style.display = adUsed >= AD_CONFIG.MAX_PER_ROUND ? 'none' : ''; } catch (e) {}
     clearInterval(timer);
     try { sfxEnd(); } catch (e) { /* 忽略 */ }
     var prevBest = readBest();
