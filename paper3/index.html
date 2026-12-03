@@ -907,7 +907,7 @@ function updateHud(){
   $("moves-pill").textContent="步数 "+moves;
   $("hint-cnt").textContent=hints;
   $("booster-hint").disabled=(hints<=0||busy);
-  $("btn-more-hints").disabled=busy;
+  var _bmh=$("btn-more-hints"); if(_bmh) _bmh.disabled=busy;
   $("ad-icon-btn").style.display=(hints<=0&&moves<=10&&!busy)?"flex":"none";
 }
 
@@ -1166,7 +1166,7 @@ function bind(){
   $("btn-retry").onclick=function(){ hide($("lose-modal")); startLevel(levelIdx); };
   $("btn-lose-hint").onclick=askRewardMoves;
   $("booster-hint").onclick=useHint;
-  $("btn-more-hints").style.display="none";
+  var _bmh2=$("btn-more-hints"); if(_bmh2) _bmh2.style.display="none";
   $("ad-icon-btn").onclick=askRewardHint;
   window.addEventListener("resize", function(){ if(!$("game-ui").classList.contains("hidden")){ layoutBoard(); renderAll(false); } });
 }
