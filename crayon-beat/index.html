@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>蜡笔节奏拍</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#fdf6ec;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;}
+  #stage{position:fixed;inset:0;}
+  canvas{display:block;width:100%;height:100%;touch-action:none;}
+  .panel{position:absolute;inset:0;background:rgba(253,246,236,.93);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:20;text-align:center;padding:24px;}
+  .panel.show{display:flex;}
+  .ptitle{font-family:"Comic Sans MS","PingFang SC","Microsoft YaHei",sans-serif;font-size:36px;font-weight:bold;color:#d94f70;margin:0 0 10px;letter-spacing:2px;}
+  .psub{font-size:17px;color:#7a6a58;margin:6px 0 18px;line-height:1.7;}
+  .btn{font-family:inherit;font-size:20px;font-weight:bold;color:#fff;background:#4caf8e;border:none;border-radius:999px;padding:13px 42px;margin:7px 0;cursor:pointer;}
+  .btn.ghost{background:#c9a27e;}
+  .btn:active{transform:scale(.96);}
+  .grade{font-size:64px;font-weight:bold;margin:4px 0;}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="startPanel" class="panel show">
+    <p class="ptitle">蜡笔节奏拍</p>
+    <p class="psub">圆圈缩到正好套住时点它！<br>连击越多分越高，一局 16 拍，40 秒内打完～</p>
+    <button id="btnStart" class="btn">开始打拍</button>
+  </div>
+  <div id="endPanel" class="panel">
+    <div class="grade" id="gradeTxt">A</div>
+    <p class="psub" id="endSub"></p>
+    <button id="btnAgain" class="btn">再打一局</button>
+    <button id="btnHome" class="btn ghost">回到首页</button>
+  </div>
+</div>
+<script>
+'use strict';
+/* 蜡笔节奏拍：蜡笔风节奏点击（短回合+连击得分音效） */
+(function () {
+  var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  var W = 720, H = 1100;
+  function fit() {
+    var r = cv.getBoundingClientRect();
+    cv.width = Math.round(r.width * devicePixelRatio);
+    cv.height = Math.round(r.height * devicePixelRatio);
+    ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+  }
+  window.addEventListener('resize', fit);
+
+  var TOTAL = 16, INTERVAL = 0.92, APPROACH = 1.35;
+  var PALETTE = ['#e05a4e', '#3f7fc1', '#4caf8e', '#f2a83b', '#9a6bbf'];
+  var S = {
+    mode: 'start', // start | play | end
+    targets: [], idx: 0, t0: 0,
+    combo: 0, maxCombo: 0, score: 0,
+    perfect: 0, good: 0, miss: 0,
+    fx: [], seedBase: 1
+  };
+
+  function seeded(n) { var x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }
+  function now() { return performance.now() / 1000; }
+
+  function planRound() {
+    S.targets = [];
+    S.idx = 0; S.combo = 0; S.maxCombo = 0; S.score = 0;
+    S.perfect = 0; S.good = 0; S.miss = 0; S.fx = [];
+    var t = now() + 1.6;
+    for (var i = 0; i < TOTAL; i++) {
+      var ang = seeded(S.seedBase + i * 3.1) * Math.PI * 2;
+      var rad = 130 + seeded(S.seedBase + i * 7.7) * 200;
+      S.targets.push({
+        x: W / 2 + Math.cos(ang) * rad,
+        y: H / 2 - 40 + Math.sin(ang) * rad * 0.55,
+        r: 52, hit: t, done: 0, res: '', col: PALETTE[i % 5], seed: i
+      });
+      t += INTERVAL + seeded(S.seedBase + i * 13.3) * 0.14;
+    }
+  }
+
+  // ---- 蜡笔笔触 ----
+  function crayonCircle(x, y, r, col, seed, fill) {
+    ctx.lineCap = 'round';
+    for (var p = 0; p < 3; p++) {
+      ctx.strokeStyle = col; ctx.globalAlpha = 0.38;
+      ctx.lineWidth = 9 - p * 2;
+      ctx.beginPath();
+      for (var a = 0; a <= 26; a++) {
+        var ang = a / 26 * Math.PI * 2;
+        var rr = r + (seeded(seed * 9 + a * 1.7 + p * 41) - 0.5) * 5;
+        var px = x + Math.cos(ang) * rr, py = y + Math.sin(ang) * rr;
+        if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    if (fill) {
+      ctx.globalAlpha = 0.22; ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(x, y, r * 0.92, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+  function crayonText(txt, x, y, size, col, seed) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.font = 'bold ' + size + 'px "Comic Sans MS","PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = col; ctx.globalAlpha = 0.85;
+    ctx.fillText(txt, (seeded(seed) - 0.5) * 2, (seeded(seed + 1) - 0.5) * 2);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+  function splash(x, y, col, seed) {
+    for (var i = 0; i < 7; i++) {
+      var ang = seeded(seed + i * 3.3) * Math.PI * 2;
+      var d = 20 + seeded(seed + i * 5.1) * 46;
+      ctx.globalAlpha = 0.55; ctx.strokeStyle = col; ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(ang) * d, y + Math.sin(ang) * d);
+      ctx.lineTo(x + Math.cos(ang) * (d + 12), y + Math.sin(ang) * (d + 12));
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawBg() {
+    ctx.fillStyle = '#fdf6ec';
+    ctx.fillRect(0, 0, W, H);
+    // 蜡笔斜纹底
+    ctx.globalAlpha = 0.06; ctx.strokeStyle = '#c9a27e'; ctx.lineWidth = 14;
+    for (var x = -H; x < W + H; x += 90) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + H, H); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    crayonText('得分 ' + S.score, W / 2, 90, 40, '#d94f70', 1);
+    if (S.combo >= 2) crayonText('连击 x' + S.combo, W / 2, 170, 30, '#f2a83b', 2);
+  }
+
+  function judge(dt, isAuto) {
+    var t = S.targets[S.idx];
+    if (!t) return;
+    var res;
+    if (Math.abs(dt) <= 0.13) { res = 'perfect'; S.perfect++; S.combo++; }
+    else if (Math.abs(dt) <= 0.3) { res = 'good'; S.good++; S.combo++; }
+    else { res = 'miss'; S.miss++; S.combo = 0; }
+    t.res = res; t.done = 1;
+    S.maxCombo = Math.max(S.maxCombo, S.combo);
+    if (res === 'perfect') S.score += 150 + S.combo * 12;
+    else if (res === 'good') S.score += 80 + S.combo * 8;
+    if (window.AK) {
+      if (res === 'miss') AK.sfx(isAuto ? 'fail' : 'fail');
+      else AK.sfx('score');
+    }
+    comboTone(S.combo, res);
+    if (res !== 'miss') {
+      S.fx.push({ x: t.x, y: t.y, col: t.col, seed: S.seedBase + S.idx, born: now() });
+    }
+    S.idx++;
+    if (S.idx >= TOTAL) {
+      setTimeout(endRound, 500);
+    }
+  }
+  // 连击得分音效：连击越高音越高（在五类音效之上的加层）
+  function comboTone(combo, res) {
+    if (res === 'miss' || combo < 3 || !window.AudioContext && !window.webkitAudioContext) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!comboTone.c) comboTone.c = new AC();
+      var c = comboTone.c;
+      if (c.state === 'suspended') c.resume();
+      var f = 392 * Math.pow(2, (Math.min(combo, 24) % 25) / 25 * 2);
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = 'triangle'; o.frequency.value = f;
+      var t = c.currentTime + 0.01;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.1, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+      o.connect(g); g.connect(c.destination);
+      o.start(t); o.stop(t + 0.2);
+    } catch (e) {}
+  }
+
+  function endRound() {
+    S.mode = 'end';
+    var hits = S.perfect + S.good;
+    var acc = hits / TOTAL;
+    var grade = acc >= 0.95 ? 'S' : acc >= 0.8 ? 'A' : acc >= 0.6 ? 'B' : 'C';
+    var pass = acc >= 0.6;
+    document.getElementById('gradeTxt').textContent = grade;
+    document.getElementById('gradeTxt').style.color = pass ? '#4caf8e' : '#e05a4e';
+    document.getElementById('endSub').textContent =
+      (pass ? '过关！' : '没过关，再来一次！') +
+      '得分 ' + S.score + ' ｜ 最高连击 x' + S.maxCombo +
+      ' ｜ 完美 ' + S.perfect + ' · 不错 ' + S.good + ' · 漏拍 ' + S.miss;
+    if (window.AK) AK.sfx(pass ? 'pass' : 'fail');
+    setTimeout(function () {
+      document.getElementById('endPanel').classList.add('show');
+      if (window.AK) AK.sfx('settle');
+    }, 450);
+  }
+
+  function step() {
+    var tNow = now();
+    // 自动漏拍判定
+    if (S.mode === 'play') {
+      while (S.idx < TOTAL && tNow > S.targets[S.idx].hit + 0.3) {
+        judge(tNow - S.targets[S.idx].hit, true);
+      }
+    }
+    drawBg();
+    if (S.mode === 'play') {
+      for (var i = 0; i < TOTAL; i++) {
+        var tg = S.targets[i];
+        if (tg.done && tNow - tg.hit > 0.6) continue;
+        var dtg = tg.hit - tNow;
+        if (tg.done) {
+          var col = tg.res === 'miss' ? '#c9a27e' : tg.col;
+          crayonCircle(tg.x, tg.y, tg.r, col, tg.seed, tg.res !== 'miss');
+          if (tg.res === 'perfect') crayonText('完美!', tg.x, tg.y - tg.r - 26, 26, '#4caf8e', tg.seed);
+          else if (tg.res === 'good') crayonText('不错', tg.x, tg.y - tg.r - 26, 26, '#f2a83b', tg.seed);
+          else crayonText('漏拍', tg.x, tg.y - tg.r - 26, 26, '#c0392b', tg.seed);
+          continue;
+        }
+        if (dtg > APPROACH || dtg < -0.6) continue;
+        var k = Math.max(0, Math.min(1, dtg / APPROACH));
+        var ringR = tg.r + k * 110;
+        crayonCircle(tg.x, tg.y, ringR, tg.col, tg.seed + 100, false);
+        crayonCircle(tg.x, tg.y, tg.r, tg.col, tg.seed, true);
+      }
+    }
+    // 得分飞溅
+    for (var j = S.fx.length - 1; j >= 0; j--) {
+      var f = S.fx[j];
+      var age = tNow - f.born;
+      if (age > 0.5) { S.fx.splice(j, 1); continue; }
+      ctx.globalAlpha = 1 - age * 2;
+      splash(f.x, f.y, f.col, f.seed + age * 7);
+      ctx.globalAlpha = 1;
+    }
+    requestAnimationFrame(step);
+  }
+
+  // 点击判定（真实玩家路径）
+  cv.addEventListener('pointerdown', function () {
+    if (S.mode !== 'play') return;
+    var dt = now() - S.targets[S.idx].hit;
+    judge(dt, false);
+  });
+
+  function start() {
+    S.seedBase = Math.floor(Math.random() * 900) + 1;
+    planRound();
+    S.mode = 'play';
+    document.getElementById('endPanel').classList.remove('show');
+    document.getElementById('startPanel').classList.remove('show');
+  }
+  document.getElementById('btnStart').addEventListener('click', function () {
+    if (window.AK) AK.sfx('click');
+    start();
+  });
+  document.getElementById('btnAgain').addEventListener('click', function () {
+    if (window.AK) AK.sfx('click');
+    start();
+  });
+  document.getElementById('btnHome').addEventListener('click', function () {
+    S.mode = 'start';
+    document.getElementById('endPanel').classList.remove('show');
+    document.getElementById('startPanel').classList.add('show');
+    if (window.AK) AK.sfx('settle');
+  });
+
+  // 自动化测试钩子
+  window.G = {
+    S: S, now: now,
+    start: start,
+    tapAt: function (dt) { judge(dt, false); },
+    state: function () { return { mode: S.mode, idx: S.idx, score: S.score, combo: S.combo, maxCombo: S.maxCombo, perfect: S.perfect, good: S.good, miss: S.miss }; }
+  };
+
+  fit();
+  requestAnimationFrame(step);
+})();
+</script>
+<script>
+/* AudioKit v1: 循环BGM+五类音效+静音键+首响解锁（WebAudio合成，无外部资源） */
+(function () {
+  if (window.AK) return;
+  var LS = 'ak_muted_v1';
+  var muted = false;
+  try { muted = localStorage.getItem(LS) === '1'; } catch (e) { muted = false; }
+  var ctx = null, unlocked = false, bgmTimer = null, beat = 0;
+  var VOL_BGM = 0.055, VOL_SFX = 0.14;
+
+  function ensure() {
+    if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; } }
+    return ctx;
+  }
+  function tone(f, t0, dur, vol, type) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  /* BGM：五声音阶琶音循环，前馈调度真 loop */
+  var SCALE = [261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 587.3, 659.3];
+  var MELODY = [0, 2, 4, 5, 4, 2, 0, 1, 2, 4, 3, 2, 0, 2, 1, 0];
+  var STEP = 0.24;
+  function bgmBeat() {
+    if (muted || !ctx || ctx.state !== 'running') return;
+    var t = ctx.currentTime + 0.05;
+    var n = MELODY[beat % MELODY.length];
+    tone(SCALE[n], t, STEP * 0.9, VOL_BGM, 'triangle');
+    if (beat % 4 === 0) tone(SCALE[0] / 2, t, STEP * 1.8, VOL_BGM * 0.9, 'sine');
+    if (beat % 8 === 4) tone(SCALE[5], t, STEP * 1.2, VOL_BGM * 0.7, 'sine');
+    beat++;
+  }
+  function startBgm() {
+    if (bgmTimer) return;
+    bgmTimer = setInterval(bgmBeat, STEP * 1000);
+  }
+  function stopBgm() { if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; } }
+  function unlock() {
+    if (unlocked) return;
+    var c = ensure(); if (!c) return;
+    unlocked = true;
+    if (c.state === 'suspended') {
+      c.resume().then(function () { if (!muted) startBgm(); }).catch(function () {});
+    } else if (!muted) startBgm();
+  }
+  var SFX = {
+    click:  function (t) { tone(880, t, 0.06, VOL_SFX, 'square'); },
+    score:  function (t) { tone(660, t, 0.09, VOL_SFX, 'sine'); tone(990, t + 0.09, 0.12, VOL_SFX, 'sine'); },
+    pass:   function (t) { var f = [523.3, 659.3, 784.0, 1046.5]; for (var i = 0; i < 4; i++) tone(f[i], t + i * 0.09, 0.16, VOL_SFX, 'triangle'); },
+    fail:   function (t) { tone(330, t, 0.18, VOL_SFX, 'sawtooth'); tone(220, t + 0.18, 0.28, VOL_SFX, 'sawtooth'); },
+    settle: function (t) { tone(523.3, t, 0.14, VOL_SFX, 'sine'); tone(659.3, t + 0.14, 0.14, VOL_SFX, 'sine'); tone(784.0, t + 0.28, 0.22, VOL_SFX, 'sine'); }
+  };
+  function sfx(name) {
+    if (muted || !unlocked) return;
+    var c = ensure(); if (!c) return;
+    if (c.state === 'suspended') { c.resume(); }
+    var fn = SFX[name]; if (!fn) return;
+    try { fn(c.currentTime + 0.01); } catch (e) {}
+  }
+  /* 静音键：右上角，刷新记住选择 */
+  var btn = document.createElement('button');
+  btn.setAttribute('aria-label', '静音开关');
+  btn.style.cssText = 'position:fixed;top:8px;right:8px;z-index:2147483647;width:34px;height:34px;border-radius:50%;border:1px solid rgba(0,0,0,.25);background:rgba(255,255,255,.85);font-size:16px;line-height:1;cursor:pointer;padding:0;';
+  function render() { btn.textContent = muted ? '\uD83D\uDD07' : '\uD83D\uDD0A'; }
+  render();
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    muted = !muted;
+    try { localStorage.setItem(LS, muted ? '1' : '0'); } catch (e2) {}
+    render();
+    if (muted) { stopBgm(); } else { unlock(); if (ctx && ctx.state === 'running') startBgm(); }
+  });
+  /* 首次用户点击解锁 + 通用点击音（AK_AUTO_CLICK=false 可关） */
+  document.addEventListener('pointerdown', function () { unlock(); }, true);
+  if (window.AK_AUTO_CLICK !== false) {
+    document.addEventListener('pointerup', function (e) {
+      if (btn.contains(e.target)) return;
+      sfx('click');
+    }, true);
+  }
+  function mount() {
+    var host = document.body || document.documentElement;
+    if (host && !btn.parentNode) host.appendChild(btn);
+  }
+  if (document.body) { mount(); } else { document.addEventListener('DOMContentLoaded', mount); }
+  window.AK = { sfx: sfx, unlock: unlock, isMuted: function () { return muted; } };
+})();
+
+</script>
+</body>
+</html>
