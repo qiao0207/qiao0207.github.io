@@ -91,7 +91,9 @@ function loop(now){if(!playing)return;var dt=Math.min((now-last)/1000,.05);last=
  for(var i=rows.length-1;i>=0;i--){var t=topOf(rows[i]);
   if(t>wrap.offsetHeight+rowH){rows[i].remove();rows.splice(i,1);}
   else if(t>wrap.offsetHeight-rowH*0.3&&rows[i].dataset.hit===""){gameOver("黑块落过红线了");return;}}
- while(rows.length&&topOf(rows[0])>-rowH*0.1){buildRow(topOf(rows[0])-rowH);rowIdx++;}
+ var minTop=Infinity;rows.forEach(function(r){if(topOf(r)<minTop)minTop=topOf(r);});
+ var guard=0;
+ while(minTop>-rowH&&guard++<20){minTop-=rowH;buildRow(minTop);rowIdx++;}
  speedTag.textContent="速度 x"+(curSpeed()/120).toFixed(1);
  raf=requestAnimationFrame(loop);}
 wrap.addEventListener("pointerup",function(e){if(!playing)return;
