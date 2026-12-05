@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>翻牌配对记忆</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(160deg,#1b2a5e 0%,#3c1e6e 55%,#5b1e6e 100%);color:#fff;display:flex;flex-direction:column;align-items:center;overflow-x:hidden}
+#mute{position:fixed;top:10px;right:10px;z-index:50;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(0,0,0,.35);font-size:20px;color:#fff;cursor:pointer;line-height:1}
+h1{font-size:clamp(20px,5vw,30px);margin:14px 0 4px;text-shadow:0 2px 8px rgba(0,0,0,.4)}
+#sub{font-size:13px;opacity:.75;margin-bottom:10px}
+#hud{display:flex;gap:14px;margin-bottom:12px}
+#hud div{background:rgba(255,255,255,.12);border-radius:10px;padding:6px 16px;font-size:15px;min-width:86px;text-align:center}
+#hud b{font-size:18px;color:#ffd76e}
+#board{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(6px,1.6vw,12px);width:min(92vw,480px);margin-bottom:16px}
+.card{position:relative;aspect-ratio:3/3.4;cursor:pointer;perspective:600px}
+.card .inner{position:absolute;inset:0;transition:transform .35s;transform-style:preserve-3d;border-radius:12px}
+.card.flip .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:12px;backface-visibility:hidden;display:flex;align-items:center;justify-content:center;font-size:clamp(26px,8vw,42px)}
+.front{background:linear-gradient(145deg,#3f4fa8,#2a377f);border:2px solid rgba(255,255,255,.25);box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.front:after{content:"★";font-size:.5em;opacity:.35}
+.back{background:linear-gradient(145deg,#ffe9a8,#ffc95c);color:#4a2b00;transform:rotateY(180deg);border:2px solid #fff8}
+.card.matched .inner{animation:pop .45s}
+.card.matched .back{background:linear-gradient(145deg,#b7f5c4,#79d68f)}
+@keyframes pop{0%{transform:rotateY(180deg) scale(1)}50%{transform:rotateY(180deg) scale(1.15)}100%{transform:rotateY(180deg) scale(1)}}
+.card.wrong .inner{animation:shake .4s}
+@keyframes shake{0%,100%{transform:rotateY(180deg) translateX(0)}25%{transform:rotateY(180deg) translateX(-5px)}75%{transform:rotateY(180deg) translateX(5px)}}
+#btnRestart{background:linear-gradient(145deg,#ff9a3c,#ff6a2c);border:none;color:#fff;font-size:16px;font-weight:bold;padding:10px 30px;border-radius:24px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.35);margin-bottom:20px}
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:40}
+#overlay.show{display:flex}
+.panel{background:linear-gradient(160deg,#2c3a86,#5b2a8e);border:2px solid #ffd76e;border-radius:18px;padding:28px 34px;text-align:center;max-width:86vw}
+.panel h2{font-size:26px;color:#ffd76e;margin-bottom:10px}
+.panel p{font-size:16px;line-height:1.8;margin-bottom:16px}
+.panel button{background:linear-gradient(145deg,#ffd76e,#ffb13c);border:none;color:#5b2b00;font-size:16px;font-weight:bold;padding:10px 28px;border-radius:24px;cursor:pointer}
+</style>
+</head>
+<body>
+<button id="mute" aria-label="静音">🔊</button>
+<h1>🎴 翻牌配对记忆</h1>
+<div id="sub">翻开两张相同的牌即可消除，全部配对即通关</div>
+<div id="hud">
+  <div>步数 <b id="moves">0</b></div>
+  <div>时间 <b id="time">0s</b></div>
+  <div>配对 <b id="pairs">0</b>/8</div>
+</div>
+<div id="board"></div>
+<button id="btnRestart">↺ 重新开始</button>
+<div id="overlay"><div class="panel">
+  <h2>🎉 通关！</h2>
+  <p id="result"></p>
+  <button id="btnAgain">再来一局</button>
+</div></div>
+<script>
+(function(){
+"use strict";
+/* ===== 音频引擎：无外链，WebAudio 全合成 ===== */
+var A={ctx:null,master:null,muted:false,unlocked:false,bgmTimer:null,step:0,
+ ensure:function(){var C=window.AudioContext||window.webkitAudioContext;if(!C)return null;if(!this.ctx){this.ctx=new C();this.master=this.ctx.createGain();this.master.gain.value=.9;this.master.connect(this.ctx.destination);}if(this.ctx.state==="suspended"){try{this.ctx.resume();}catch(e){}}return this.ctx;},
+ tone:function(f,dur,type,vol,delay,f2){if(!this.ctx||this.muted)return;var t=this.ctx.currentTime+(delay||0);var o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=type||"sine";o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime(vol||.2,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+dur+.05);},
+ click:function(){this.tone(660,.08,"triangle",.25);this.tone(990,.06,"sine",.12,.02);},
+ score:function(){this.tone(523,.1,"sine",.22);this.tone(659,.1,"sine",.22,.09);this.tone(784,.16,"sine",.22,.18);},
+ pass:function(){[523,659,784,1047].forEach(function(f,i){A.tone(f,.14,"sine",.22,i*.1);});},
+ fail:function(){this.tone(300,.2,"sawtooth",.15,0,180);this.tone(220,.3,"sawtooth",.15,.12,120);},
+ settle:function(){[784,659,523,784,1047].forEach(function(f,i){A.tone(f,.18,"triangle",.2,i*.14);});},
+ BGM_SEQ:[[330,.28],[440,.28],[523,.28],[440,.28],[392,.28],[523,.28],[587,.34],[523,.4]],
+ bgmStep:function(){var n=this.BGM_SEQ[this.step%this.BGM_SEQ.length];this.tone(n[0],n[1],"sine",.06);this.tone(n[0]/2,n[1],"triangle",.05);this.step++;},
+ bgmStart:function(){var self=this;if(this.bgmTimer)return;this.bgmTimer=setInterval(function(){if(!self.muted)self.bgmStep();},420);},
+ toggle:function(){this.muted=!this.muted;if(this.master)this.master.gain.value=this.muted?0:.9;document.getElementById("mute").textContent=this.muted?"🔇":"🔊";}
+};
+function unlock(){if(A.unlocked)return;A.unlocked=true;if(A.ensure()){A.bgmStart();}}
+document.addEventListener("pointerdown",unlock,{capture:true});
+document.getElementById("mute").addEventListener("click",function(e){e.stopPropagation();unlock();A.toggle();});
+
+/* ===== 游戏逻辑 ===== */
+var EMOJIS=["🐶","🐱","🦊","🐼","🦁","🐸","🐵","🐔"];
+var board=document.getElementById("board"),movesEl=document.getElementById("moves"),timeEl=document.getElementById("time"),pairsEl=document.getElementById("pairs"),overlay=document.getElementById("overlay"),resultEl=document.getElementById("result");
+var first=null,lock=false,moves=0,matched=0,timer=null,seconds=0,started=false;
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function fmt(s){var m=Math.floor(s/60),r=s%60;return m>0?m+"分"+r+"s":r+"s";}
+function start(){board.innerHTML="";first=null;lock=false;moves=0;matched=0;seconds=0;started=false;movesEl.textContent="0";timeEl.textContent="0s";pairsEl.textContent="0";if(timer){clearInterval(timer);timer=null;}overlay.classList.remove("show");
+ var cards=shuffle(EMOJIS.concat(EMOJIS));
+ cards.forEach(function(e){var c=document.createElement("div");c.className="card";c.dataset.emoji=e;
+  c.innerHTML='<div class="inner"><div class="face front"></div><div class="face back">'+e+"</div></div>";
+  c.addEventListener("pointerup",function(){flip(c);});board.appendChild(c);});}
+function startTimer(){if(started)return;started=true;timer=setInterval(function(){seconds++;timeEl.textContent=fmt(seconds);},1000);}
+function flip(c){if(lock||c.classList.contains("flip"))return;A.click();startTimer();c.classList.add("flip");
+ if(!first){first=c;return;}
+ moves++;movesEl.textContent=moves;lock=true;
+ if(first.dataset.emoji===c.dataset.emoji){A.score();first.classList.add("matched");c.classList.add("matched");first=null;lock=false;matched++;pairsEl.textContent=matched;
+  if(matched===8){clearInterval(timer);setTimeout(function(){A.settle();A.pass();overlay.classList.add("show");resultEl.textContent="用时 "+fmt(seconds)+" · 步数 "+moves+" 步";},420);}}
+ else{A.fail();var a=first,b=c;first=null;a.classList.add("wrong");b.classList.add("wrong");
+  setTimeout(function(){a.classList.remove("flip","wrong");b.classList.remove("flip","wrong");lock=false;},620);}}
+document.getElementById("btnRestart").addEventListener("click",function(){A.click();start();});
+document.getElementById("btnAgain").addEventListener("click",function(){A.click();start();});
+start();
+})();
+</script>
+</body>
+</html>
