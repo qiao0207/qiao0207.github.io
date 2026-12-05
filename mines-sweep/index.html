@@ -90,8 +90,8 @@ function stopTimer(){clearInterval(timer);}
 function toggleFlag(i){
   if(over)return;var d=cells[i];
   if(d.classList.contains("open"))return;
-  if(d.classList.contains("flag")){d.classList.remove("flag");d.textContent="";flags++;}
-  else{d.classList.add("flag");d.textContent="🚩";flags--;A.score();}
+  if(d.classList.contains("flag")){d.classList.remove("flag");d.textContent="";flags--;}
+  else{d.classList.add("flag");d.textContent="🚩";flags++;A.score();}
   mcEl.textContent=MINES-flags;
 }
 function openCell(i){
