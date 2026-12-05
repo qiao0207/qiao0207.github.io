@@ -56,9 +56,9 @@ h1{font-size:clamp(20px,5vw,30px);margin:14px 0 4px;text-shadow:0 2px 8px rgba(0
 (function(){
 "use strict";
 /* ===== 音频引擎：无外链，WebAudio 全合成 ===== */
-var A={ctx:null,master:null,muted:false,unlocked:false,bgmTimer:null,step:0,
+var A={ctx:null,master:null,muted:false,unlocked:false,bgmTimer:null,step:0,n:0,
  ensure:function(){var C=window.AudioContext||window.webkitAudioContext;if(!C)return null;if(!this.ctx){this.ctx=new C();this.master=this.ctx.createGain();this.master.gain.value=.9;this.master.connect(this.ctx.destination);}if(this.ctx.state==="suspended"){try{this.ctx.resume();}catch(e){}}return this.ctx;},
- tone:function(f,dur,type,vol,delay,f2){if(!this.ctx||this.muted)return;var t=this.ctx.currentTime+(delay||0);var o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=type||"sine";o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime(vol||.2,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+dur+.05);},
+ tone:function(f,dur,type,vol,delay,f2){this.n++;if(!this.ctx||this.muted)return;var t=this.ctx.currentTime+(delay||0);var o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=type||"sine";o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime(vol||.2,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+dur+.05);},
  click:function(){this.tone(660,.08,"triangle",.25);this.tone(990,.06,"sine",.12,.02);},
  score:function(){this.tone(523,.1,"sine",.22);this.tone(659,.1,"sine",.22,.09);this.tone(784,.16,"sine",.22,.18);},
  pass:function(){[523,659,784,1047].forEach(function(f,i){A.tone(f,.14,"sine",.22,i*.1);});},
@@ -69,6 +69,7 @@ var A={ctx:null,master:null,muted:false,unlocked:false,bgmTimer:null,step:0,
  bgmStart:function(){var self=this;if(this.bgmTimer)return;this.bgmTimer=setInterval(function(){if(!self.muted)self.bgmStep();},420);},
  toggle:function(){this.muted=!this.muted;if(this.master)this.master.gain.value=this.muted?0:.9;document.getElementById("mute").textContent=this.muted?"🔇":"🔊";}
 };
+window.__aud=A;
 function unlock(){if(A.unlocked)return;A.unlocked=true;if(A.ensure()){A.bgmStart();}}
 document.addEventListener("pointerdown",unlock,{capture:true});
 document.getElementById("mute").addEventListener("click",function(e){e.stopPropagation();unlock();A.toggle();});
