@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>图片工具箱 · 格式转换</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+body{background:#f5f7fa;min-height:100vh;padding:16px}
+.wrap{max-width:760px;margin:0 auto}
+h1{font-size:22px;color:#1a2233;text-align:center;margin:18px 0 6px}
+.sub{text-align:center;color:#7a8399;font-size:13px;margin-bottom:20px}
+.card{background:#fff;border-radius:14px;padding:20px;box-shadow:0 2px 12px rgba(20,40,80,.08);margin-bottom:16px}
+.upload{border:2px dashed #b9c4dc;border-radius:12px;padding:36px 20px;text-align:center;color:#7a8399;cursor:pointer}
+.upload:hover{border-color:#2563eb;color:#2563eb}
+.fmts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chip{padding:8px 14px;border:1px solid #dbe2ef;border-radius:20px;font-size:13px;cursor:pointer;color:#4a5568;background:#fff}
+.chip.sel{background:#2563eb;color:#fff;border-color:#2563eb}
+.item{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #eef1f6}
+.item:last-child{border:none}
+.thumb{width:56px;height:56px;object-fit:cover;border-radius:8px}
+.meta{flex:1;font-size:13px;color:#4a5568;line-height:1.6}
+.dl{padding:6px 14px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-size:13px;cursor:pointer}
+.tip{color:#7a8399;font-size:13px;line-height:1.7;margin-top:10px}
+.foot{text-align:center;color:#a5adc0;font-size:12px;margin:24px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔄 图片格式转换</h1>
+  <div class="sub">PNG↔JPG↔WebP 互转，支持批量，透明底可保留或转白底。全程浏览器本地处理。</div>
+  <div class="card">
+    <label class="upload">📷 点击选择图片（可多选）<input type="file" id="file" accept="image/*" multiple hidden></label>
+    <div class="fmts">
+      <div class="chip sel" data-f="image/png">转 PNG</div>
+      <div class="chip" data-f="image/jpeg">转 JPG</div>
+      <div class="chip" data-f="image/webp">转 WebP</div>
+    </div>
+    <div id="list"></div>
+    <p class="tip">转 JPG 时透明底自动铺白；PNG/WebP 保留透明通道。尺寸保持原样不缩放。</p>
+  </div>
+  <div class="foot">图片工具箱 © AI公司·工具小程序小队 · 本地处理 · 图片不出你的设备</div>
+</div>
+<script>
+let target='image/png';
+const ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'};
+const listEl=document.getElementById('list');
+let items=[];
+document.querySelectorAll('.chip').forEach(el=>el.addEventListener('click',()=>{
+  document.querySelectorAll('.chip').forEach(x=>x.classList.remove('sel'));
+  el.classList.add('sel'); target=el.dataset.f;
+  items.forEach(it=>convert(it));
+}));
+document.getElementById('file').addEventListener('change',e=>{
+  listEl.innerHTML=''; items=[];
+  [...e.target.files].forEach(f=>{
+    const img=new Image();
+    img.onload=()=>{
+      const it={img,f};
+      const div=document.createElement('div'); div.className='item';
+      div.innerHTML=`<img class="thumb" src="${img.src}"><div class="meta"></div><button class="dl">下载</button>`;
+      listEl.appendChild(div);
+      it.meta=div.querySelector('.meta'); it.btn=div.querySelector('.dl');
+      items.push(it); convert(it);
+    };
+    img.src=URL.createObjectURL(f);
+  });
+});
+function convert(it){
+  const cv=document.createElement('canvas');
+  cv.width=it.img.width; cv.height=it.img.height;
+  const ctx=cv.getContext('2d');
+  if(target==='image/jpeg'){ ctx.fillStyle='#fff'; ctx.fillRect(0,0,cv.width,cv.height); }
+  ctx.drawImage(it.img,0,0);
+  const out=cv.toDataURL(target,0.92);
+  const kb=b=>(b/1024).toFixed(0);
+  const after=Math.round((out.length-out.split(',')[0].length-1)*3/4);
+  it.meta.textContent=`${it.f.name} → ${ext[target].toUpperCase()} · ${it.img.width}×${it.img.height} · ${kb(after)}KB`;
+  it.btn.onclick=()=>{ const a=document.createElement('a'); a.download='converted_'+it.f.name.replace(/\.\w+$/,'')+'.'+ext[target]; a.href=out; a.click(); };
+}
+</script>
+</body>
+</html>

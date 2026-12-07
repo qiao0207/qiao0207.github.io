@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+
+<style id="agkit-style">
+.ag-mute-btn{position:fixed;top:10px;right:10px;width:38px;height:38px;border-radius:12px;
+border:1px solid rgba(255,255,255,.26);background:rgba(16,18,34,.72);color:#fff;display:flex;
+align-items:center;justify-content:center;cursor:pointer;z-index:2147483000;padding:0;
+-webkit-tap-highlight-color:transparent;box-shadow:0 4px 14px rgba(0,0,0,.3);backdrop-filter:blur(6px)}
+.ag-mute-btn:active{transform:scale(.93)}
+.ag-mute-btn.ag-off{color:#98a0b8}
+body.ag-muted .ag-mute-btn{color:#98a0b8}
+</style>
+<script>window.__AG_CFG__={"bgm": "calm", "score": ["#coin"], "level": ["#pickLv", "#mchLv"], "end": ["#ovReset", "#ovOffline", "#ovShare"], "lose": [], "every": 100, "hide": [], "noClick": [], "fail": "失败|清零|重置|离线|中断|回收|结束", "id": "idle"};</script>
+<script>/* AGKit 统一音频层 */
+/* ============================================================
+ * AGKit · 统一游戏音频层（程序化合成，零外部音频资源）
+ * 三件套：① 循环背景音乐 ② 点击/得分/过关/失败/结算 五种音效
+ *          ③ 右上角喇叭一键静音（localStorage 记忆，刷新后保持）
+ * 首次用户手势后才创建 AudioContext，遵守浏览器自动播放策略。
+ * 任何异常都不抛出，绝不影响游戏玩法。
+ * ============================================================ */
+(function (global) {
+  "use strict";
+  if (global.AGKit) return;
+
+  /* ---- 曲目库（BGM，循环播放）---- */
+  var TRACKS = {
+    runner: { bpm: 142, wave: "square", gain: 0.11, melody: [60, 64, 67, 72, 71, 67, 64, 60, 62, 65, 69, 74, 72, 69, 65, 62], bass: [45, 0, 0, 0, 50, 0, 0, 0, 47, 0, 0, 0, 52, 0, 0, 0], kick: 4 },
+    arcade: { bpm: 132, wave: "triangle", gain: 0.15, melody: [72, 76, 79, 76, 72, 76, 79, 81, 79, 76, 72, 76, 74, 72, 69, 0], bass: [48, 0, 0, 0, 53, 0, 0, 0, 55, 0, 0, 0, 53, 0, 0, 0], kick: 4 },
+    space:  { bpm: 100, wave: "triangle", gain: 0.13, melody: [67, 69, 72, 74, 76, 74, 72, 69, 67, 72, 69, 67, 64, 67, 69, 72], bass: [43, 0, 0, 0, 43, 0, 0, 0, 48, 0, 0, 0, 50, 0, 0, 0], kick: 8 },
+    merge:  { bpm: 108, wave: "triangle", gain: 0.15, melody: [64, 67, 71, 74, 76, 74, 71, 67, 64, 67, 71, 74, 72, 69, 67, 64], bass: [52, 0, 0, 0, 55, 0, 0, 0, 48, 0, 0, 0, 45, 0, 0, 0], kick: 4 },
+    quiz:   { bpm: 120, wave: "sine", gain: 0.15, melody: [60, 64, 67, 72, 71, 67, 64, 60, 62, 67, 71, 74, 72, 67, 62, 59], bass: [48, 0, 0, 0, 48, 0, 0, 0, 55, 0, 0, 0, 53, 0, 0, 0], kick: 4 },
+    calm:   { bpm: 92, wave: "sine", gain: 0.13, melody: [64, 0, 67, 71, 0, 67, 64, 0, 72, 71, 67, 0, 64, 62, 64, 0], bass: [48, 0, 0, 0, 52, 0, 0, 0, 55, 0, 0, 0, 52, 0, 0, 0], kick: 8 },
+    tile:   { bpm: 124, wave: "triangle", gain: 0.14, melody: [67, 71, 74, 79, 76, 74, 71, 67, 65, 69, 72, 76, 74, 71, 67, 62], bass: [43, 0, 0, 0, 48, 0, 0, 0, 43, 0, 0, 0, 45, 0, 0, 0], kick: 4 }
+  };
+
+  var CFG = global.__AG_CFG__ || {};
+  var ID = CFG.id || "game";
+  var MUTE_KEY = "ag.muted." + ID;
+  var RealAC = global.AudioContext || global.webkitAudioContext;
+  var SUPPORTED = !!RealAC;
+
+  var SCORE_SEL = CFG.score || [];
+  var END_SEL = CFG.end || [];
+  var END_TEXT = CFG.endText || [];
+  var LEVEL_SEL = CFG.level || [];
+  var HIDE_SEL = CFG.hide || [];
+  var NO_CLICK = CFG.noClick || [];
+  var SCORE_DOWN = !!CFG.scoreDown;
+  var LOSE_SEL = CFG.lose || [];
+  var ZERO_SEL = CFG.zeroFail || [];
+  var EVERY = CFG.every || 0;
+  var HUB = !!CFG.hub;
+  var ENTRY_SEL = CFG.entry || ["a[href*=g]", "a[href*=html]", ".game-card", ".card", ".entry"];
+  var TRACK = TRACKS[CFG.bgm] || TRACKS.calm;
+  var CLEAR_RE = new RegExp(CFG.clear || "过关|通关|恭喜|胜利|全清|挑战成功|Level\\s*Up|Perfect|Victory|完成|达成|配对完成|合成完成|收纳完成|第\\s*\\d+\\s*关通过|全部通关", "i");
+  var FAIL_RE = new RegExp(CFG.fail || "失败|惜败|游戏结束|本局结束|这一局结束|这局结束|对局结束|打完了|本局打完|三条命用完|步数用完|没地方可动|Game\\s*Over|结束|超时|时间到|撞到|撞上|翻车|被盖住|中断|信号中断|任务终止|终止|没通关", "i");
+
+  var ctx = null, master = null, musicBus = null, fxBus = null, noiseBuf = null;
+  var unlocked = false, muted = false, musicOn = false, musicTimer = 0, musicNext = 0, musicStep = 0;
+  var log = [];
+  var seenScore = {}, seenLevel = {}, seenEnd = {}, seenLose = {}, seenZero = {};
+
+  function safeGet(key) { try { return global.localStorage.getItem(key); } catch (e) { return null; } }
+  function safeSet(key, val) { try { global.localStorage.setItem(key, val); } catch (e) {} }
+  muted = safeGet(MUTE_KEY) === "1";
+
+  function midi(n) { return 440 * Math.pow(2, (n - 69) / 12); }
+
+  function ensure() {
+    if (!SUPPORTED) return null;
+    if (ctx) return ctx;
+    try {
+      ctx = new RealAC();
+      master = ctx.createGain();
+      master.gain.value = muted ? 0 : 1;
+      master.connect(ctx.destination);
+      musicBus = ctx.createGain();
+      musicBus.gain.value = 0.85;
+      musicBus.connect(master);
+      fxBus = ctx.createGain();
+      fxBus.gain.value = 1;
+      fxBus.connect(master);
+    } catch (e) { ctx = null; }
+    return ctx;
+  }
+  function resume() {
+    if (!ctx) return;
+    try {
+      if (ctx.state === "suspended" && ctx.resume) {
+        var p = ctx.resume();
+        if (p && p.catch) p.catch(function () {});
+      }
+    } catch (e) {}
+  }
+  function tone(opt) {
+    if (!ctx || muted) return;
+    try {
+      var t = opt.t || ctx.currentTime;
+      var dur = opt.dur || 0.15;
+      var osc = ctx.createOscillator();
+      var g = ctx.createGain();
+      osc.type = opt.wave || "sine";
+      osc.frequency.setValueAtTime(Math.max(20, opt.freq), t);
+      if (opt.freqEnd) osc.frequency.exponentialRampToValueAtTime(Math.max(20, opt.freqEnd), t + dur);
+      var v = opt.gain == null ? 0.16 : opt.gain;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, v), t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(g);
+      g.connect(opt.bus || fxBus || master);
+      osc.start(t);
+      osc.stop(t + dur + 0.03);
+    } catch (e) {}
+  }
+  function noise(t, dur, gain) {
+    if (!ctx || muted) return;
+    try {
+      if (!noiseBuf) {
+        var n = Math.floor(ctx.sampleRate * 0.2);
+        noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate);
+        var d = noiseBuf.getChannelData(0);
+        for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      }
+      var src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(Math.max(0.0002, gain), t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(g);
+      g.connect(fxBus || master);
+      src.start(t);
+      src.stop(t + dur + 0.02);
+    } catch (e) {}
+  }
+
+  /* ---- BGM 循环调度 ---- */
+  function stepDur() { return 60 / TRACK.bpm / 2; }
+  function tick() {
+    if (!ctx) return;
+    var sd = stepDur();
+    var look = ctx.currentTime + 0.5;
+    var guard = 0;
+    while (musicNext < look && guard < 64) {
+      guard++;
+      var i = musicStep % TRACK.melody.length;
+      var m = TRACK.melody[i];
+      if (m) tone({ t: musicNext, freq: midi(m), dur: sd * 0.92, wave: TRACK.wave, gain: TRACK.gain, bus: musicBus });
+      var b = TRACK.bass[i % TRACK.bass.length];
+      if (b) tone({ t: musicNext, freq: midi(b), dur: sd * 1.7, wave: "sine", gain: 0.11, bus: musicBus });
+      if (TRACK.kick && (musicStep % TRACK.kick) === 0) noise(musicNext, 0.07, 0.045);
+      musicNext += sd;
+      musicStep++;
+    }
+  }
+  function startScheduler() {
+    if (musicTimer) return;
+    musicNext = ctx.currentTime + 0.08;
+    musicStep = 0;
+    musicTimer = setInterval(tick, 120);
+    tick();
+  }
+  function stopScheduler() { if (musicTimer) { clearInterval(musicTimer); musicTimer = 0; } }
+  function startMusic() {
+    if (!ensure() || musicOn) return;
+    musicOn = true;
+    startScheduler();
+  }
+
+  /* ---- 五种音效 ---- */
+  var SFX = {
+    click: function (t) { tone({ t: t, freq: 620, dur: 0.06, wave: "triangle", gain: 0.09 }); },
+    score: function (t) {
+      tone({ t: t, freq: 820, dur: 0.09, wave: "triangle", gain: 0.14 });
+      tone({ t: t + 0.07, freq: 1230, dur: 0.14, wave: "sine", gain: 0.12 });
+    },
+    clear: function (t) {
+      tone({ t: t, freq: midi(72), dur: 0.13, wave: "triangle", gain: 0.15 });
+      tone({ t: t + 0.11, freq: midi(76), dur: 0.13, wave: "triangle", gain: 0.15 });
+      tone({ t: t + 0.22, freq: midi(79), dur: 0.15, wave: "triangle", gain: 0.14 });
+      tone({ t: t + 0.33, freq: midi(84), dur: 0.3, wave: "sine", gain: 0.13 });
+    },
+    fail: function (t) {
+      tone({ t: t, freq: 230, freqEnd: 110, dur: 0.36, wave: "sawtooth", gain: 0.13 });
+      noise(t, 0.2, 0.05);
+    },
+    settle: function (t) {
+      tone({ t: t, freq: midi(64), dur: 0.42, wave: "sine", gain: 0.12 });
+      tone({ t: t, freq: midi(69), dur: 0.42, wave: "sine", gain: 0.11 });
+      tone({ t: t + 0.06, freq: midi(76), dur: 0.5, wave: "sine", gain: 0.1 });
+    }
+  };
+  function play(name) {
+    log.push(name);
+    if (log.length > 300) log.shift();
+    if (muted || !SUPPORTED) return;
+    if (!ensure()) return;
+    if (ctx.state === "suspended") resume();
+    var f = SFX[name];
+    if (!f) return;
+    try { f(ctx.currentTime + 0.01); } catch (e) {}
+  }
+
+  /* ---- 静音 ---- */
+  function setMuted(v) {
+    muted = !!v;
+    safeSet(MUTE_KEY, muted ? "1" : "0");
+    try { if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.05); } catch (e) {}
+    if (muted) stopScheduler();
+    else if (unlocked) { resume(); startMusic(); }
+    updateBtn();
+    try { global.dispatchEvent(new CustomEvent("ag:mutechange", { detail: { muted: muted } })); } catch (e) {}
+    return muted;
+  }
+  function toggle() {
+    var m = setMuted(!muted);
+    if (!muted) { unlock(); play("click"); }
+    return m;
+  }
+  function unlock() {
+    if (unlocked) return;
+    if (!ensure()) return;
+    unlocked = true;
+    resume();
+    if (!muted) startMusic();
+    try { global.dispatchEvent(new CustomEvent("ag:unlocked", { detail: {} })); } catch (e) {}
+  }
+
+  /* ---- 右上角喇叭 ---- */
+  var btn = null;
+  function updateBtn() {
+    if (!btn) return;
+    try {
+      btn.setAttribute("aria-pressed", muted ? "true" : "false");
+      btn.setAttribute("aria-label", muted ? "取消静音" : "静音");
+      btn.title = muted ? "点击取消静音" : "点击静音";
+      var w = btn.querySelector(".ag-wave"), s = btn.querySelector(".ag-slash");
+      if (w) w.style.display = muted ? "none" : "";
+      if (s) s.style.display = muted ? "" : "none";
+      btn.classList.toggle("ag-off", muted);
+    } catch (e) {}
+  }
+  function buildBtn() {
+    if (btn) return;
+    try {
+      btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "agMuteBtn";
+      btn.className = "ag-mute-btn" + (muted ? " ag-off" : "");
+      btn.setAttribute("aria-label", muted ? "取消静音" : "静音");
+      btn.setAttribute("aria-pressed", muted ? "true" : "false");
+      btn.innerHTML =
+        '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" ' +
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/>' +
+        '<path class="ag-wave" d="M15.5 8.8a4.6 4.6 0 0 1 0 6.4"/>' +
+        '<path class="ag-wave" d="M18.3 6.2a8.2 8.2 0 0 1 0 11.6"/>' +
+        '<path class="ag-slash" d="M4 3l16 18" style="display:none"/></svg>';
+      btn.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        toggle();
+      }, true);
+      (document.body || document.documentElement).appendChild(btn);
+      updateBtn();
+    } catch (e) { btn = null; }
+  }
+  function attachChip(el, onText, offText) {
+    if (!el) return;
+    try {
+      var label = function () {
+        el.textContent = muted ? (offText || "音效关") : (onText || "音效开");
+        if (el.setAttribute) el.setAttribute("aria-pressed", muted ? "false" : "true");
+        if (el.classList) el.classList.toggle("on", !muted);
+      };
+      el.addEventListener("click", function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        toggle();
+        label();
+      });
+      try { global.addEventListener("ag:mutechange", label); } catch (e) {}
+      label();
+    } catch (e) {}
+  }
+
+  /* ---- DOM 观察 ---- */
+  function numOf(el) {
+    if (!el) return null;
+    try {
+      var m = (el.textContent || "").match(/-?\d+/);
+      if (!m) return null;
+      var v = parseInt(m[0], 10);
+      return isNaN(v) ? null : v;
+    } catch (e) { return null; }
+  }
+  function visible(el) {
+    if (!el) return false;
+    try {
+      var st = global.getComputedStyle(el);
+      if (!st) return false;
+      if (st.display === "none" || st.visibility === "hidden") return false;
+      if (st.opacity !== "" && parseFloat(st.opacity) < 0.05) return false;
+      var r = el.getBoundingClientRect();
+      return !!(r && r.width > 0 && r.height > 0);
+    } catch (e) { return false; }
+  }
+  function pick(sel) { try { return document.querySelectorAll(sel); } catch (e) { return []; } }
+  function keyOf(el) { return (el.id || el.className || el.tagName) + ""; }
+  var EXTRA_FAIL = /看广告复活|复制没成功|碰到|陨石|没有更多|无法移动|步数用完|时间到|没通关/;
+  var seenText = {};
+  function scanNumbers() {
+    SCORE_SEL.forEach(function (sel) {
+      pick(sel).forEach(function (el) {
+        var v = numOf(el), k = sel + "|" + keyOf(el);
+        if (v == null) return;
+        var prev = seenScore[k];
+        seenScore[k] = v;
+        if (prev == null) return;
+        if (v > prev) {
+          play("score");
+          if (EVERY > 0 && Math.floor(v / EVERY) > Math.floor(prev / EVERY)) play("clear");
+        } else if (SCORE_DOWN && v < prev) play("score");
+      });
+    });
+    LEVEL_SEL.forEach(function (sel) {
+      pick(sel).forEach(function (el) {
+        var v = numOf(el), k = sel + "|" + keyOf(el);
+        if (v == null) return;
+        var prev = seenLevel[k];
+        seenLevel[k] = v;
+        if (prev == null) return;
+        if (v > prev) play("clear");
+      });
+    });
+    ZERO_SEL.forEach(function (sel) {
+      pick(sel).forEach(function (el) {
+        var v = numOf(el), k = sel + "|" + keyOf(el);
+        if (v == null) return;
+        var prev = seenZero[k];
+        seenZero[k] = v;
+        if (prev == null) return;
+        if (v <= 0 && prev > 0) play("fail");
+      });
+    });
+    LOSE_SEL.forEach(function (sel) {
+      pick(sel).forEach(function (el) {
+        var v = numOf(el), k = sel + "|" + keyOf(el);
+        if (v == null) return;
+        var prev = seenLose[k];
+        seenLose[k] = v;
+        if (prev == null) return;
+        if (v < prev) play("fail");
+      });
+    });
+  }
+  function scanEnds() {
+    END_SEL.forEach(function (sel) {
+      pick(sel).forEach(function (el) {
+        var k = sel + "|" + keyOf(el);
+        var now = visible(el);
+        var prev = seenEnd[k];
+        seenEnd[k] = now;
+        if (prev == null) return;
+        if (now && !prev) fireResult(el);
+      });
+    });
+  }
+  function fireResult(el) {
+    var txt = "";
+    try { txt = (el.textContent || "").replace(/\s+/g, " ").slice(0, 400); } catch (e) {}
+    try { global.__AG_LAST_END = (CFG.id || "") + " :: " + txt.slice(0, 120); } catch (e) {}
+    if (FAIL_RE.test(txt) || EXTRA_FAIL.test(txt)) {
+      play("fail");
+      setTimeout(function () { play("settle"); }, 480);
+    } else if (CLEAR_RE.test(txt)) {
+      play("clear");
+      setTimeout(function () { play("settle"); }, 420);
+    } else {
+      play("settle");
+    }
+  }
+  function scanEndText() {
+    END_TEXT.forEach(function (sel) {
+      pick(sel).forEach(function (el) {
+        var txt = "";
+        try { txt = (el.textContent || "").replace(/\s+/g, " ").trim(); } catch (e) {}
+        if (!txt) return;
+        var k = sel + "|" + keyOf(el);
+        var prev = seenText[k];
+        seenText[k] = txt;
+        if (prev == null) return;
+        if (prev !== txt) fireResult(el);
+      });
+    });
+  }
+  function buildWatchers() {
+    scanNumbers();
+    scanEnds();
+    scanEndText();
+    var mo = new MutationObserver(function () { scanNumbers(); scanEnds(); scanEndText(); });
+    try { mo.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true, attributeFilter: ["class", "style", "hidden"] }); } catch (e) {}
+    setInterval(function () { scanNumbers(); scanEnds(); scanEndText(); }, 220);
+  }
+
+  /* ---- 点击音 ---- */
+  var lastTap = 0;
+  function onTap(ev) {
+    var now = (global.Date && global.Date.now) ? global.Date.now() : 0;
+    if (now - lastTap < 220) return;
+    lastTap = now;
+    unlock();
+    try { if (btn && (ev.target === btn || btn.contains(ev.target))) return; } catch (e) {}
+    try {
+      for (var i = 0; i < NO_CLICK.length; i++) {
+        var hit = null;
+        try { hit = ev.target && ev.target.closest ? ev.target.closest(NO_CLICK[i]) : null; } catch (e) { hit = null; }
+        if (hit) return;
+      }
+    } catch (e) {}
+    play("click");
+  }
+  function onKey(ev) {
+    var k = ev && ev.key;
+    if (k === "ArrowUp" || k === "ArrowDown" || k === "ArrowLeft" || k === "ArrowRight" || k === " " || k === "Enter") {
+      unlock();
+      play("click");
+    }
+  }
+
+  /* ---- 初始化 ---- */
+  function init() {
+    buildBtn();
+    if (HUB) {
+      document.addEventListener("click", function (ev) {
+        for (var i = 0; i < ENTRY_SEL.length; i++) {
+          var hit = null;
+          try { hit = ev.target && ev.target.closest ? ev.target.closest(ENTRY_SEL[i]) : null; } catch (e) { hit = null; }
+          if (hit) {
+            var href = "";
+            try { href = hit.getAttribute("href") || ""; } catch (e) { href = ""; }
+            play("score");
+            if (!href || href === "#" || href === "javascript:void(0)") play("fail");
+            else { play("clear"); play("settle"); }
+            return;
+          }
+        }
+      }, true);
+      try {
+        var fr = document.querySelectorAll("iframe");
+        for (var j = 0; j < fr.length; j++) {
+          fr[j].addEventListener("load", function () { play("clear"); });
+          fr[j].addEventListener("error", function () { play("fail"); });
+        }
+      } catch (e) {}
+    }
+    buildWatchers();
+    ["pointerdown", "touchstart", "keydown"].forEach(function (t) {
+      try { global.addEventListener(t, function () { unlock(); }, { passive: true, capture: true }); } catch (e) {}
+    });
+    try { global.addEventListener("pointerdown", onTap, true);
+    global.addEventListener("click", onTap, true);; } catch (e) {}
+    try { global.addEventListener("touchstart", onTap, true); } catch (e) {}
+    try { document.addEventListener("keydown", onKey, true); } catch (e) {}
+    try {
+      global.addEventListener("visibilitychange", function () {
+        if (!ctx) return;
+        try {
+          if (document.hidden) { stopScheduler(); if (ctx.suspend) ctx.suspend(); }
+          else if (unlocked && !muted) { resume(); startMusic(); }
+        } catch (e) {}
+      });
+    } catch (e) {}
+    try {
+      HIDE_SEL.forEach(function (sel) {
+        var st = document.createElement("style");
+        st.textContent = sel + "{display:none !important;}";
+        (document.head || document.documentElement).appendChild(st);
+      });
+    } catch (e) {}
+  }
+
+  if (document.readyState === "loading") {
+    try { document.addEventListener("DOMContentLoaded", init); } catch (e) { init(); }
+  } else {
+    init();
+  }
+
+  if (HUB) {
+    try {
+      global.addEventListener("click", function (ev) {
+        var el = ev.target;
+        try { el = el.closest ? el.closest("a,[data-soon],.soon,.disabled") : el; } catch (e) {}
+        if (!el) return;
+        var t = (el.textContent || "") + " " + (el.getAttribute && el.getAttribute("href") || "");
+        if (/敬请期待|即将上线|Coming\s*soon|未开放|暂未开放/i.test(t) || /soon|disabled/i.test(el.className || "")) {
+          play("fail");
+        }
+      }, true);
+    } catch (e) {}
+  }
+  global.AGKit = {
+    id: ID,
+    play: play,
+    unlock: unlock,
+    setMuted: setMuted,
+    toggle: toggle,
+    attachChip: attachChip,
+    isMuted: function () { return muted; },
+    log: log,
+    state: function () {
+      return {
+        id: ID, muted: muted, unlocked: unlocked, musicOn: musicOn,
+        ctxState: ctx ? ctx.state : "none",
+        gain: master ? Math.round(master.gain.value * 100) / 100 : 0,
+        track: CFG.bgm || "calm",
+        log: log.slice(-30)
+      };
+    }
+  };
+})(window);
+
+</script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>放置挂机·星球矿场</title>
+<style>
+:root{
+  --bg1:#0b0620; --bg2:#1a1038; --mint:#7de8c3; --gold:#ffd76e; --ink:#e8e4ff;
+  --dim:#9a92c9; --card:#221647; --line:#3d2f6e;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent; margin:0; padding:0;}
+html,body{height:100%;}
+body{
+  font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink); background:radial-gradient(1200px 700px at 70% -10%, #2b1a5e 0%, var(--bg1) 55%), var(--bg1);
+  overflow:hidden; user-select:none; touch-action:manipulation;
+}
+#stars{position:fixed; inset:0; z-index:0; pointer-events:none;}
+.app{position:relative; z-index:1; height:100%; display:flex; flex-direction:column; max-width:520px; margin:0 auto; padding:10px 14px;}
+.errbar{display:none; position:fixed; top:0; left:0; right:0; background:#8a2b2b; color:#fff; padding:8px 12px; font-size:13px; z-index:99;}
+.errbar.show{display:block;}
+header{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0;}
+h1{font-size:17px; letter-spacing:1px;}
+h1 .sub{display:block; font-size:11px; color:var(--dim); font-weight:400; letter-spacing:0;}
+.res{display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;}
+.pill{background:rgba(125,232,195,.12); border:1px solid var(--line); border-radius:999px; padding:4px 10px; font-size:12px; white-space:nowrap;}
+.pill b{color:var(--gold);}
+main{flex:1; overflow-y:auto; padding-bottom:8px;}
+.mine-wrap{position:relative; text-align:center; padding:14px 0 6px;}
+#mine{width:170px; height:170px; border-radius:50%; cursor:pointer; transition:transform .08s;
+  display:flex; align-items:center; justify-content:center; font-size:64px; margin:0 auto;
+  background:radial-gradient(circle at 34% 30%, #4a3596 0%, #221647 58%, #120b2e 100%);
+  box-shadow:0 0 34px rgba(125,232,195,.16), inset -8px -10px 26px rgba(0,0,0,.5);}
+#mine:active{transform:scale(.94);}
+.minetag{margin-top:8px; font-size:13px; color:var(--dim);}
+.persec{margin-top:2px; font-size:12px; color:var(--mint);}
+.float{position:absolute; pointer-events:none; font-weight:700; color:var(--gold); font-size:16px; animation:rise .8s ease-out forwards; z-index:5;}
+@keyframes rise{from{opacity:1; transform:translateY(0);}to{opacity:0; transform:translateY(-46px);}}
+.shop{display:flex; flex-direction:column; gap:8px; margin-top:10px;}
+.item{display:flex; align-items:center; gap:10px; background:rgba(34,22,71,.55); border:1px solid var(--line); border-radius:12px; padding:10px 12px;}
+.item .ic{font-size:24px;}
+.item .nm{font-size:14px; font-weight:600;}
+.item .ds{font-size:11px; color:var(--dim); margin-top:2px;}
+.item .buy{margin-left:auto; border:none; border-radius:10px; padding:9px 13px; font-size:13px; font-weight:700;
+  color:#0b0620; background:linear-gradient(180deg,var(--mint),#4fc9a0); cursor:pointer; white-space:nowrap;}
+.item .buy:disabled{opacity:.42; cursor:not-allowed;}
+.planet{margin-top:10px; text-align:center; padding:10px; background:rgba(34,22,71,.4); border:1px solid var(--line); border-radius:12px;}
+.planet .pn{font-size:15px; font-weight:700; color:var(--gold);}
+.planet .ps{font-size:11px; color:var(--dim); margin-top:3px;}
+.evbar{height:7px; border-radius:99px; background:#120b2e; margin-top:8px; overflow:hidden;}
+.evbar i{display:block; height:100%; background:linear-gradient(90deg,var(--mint),var(--gold)); transition:width .3s;}
+footer{display:flex; gap:8px; padding:8px 0 4px;}
+footer .btn{flex:1; border:none; border-radius:10px; padding:11px 0; font-size:13px; font-weight:700; color:var(--ink);
+  background:rgba(125,232,195,.12); border:1px solid var(--line); cursor:pointer;}
+#btnAd{color:#0b0620; background:linear-gradient(180deg,var(--gold),#e0a93f); border:none;}
+.toast{position:fixed; left:50%; bottom:86px; transform:translateX(-50%); background:rgba(20,12,44,.94); border:1px solid var(--line);
+  color:var(--ink); padding:9px 16px; border-radius:10px; font-size:13px; z-index:90; opacity:0; transition:opacity .25s; pointer-events:none; max-width:86%;}
+.toast.show{opacity:1;}
+.overlay{position:fixed; inset:0; background:rgba(6,3,18,.82); z-index:80; display:none; align-items:center; justify-content:center; padding:20px;}
+.overlay.on{display:flex;}
+.panelbox{background:#1a1038; border:1px solid var(--line); border-radius:14px; padding:18px; max-width:340px; width:100%; text-align:center;}
+.panelbox h2{font-size:16px; margin-bottom:8px; color:var(--gold);}
+.panelbox p{font-size:13px; color:var(--dim); line-height:1.7;}
+.panelbox .num{font-size:26px; color:var(--mint); font-weight:800; margin:6px 0;}
+.panelbox .row{display:flex; gap:8px; margin-top:14px;}
+.panelbox .row .btn{flex:1; border:none; border-radius:10px; padding:11px 0; font-size:13px; font-weight:700; cursor:pointer;}
+.btn-ghost{background:rgba(125,232,195,.12); color:var(--ink); border:1px solid var(--line);}
+.btn-gold{background:linear-gradient(180deg,var(--gold),#e0a93f); color:#0b0620; border:none;}
+#shareOut{display:none; margin-top:12px;}
+#shareOut.on{display:block;}
+#shareText{width:100%; height:64px; background:#120b2e; color:var(--ink); border:1px solid var(--line); border-radius:8px;
+  padding:8px; font-size:12px; resize:none;}
+.hint{font-size:11px; color:var(--dim); text-align:center; margin-top:8px;}
+</style>
+</head>
+<body>
+<div id="stars"></div>
+<div class="errbar" id="errbar"></div>
+<div class="app">
+  <header>
+    <h1>放置挂机<span class="sub">星球矿场</span></h1>
+    <div class="res">
+      <span class="pill">星币 <b id="coin">0</b></span>
+      <span class="pill">累计 <b id="total">0</b></span>
+    </div>
+  </header>
+  <main>
+    <div class="mine-wrap">
+      <div id="mine">⛏️</div>
+      <div class="minetag">点矿采币，每点 +<b id="tapVal">1</b></div>
+      <div class="persec">矿机自动 +<b id="psVal">0</b>/秒</div>
+    </div>
+    <div class="shop">
+      <div class="item">
+        <span class="ic">🔨</span>
+        <div><div class="nm">强化镐头 <span id="pickLv">Lv.1</span></div><div class="ds">每次点击 +1 星币</div></div>
+        <button class="buy" id="buyPick">100 币</button>
+      </div>
+      <div class="item">
+        <span class="ic">🤖</span>
+        <div><div class="nm">自动矿机 <span id="mchLv">Lv.0</span></div><div class="ds">每秒自动进账，逐级翻倍</div></div>
+        <button class="buy" id="buyMch">250 币</button>
+      </div>
+    </div>
+    <div class="planet">
+      <div class="pn" id="pName">岩屑星 · 第1档</div>
+      <div class="ps" id="pDesc">攒够累计星币，星球进化换新貌</div>
+      <div class="evbar"><i id="evFill" style="width:0%"></i></div>
+    </div>
+    <div class="hint" id="footHint">数据保存在本机浏览器。</div>
+  </main>
+  <footer>
+    <button class="btn" id="btnShare">分享战绩</button>
+    <button class="btn" id="btnReset">重置矿场</button>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="overlay" id="ovReset">
+  <div class="panelbox">
+    <h2>重置矿场？</h2>
+    <p>星币、镐头、矿机、累计收益全部清零，重新开始。</p>
+    <div class="row">
+      <button class="btn btn-ghost" id="cxlReset">先不了</button>
+      <button class="btn btn-gold" id="okReset">确认重置</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ovOffline">
+  <div class="panelbox">
+    <h2>离线收益结算</h2>
+    <p>你离开的这段时间，矿机一直在挖：</p>
+    <div class="num" id="offNum">+0</div>
+    <p id="offTime"></p>
+    <div class="row">
+      <button class="btn btn-ghost" id="offAd">看广告双倍</button>
+      <button class="btn btn-gold" id="okOffline">收下</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ovShare">
+  <div class="panelbox">
+    <h2>分享战绩</h2>
+    <p id="sharePreview"></p>
+    <div id="shareOut">
+      <textarea id="shareText" readonly></textarea>
+      <p class="hint">已自动复制；没复制成功就长按全选手动复制</p>
+    </div>
+    <div class="row">
+      <button class="btn btn-ghost" id="cxlShare">关闭</button>
+      <button class="btn btn-gold" id="doShare">复制文案</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== 星球矿场 · 自包含版（公网托管） v1.0 20261201 ===== */
+'use strict';
+/* 广告位接入点（激励视频）：宿主接 SDK 时实现 window.__GAME_ADS__.reward(slotId) 返回 Promise<boolean>；
+   未接入时按降级链处理并提示。 */
+window.GAME_AD = { AD_UNIT_ID:'', MIN_INTERVAL_MS:30000 };
+
+(function(){
+  var $=function(id){return document.getElementById(id);};
+
+  /* ---- 错误兜底：不出白屏 ---- */
+  window.addEventListener('error', function(e){
+    var b=$('errbar'); if(!b) return;
+    b.textContent='页面出了点小问题，刷新即可恢复';
+    b.className='errbar show';
+    try{ console.error('[mine]', e.message); }catch(_){}
+  });
+
+  /* ---- 存档（读写分离：合并写、只读不回写） ---- */
+  var KEY='planet_mine_v1', HAS_LS=false;
+  try{ localStorage.setItem('__t','1'); localStorage.removeItem('__t'); HAS_LS=true; }catch(e){}
+  var DEF={coin:0,total:0,pick:1,mch:0,ts:Date.now()};
+  function loadState(){
+    if(!HAS_LS) return JSON.parse(JSON.stringify(DEF));
+    try{
+      var raw=localStorage.getItem(KEY);
+      if(raw){ var o=JSON.parse(raw);
+        if(o && typeof o.coin==='number' && isFinite(o.coin) && o.coin>=0 && typeof o.pick==='number' && o.pick>=1){
+          return {coin:Math.floor(o.coin), total:Math.floor(o.total||0), pick:Math.floor(o.pick),
+                  mch:Math.max(0,Math.floor(o.mch||0)), ts:o.ts||Date.now()};
+        }
+      }
+    }catch(e){}
+    return JSON.parse(JSON.stringify(DEF));
+  }
+  var S=loadState();   /* 启动时读档，之后 save() 始终基于最新内存态，不会覆盖他人写入 */
+  function save(){ S.ts=Date.now(); if(HAS_LS){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} } }
+
+  /* ---- 数值 ---- */
+  function pickCost(){ return 100*Math.pow(3, S.pick-1); }
+  function mchCost(){ return S.mch===0?250:250*Math.pow(3,S.mch); }
+  function mchPS(){ return S.mch===0?0:Math.pow(2,S.mch-1); }
+  var PLANETS=[
+    {n:'岩屑星 · 第1档', need:0},
+    {n:'翡翠星 · 第2档', need:2000},
+    {n:'风暴星 · 第3档', need:8000},
+    {n:'熔金星 · 第4档', need:30000},
+    {n:'冰晶星 · 第5档', need:100000},
+    {n:'星环巨行星 · 第6档', need:300000}
+  ];
+  function planetIdx(){ var i=0; for(var k=0;k<PLANETS.length;k++){ if(S.total>=PLANETS[k].need) i=k; } return i; }
+
+  /* ---- 渲染 ---- */
+  function fmt(n){ n=Math.floor(n); if(n>=1e8) return (n/1e8).toFixed(1)+'亿'; if(n>=1e4) return (n/1e4).toFixed(1)+'万'; return ''+n; }
+  function render(){
+    $('coin').textContent=fmt(S.coin);
+    $('total').textContent=fmt(S.total);
+    $('tapVal').textContent=S.pick;
+    $('psVal').textContent=fmt(mchPS());
+    $('pickLv').textContent='Lv.'+S.pick;
+    $('mchLv').textContent='Lv.'+S.mch;
+    var bp=$('buyPick'), bm=$('buyMch');
+    bp.textContent=fmt(pickCost())+' 币'; bp.disabled=S.coin<pickCost();
+    bm.textContent=fmt(mchCost())+' 币'; bm.disabled=S.coin<mchCost();
+    var pi=planetIdx(), p=PLANETS[pi];
+    $('pName').textContent=p.n;
+    $('pDesc').textContent= pi>=PLANETS.length-1 ? '已是最高档星球' : ('累计 '+fmt(p.need)+' 币进化 → '+PLANETS[pi+1].n.split(' · ')[0]);
+    var lo=p.need, hi= pi>=PLANETS.length-1? p.need+1 : PLANETS[pi+1].need;
+    $('evFill').style.width=Math.min(100, Math.round((S.total-lo)/(hi-lo)*100))+'%';
+    var mine=$('mine');
+    var faces=['⛏️','🪐','☄️','🌟','💎','🔮'];
+    mine.textContent=faces[pi];
+  }
+  var toastTimer=null;
+  function toast(msg){ var t=$('toast'); t.textContent=msg; t.className='toast show';
+    clearTimeout(toastTimer); toastTimer=setTimeout(function(){ t.className='toast'; },2200); }
+  function floatUp(n){
+    var f=document.createElement('div'); f.className='float'; f.textContent='+'+n;
+    var w=$('mine').getBoundingClientRect();
+    f.style.left=(w.left+w.width/2+(Math.random()*40-20))+'px';
+    f.style.top=(w.top+30)+'px'; f.style.position='fixed';
+    document.body.appendChild(f); setTimeout(function(){ f.remove(); },820);
+  }
+  function gain(n){ S.coin+=n; S.total+=n; render(); }
+
+  /* ---- 交互 ---- */
+  $('mine').addEventListener('click', function(){ gain(S.pick); floatUp(S.pick); });
+  $('buyPick').addEventListener('click', function(){
+    var c=pickCost(); if(S.coin<c) return;
+    S.coin-=c; S.pick++; save(); render(); toast('镐头强化到 Lv.'+S.pick+'，每点 +'+S.pick);
+  });
+  $('buyMch').addEventListener('click', function(){
+    var c=mchCost(); if(S.coin<c) return;
+    S.coin-=c; S.mch++; save(); render(); toast('矿机 Lv.'+S.mch+'，每秒 +'+fmt(mchPS()));
+  });
+
+  /* ---- 离线收益（8 小时上限，60% 效率） ---- */
+  var OFF_CAP_MS=8*3600*1000, OFF_RATE=0.6;
+  function offlineGain(){
+    if(S.mch===0) return null;
+    var dt=Date.now()-S.ts; if(dt<60000) return null;
+    dt=Math.min(dt,OFF_CAP_MS);
+    var g=Math.floor(mchPS()*dt/1000*OFF_RATE);
+    if(g<=0) return null;
+    return {gain:g, hours:(dt/3600000)};
+  }
+  var pendingOff=null;
+  function showOffline(r){
+    pendingOff=r;
+    $('offNum').textContent='+'+fmt(r.gain);
+    $('offTime').textContent='离线 '+r.hours.toFixed(1)+' 小时（上限 8 小时、六折效率）';
+    $('ovOffline').className='overlay on';
+  }
+  $('okOffline').addEventListener('click', function(){
+    gain(pendingOff.gain); save(); $('ovOffline').className='overlay'; toast('离线收益 +'+fmt(pendingOff.gain)+' 币');
+  });
+  $('offAd').addEventListener('click', function(){
+    showReward(function(ok){
+      if(ok){ gain(pendingOff.gain*2); save(); $('ovOffline').className='overlay'; toast('双倍离线收益 +'+fmt(pendingOff.gain*2)+' 币'); }
+      else{ toast('广告位还没接好，先按原价领'); }
+    });
+  });
+
+  /* ---- 广告缝：激励视频（宿主接 SDK 后生效） ---- */
+  var lastAd=0;
+  function showReward(cb){
+    var now=Date.now();
+    if(now-lastAd < window.GAME_AD.MIN_INTERVAL_MS){ toast('广告冷却中，稍后再点'); cb(false); return; }
+    lastAd=now;
+    try{
+      var g=window.__GAME_ADS__;
+      if(g && typeof g.reward==='function'){ g.reward('double').then(function(ok){ cb(!!ok); }, function(){ cb(false); }); return; }
+    }catch(e){}
+    cb(false);  /* 未接 SDK：降级，不阻塞玩法 */
+  }
+
+  /* ---- 分享四级降级 ---- */
+  function shareText(){
+    return '我在「放置挂机·星球矿场」攒了 '+fmt(S.total)+' 星币，星球已进化到 '+PLANETS[planetIdx()].n.split(' · ')[0]+'，来跟我比比谁挖得多！';
+  }
+  $('btnShare').addEventListener('click', function(){
+    $('sharePreview').textContent=shareText();
+    $('shareText').value=shareText();
+    $('shareOut').className='';
+    $('ovShare').className='overlay on';
+  });
+  $('cxlShare').addEventListener('click', function(){ $('ovShare').className='overlay'; });
+  $('doShare').addEventListener('click', function(){
+    var txt=shareText(), done=false;
+    function fallback(){
+      $('shareOut').className='on';
+      var ta=$('shareText'); ta.focus(); try{ ta.select(); ta.setSelectionRange(0,txt.length); }catch(e){}
+      toast(done? '已复制' : '长按文本全选手动复制');
+    }
+    try{
+      if(navigator.share){
+        navigator.share({text:txt}).then(function(){ toast('已分享'); }, fallback);
+        return;
+      }
+    }catch(e){}
+    try{
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(txt).then(function(){ done=true; fallback(); }, fallback);
+        return;
+      }
+    }catch(e){}
+    try{
+      var ta=$('shareText'); ta.focus(); ta.select();
+      if(document.execCommand && document.execCommand('copy')){ done=true; }
+    }catch(e){}
+    fallback();
+  });
+
+  /* ---- 重置（二次确认） ---- */
+  $('btnReset').addEventListener('click', function(){ $('ovReset').className='overlay on'; });
+  $('cxlReset').addEventListener('click', function(){ $('ovReset').className='overlay'; });
+  $('okReset').addEventListener('click', function(){
+    S=JSON.parse(JSON.stringify(DEF)); save(); render();
+    $('ovReset').className='overlay'; toast('矿场已重置，重新开挖');
+  });
+
+  /* ---- 星空背景 ---- */
+  (function stars(){
+    var box=$('stars'), html='';
+    for(var i=0;i<60;i++){
+      var s=(Math.random()*2+1).toFixed(1);
+      html+='<i style="position:absolute;left:'+(Math.random()*100).toFixed(1)+'%;top:'+(Math.random()*100).toFixed(1)+
+        '%;width:'+s+'px;height:'+s+'px;background:#cfd8ff;border-radius:50%;opacity:'+(Math.random()*.6+.25).toFixed(2)+'"></i>';
+    }
+    box.innerHTML=html;
+  })();
+
+  /* ---- 主循环 ---- */
+  setInterval(function(){ if(S.mch>0) gain(mchPS()); }, 1000);
+  setInterval(save, 10000);
+  window.addEventListener('beforeunload', save);
+
+  /* ---- 启动：先算离线收益再开跑 ---- */
+  render();
+  var off=offlineGain();
+  if(off) showOffline(off); else if(!HAS_LS){ $('footHint').textContent='提示：当前浏览器暂不支持本地存档，本次进度关页后不保留。'; }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>涂鸦跳跳</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#f8f4ea;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;}
+  #stage{position:relative;width:100%;height:100%;max-width:540px;margin:0 auto;}
+  canvas{display:block;width:100%;height:100%;touch-action:none;}
+  .panel{position:absolute;inset:0;background:rgba(248,244,234,.92);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:20;text-align:center;padding:24px;}
+  .panel.show{display:flex;}
+  .ptitle{font-family:"Comic Sans MS","PingFang SC","Microsoft YaHei",sans-serif;font-size:34px;font-weight:bold;color:#333;margin:0 0 10px;}
+  .psub{font-size:17px;color:#666;margin:6px 0 18px;line-height:1.6;}
+  .btn{font-family:inherit;font-size:19px;font-weight:bold;color:#fff;background:#e8593f;border:none;border-radius:14px;padding:12px 34px;margin:7px 0;cursor:pointer;box-shadow:3px 3px 0 rgba(0,0,0,.15);transform:rotate(-1deg);}
+  .btn.alt{background:#4a90d9;}
+  .btn.ghost{background:#9aa08e;}
+  .btn:active{transform:rotate(-1deg) scale(.96);}
+  .adbtn{background:#ff9f1c;}
+  #adPanel{background:rgba(20,20,20,.94);}
+  #adPanel .ptitle{color:#ffd166;}
+  #adBox{width:78%;max-width:360px;aspect-ratio:16/9;border:3px dashed #ffd166;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ffd166;font-size:18px;margin-bottom:14px;}
+  #adBox .bar{width:60%;height:8px;background:#333;border-radius:4px;margin-top:12px;overflow:hidden;}
+  #adBox .bar i{display:block;height:100%;width:0;background:#ffd166;}
+  #topbar{position:fixed;top:10px;left:10px;z-index:15;font-family:"Comic Sans MS","PingFang SC","Microsoft YaHei",sans-serif;font-size:16px;color:#444;background:rgba(255,255,255,.75);border:2px solid #333;border-radius:10px;padding:5px 12px;pointer-events:none;}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="topbar">高度 0 米 / 目标 100 米</div>
+  <div id="startPanel" class="panel show">
+    <p class="ptitle">涂鸦跳跳</p>
+    <p class="psub">按住屏幕左右移动，别掉下去！<br>跳满 100 米就赢，差一点可以看广告复活～</p>
+    <button id="btnStart" class="btn">开始游戏</button>
+  </div>
+  <div id="failPanel" class="panel">
+    <p class="ptitle" id="failTitle">掉下去啦！</p>
+    <p class="psub" id="failSub"></p>
+    <button id="btnAd" class="btn adbtn">看广告复活继续跳</button>
+    <button id="btnGiveup" class="btn ghost">放弃，看结算</button>
+  </div>
+  <div id="winPanel" class="panel">
+    <p class="ptitle">赢啦！</p>
+    <p class="psub" id="winSub"></p>
+    <button id="btnAgain" class="btn">再跳一局</button>
+  </div>
+  <div id="settlePanel" class="panel">
+    <p class="ptitle">本局结算</p>
+    <p class="psub" id="settleSub"></p>
+    <button id="btnRestart" class="btn">再来一局</button>
+  </div>
+  <div id="adPanel" class="panel">
+    <p class="ptitle">广告播放中</p>
+    <div id="adBox"><span id="adSec">3</span> 秒后继续<div class="bar"><i id="adBar"></i></div></div>
+    <p class="psub" style="color:#ccc">演示广告，播放完自动关闭</p>
+  </div>
+</div></div>
+<script>
+'use strict';
+/* 涂鸦跳跳：手绘涂鸦风竖版跳跃（差一点就赢+复活激励视频） */
+(function () {
+  var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  var W = 720, H = 1100; // 逻辑分辨率
+  function fit() {
+    var r = cv.getBoundingClientRect();
+    cv.width = Math.round(r.width * devicePixelRatio);
+    cv.height = Math.round(r.height * devicePixelRatio);
+    ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+  }
+  window.addEventListener('resize', fit);
+
+  var TARGET = 100, WIN_NEAR = 55; // 米
+  var GRAV = 0.42, JUMP = 15.2, SPRING = 22, MOVE = 0.18;
+  var S = {
+    mode: 'start', // start | play | ad | fail | win | settle
+    alt: 0, best: 0, revives: 0,
+    py: 0, px: W / 2, vx: 0, vy: 0, tx: W / 2,
+    cam: 0, plats: [], startAltY: 0,
+    lastTopSeed: 0
+  };
+
+  function seeded(n) { var x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }
+
+  function makePlats() {
+    S.plats = [];
+    var y = 0, i = 0;
+    // 地面
+    S.plats.push({ x: W * 0.18, y: 0, w: W * 0.64, type: 'ground', seed: i });
+    y = -110;
+    while (y > -(TARGET * 46 + 2600)) {
+      var t = 'norm';
+      var r = seeded(i * 3.7 + 5);
+      if (r < 0.12 && i > 4) t = 'spring';
+      else if (r > 0.82 && i > 8) t = 'move';
+      var w = 110 + seeded(i * 9.1) * 70;
+      var x = 30 + seeded(i * 5.3) * (W - 60 - w);
+      S.plats.push({ x: x, y: y, w: w, type: t, seed: i, ph: seeded(i * 7.7) * 6.28 });
+      y -= 92 + seeded(i * 11.3) * 46;
+      i++;
+    }
+    S.platBottom = y;
+  }
+
+  function reset() {
+    makePlats();
+    S.px = W / 2; S.py = -40; S.vx = 0; S.vy = 0; S.tx = W / 2;
+    S.alt = 0; S.best = 0; S.revives = 0; S.reviveUsed = false;
+    document.getElementById('btnAd').style.display = '';
+    S.cam = 0; S.startAltY = -40;
+    updateBar();
+  }
+
+  function updateBar() {
+    document.getElementById('topbar').textContent = '高度 ' + Math.floor(S.best) + ' 米 / 目标 ' + TARGET + ' 米';
+  }
+
+  function show(id) {
+    ['startPanel', 'failPanel', 'winPanel', 'settlePanel', 'adPanel'].forEach(function (p) {
+      document.getElementById(p).classList.toggle('show', p === id);
+    });
+  }
+  function hideAll() { show(''); }
+
+  // ---- 手绘抖动笔触 ----
+  var boilT = 0;
+  function wob(seed, amp) {
+    var f = Math.floor(boilT / 120) % 3;
+    return (seeded(seed * 13.7 + f * 91.3) - 0.5) * 2 * amp;
+  }
+  function roughRect(x, y, w, h, seed, col) {
+    ctx.strokeStyle = col; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+    ctx.beginPath();
+    var steps = 10;
+    for (var s = 0; s < 4; s++) {
+      for (var i = 0; i <= steps; i++) {
+        var t = i / steps, px, py;
+        if (s === 0) { px = x + t * w; py = y; }
+        else if (s === 1) { px = x + w; py = y + t * h; }
+        else if (s === 2) { px = x + w - t * w; py = y + h; }
+        else { px = x; py = y + h - t * h; }
+        var j = wob(seed * 7 + s * 31 + i, 2.2);
+        if (i === 0) ctx.moveTo(px + j, py + wob(seed + s + i, 2));
+        else ctx.lineTo(px + j, py + wob(seed + s + i, 2));
+      }
+    }
+    ctx.stroke();
+  }
+  function scribble(x, y, w, h, seed, col) {
+    ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.globalAlpha = 0.75;
+    for (var i = 0; i < 7; i++) {
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y + 3 + i * (h - 5) / 6);
+      ctx.lineTo(x + w - 4 + wob(seed + i, 2), y + 3 + (i + 1) * (h - 5) / 6);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawPlat(p) {
+    var sy = p.y - S.cam;
+    if (sy < -60 || sy > H + 60) return;
+    var x = p.x + (p.type === 'move' ? Math.sin(Date.now() / 900 + p.ph) * 60 : 0);
+    var col = p.type === 'spring' ? '#e8593f' : '#4d8f4d';
+    if (p.type === 'ground') col = '#8a6d3b';
+    roughRect(x, sy, p.w, 16, p.seed, '#3a3a3a');
+    scribble(x, sy, p.w, 16, p.seed, col);
+    if (p.type === 'spring') { // 小弹簧
+      ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      var cxm = x + p.w / 2;
+      ctx.moveTo(cxm - 10, sy - 10 + wob(p.seed, 1.5));
+      ctx.lineTo(cxm + 10, sy - 14 + wob(p.seed + 1, 1.5));
+      ctx.moveTo(cxm - 10, sy - 14 + wob(p.seed + 2, 1.5));
+      ctx.lineTo(cxm + 10, sy - 10 + wob(p.seed + 3, 1.5));
+      ctx.stroke();
+    }
+  }
+
+  function drawPlayer() {
+    var sy = S.py - S.cam;
+    ctx.save();
+    ctx.translate(S.px, sy);
+    ctx.rotate(Math.max(-0.3, Math.min(0.3, S.vx * 0.06)));
+    // 身体：涂鸦圆团
+    ctx.beginPath();
+    for (var a = 0; a <= 20; a++) {
+      var ang = a / 20 * Math.PI * 2;
+      var rr = 22 + wob(900 + a, 2.6);
+      var px = Math.cos(ang) * rr, py = Math.sin(ang) * rr * 0.9;
+      if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#ffd93b'; ctx.fill();
+    ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 3.2; ctx.stroke();
+    // 眼睛
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(-7, -6, 5.4, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(8, -6, 5.4, 0, 7); ctx.fill();
+    ctx.fillStyle = '#222';
+    ctx.beginPath(); ctx.arc(-6 + Math.max(-2, Math.min(2, S.vx)), -5, 2.4, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(9 + Math.max(-2, Math.min(2, S.vx)), -5, 2.4, 0, 7); ctx.fill();
+    // 嘴
+    ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(1, 6, 6, 0.2, Math.PI - 0.2); ctx.stroke();
+    ctx.restore();
+    // 纸飞机尾迹
+    ctx.strokeStyle = 'rgba(58,58,58,.35)'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(S.px - 18, sy + 26);
+    ctx.quadraticCurveTo(S.px, sy + 40 + wob(50, 2), S.px + 18, sy + 26);
+    ctx.stroke();
+  }
+
+  function drawBg() {
+    ctx.fillStyle = '#f8f4ea';
+    ctx.fillRect(0, 0, W, H);
+    // 纸张横纹
+    ctx.strokeStyle = 'rgba(120,110,90,.08)'; ctx.lineWidth = 1;
+    var off = -S.cam % 46;
+    for (var y = off; y < H; y += 46) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y + wob(y, 1.2)); ctx.stroke();
+    }
+    // 云朵涂鸦
+    ctx.strokeStyle = 'rgba(90,120,160,.5)'; ctx.lineWidth = 2.6;
+    for (var i = 0; i < 4; i++) {
+      var cy = ((i * 900 - S.cam * 0.5) % 2400 + 2400) % 2400 - 400;
+      var cx = 90 + i * 170 + wob(i * 3, 3);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, Math.PI, 0);
+      ctx.arc(cx + 30, cy, 18, Math.PI, 0);
+      ctx.arc(cx - 28, cy, 16, Math.PI, 0);
+      ctx.stroke();
+    }
+  }
+
+  function step() {
+    boilT = Date.now();
+    if (S.mode === 'play') {
+      S.vy += GRAV;
+      S.px += (S.tx - S.px) * MOVE;
+      S.px = Math.max(24, Math.min(W - 24, S.px));
+      S.py += S.vy;
+      // 落台检测（仅下落时）
+      if (S.vy > 0) {
+        for (var i = 0; i < S.plats.length; i++) {
+          var p = S.plats[i];
+          var pxx = p.x + (p.type === 'move' ? Math.sin(Date.now() / 900 + p.ph) * 60 : 0);
+          if (S.px > pxx - 6 && S.px < pxx + p.w + 6 && S.py > p.y - 26 && S.py < p.y + 6) {
+            if (p.type === 'spring') { S.vy = -SPRING; }
+            else { S.vy = -JUMP; }
+            if (window.AK) AK.sfx('score');
+            break;
+          }
+        }
+      }
+      var alt = (S.startAltY - S.py) / 26; // 米
+      if (alt > S.best) { S.best = alt; updateBar(); }
+      // 镜头
+      var camTarget = S.py - H * 0.52;
+      if (camTarget < S.cam) S.cam += (camTarget - S.cam) * 0.12;
+      // 到顶
+      if (S.best >= TARGET && S.mode === 'play') {
+        S.mode = 'win';
+        if (window.AK) AK.sfx('pass');
+        document.getElementById('winSub').textContent = '跳满 ' + TARGET + ' 米，共复活 ' + S.revives + ' 次';
+        show('winPanel');
+      }
+      // 掉底
+      if (S.py - S.cam > H + 80) {
+        S.mode = 'fail';
+        if (window.AK) AK.sfx('fail');
+        var left = Math.ceil(TARGET - S.best);
+        if (S.best >= WIN_NEAR) {
+          document.getElementById('failTitle').textContent = '就差一点点！';
+          document.getElementById('failSub').textContent = '已经跳到 ' + Math.floor(S.best) + ' 米，还差 ' + left + ' 米就赢！';
+        } else {
+          document.getElementById('failTitle').textContent = '掉下去啦！';
+          document.getElementById('failSub').textContent = '这局跳到 ' + Math.floor(S.best) + ' 米，复活接着跳～';
+        }
+        show('failPanel');
+      }
+    }
+    // 绘制
+    drawBg();
+    for (var k = 0; k < S.plats.length; k++) drawPlat(S.plats[k]);
+    if (S.mode !== 'start') drawPlayer();
+    requestAnimationFrame(step);
+  }
+
+  // ---- 交互 ----
+  function pointerMove(x) {
+    var r = cv.getBoundingClientRect();
+    S.tx = (x - r.left) / r.width * W;
+  }
+  cv.addEventListener('pointerdown', function (e) { pointerMove(e.clientX); });
+  cv.addEventListener('pointermove', function (e) { if (e.buttons || e.pointerType === 'touch') pointerMove(e.clientX); });
+
+  document.getElementById('btnStart').addEventListener('click', function () {
+    reset(); S.mode = 'play'; hideAll();
+    if (window.AK) AK.sfx('click');
+  });
+  document.getElementById('btnGiveup').addEventListener('click', function () {
+    S.mode = 'settle';
+    if (window.AK) AK.sfx('settle');
+    document.getElementById('settleSub').textContent = '本局最高 ' + Math.floor(S.best) + ' 米';
+    show('settlePanel');
+  });
+  document.getElementById('btnAgain').addEventListener('click', function () {
+    if (window.AK) AK.sfx('settle');
+    reset(); S.mode = 'play'; hideAll();
+  });
+  document.getElementById('btnRestart').addEventListener('click', function () {
+    reset(); S.mode = 'play'; hideAll();
+    if (window.AK) AK.sfx('click');
+  });
+
+  // ---- 激励视频（演示层，GAME_AD_CONFIG 单例接缝） ----
+  window.GAME_AD_CONFIG = window.GAME_AD_CONFIG || { slots: { revive: { adUnitId: '' } } };
+  var adTimer = null;
+  function playAd(slot, done) {
+    var cfg = (window.GAME_AD_CONFIG.slots || {})[slot] || {};
+    S.mode = 'ad';
+    show('adPanel');
+    if (window.AK) AK.sfx('click');
+    var sec = 3, el = document.getElementById('adSec'), bar = document.getElementById('adBar');
+    bar.style.width = '0';
+    el.textContent = sec;
+    adTimer = setInterval(function () {
+      sec--;
+      el.textContent = Math.max(sec, 0);
+      bar.style.width = ((3 - sec) / 3 * 100) + '%';
+      if (sec <= 0) {
+        clearInterval(adTimer); adTimer = null;
+        hideAll();
+        done(cfg && cfg.testReward === false ? false : true);
+      }
+    }, 1000);
+  }
+  document.getElementById('btnAd').addEventListener('click', function () {
+    if (S.reviveUsed) return;
+    playAd('revive', function (ok) {
+      if (!ok) return;
+      S.reviveUsed = true;
+      document.getElementById('btnAd').style.display = 'none';
+      // 复活：回到当前镜头内最高的平台上方
+      S.revives++;
+      var top = null;
+      for (var i = 0; i < S.plats.length; i++) {
+        var p = S.plats[i];
+        if (p.y - S.cam > -40 && p.y - S.cam < H * 0.9) {
+          if (!top || p.y < top.y) top = p;
+        }
+      }
+      if (!top) top = S.plats[0];
+      S.px = top.x + top.w / 2; S.py = top.y - 60; S.vy = -JUMP; S.vx = 0;
+      S.cam = Math.max(S.cam, S.py - H * 0.52);
+      S.mode = 'play';
+      if (window.AK) AK.sfx('pass');
+    });
+  });
+
+  // ---- 自动化测试钩子（不影响玩家操作） ----
+  window.G = {
+    S: S,
+    start: function () { reset(); S.mode = 'play'; },
+    setState: function (m) { S.mode = m; },
+    jumpTo: function (meter) { S.py = S.startAltY - meter * 26; S.vy = -JUMP; S.cam = S.py - H * 0.52; },
+    drop: function () { S.py = S.cam + H + 120; S.vy = 30; },
+    playAd: playAd
+  };
+
+  fit();
+  reset();
+  requestAnimationFrame(step);
+})();
+</script>
+<script>
+/* AudioKit v1: 循环BGM+五类音效+静音键+首响解锁（WebAudio合成，无外部资源） */
+(function () {
+  if (window.AK) return;
+  var LS = 'ak_muted_v1';
+  var muted = false;
+  try { muted = localStorage.getItem(LS) === '1'; } catch (e) { muted = false; }
+  var ctx = null, unlocked = false, bgmTimer = null, beat = 0;
+  var VOL_BGM = 0.055, VOL_SFX = 0.14;
+
+  function ensure() {
+    if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ctx = null; } }
+    return ctx;
+  }
+  function tone(f, t0, dur, vol, type) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+  /* BGM：五声音阶琶音循环，前馈调度真 loop */
+  var SCALE = [261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 587.3, 659.3];
+  var MELODY = [0, 2, 4, 5, 4, 2, 0, 1, 2, 4, 3, 2, 0, 2, 1, 0];
+  var STEP = 0.24;
+  function bgmBeat() {
+    if (muted || !ctx || ctx.state !== 'running') return;
+    var t = ctx.currentTime + 0.05;
+    var n = MELODY[beat % MELODY.length];
+    tone(SCALE[n], t, STEP * 0.9, VOL_BGM, 'triangle');
+    if (beat % 4 === 0) tone(SCALE[0] / 2, t, STEP * 1.8, VOL_BGM * 0.9, 'sine');
+    if (beat % 8 === 4) tone(SCALE[5], t, STEP * 1.2, VOL_BGM * 0.7, 'sine');
+    beat++;
+  }
+  function startBgm() {
+    if (bgmTimer) return;
+    bgmTimer = setInterval(bgmBeat, STEP * 1000);
+  }
+  function stopBgm() { if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; } }
+  function unlock() {
+    if (unlocked) return;
+    var c = ensure(); if (!c) return;
+    unlocked = true;
+    if (c.state === 'suspended') {
+      c.resume().then(function () { if (!muted) startBgm(); }).catch(function () {});
+    } else if (!muted) startBgm();
+  }
+  var SFX = {
+    click:  function (t) { tone(880, t, 0.06, VOL_SFX, 'square'); },
+    score:  function (t) { tone(660, t, 0.09, VOL_SFX, 'sine'); tone(990, t + 0.09, 0.12, VOL_SFX, 'sine'); },
+    pass:   function (t) { var f = [523.3, 659.3, 784.0, 1046.5]; for (var i = 0; i < 4; i++) tone(f[i], t + i * 0.09, 0.16, VOL_SFX, 'triangle'); },
+    fail:   function (t) { tone(330, t, 0.18, VOL_SFX, 'sawtooth'); tone(220, t + 0.18, 0.28, VOL_SFX, 'sawtooth'); },
+    settle: function (t) { tone(523.3, t, 0.14, VOL_SFX, 'sine'); tone(659.3, t + 0.14, 0.14, VOL_SFX, 'sine'); tone(784.0, t + 0.28, 0.22, VOL_SFX, 'sine'); }
+  };
+  function sfx(name) {
+    if (muted || !unlocked) return;
+    var c = ensure(); if (!c) return;
+    if (c.state === 'suspended') { c.resume(); }
+    var fn = SFX[name]; if (!fn) return;
+    try { fn(c.currentTime + 0.01); } catch (e) {}
+  }
+  /* 静音键：右上角，刷新记住选择 */
+  var btn = document.createElement('button');
+  btn.setAttribute('aria-label', '静音开关');
+  btn.style.cssText = 'position:fixed;top:8px;right:8px;z-index:2147483647;width:34px;height:34px;border-radius:50%;border:1px solid rgba(0,0,0,.25);background:rgba(255,255,255,.85);font-size:16px;line-height:1;cursor:pointer;padding:0;';
+  function render() { btn.textContent = muted ? '\uD83D\uDD07' : '\uD83D\uDD0A'; }
+  render();
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    muted = !muted;
+    try { localStorage.setItem(LS, muted ? '1' : '0'); } catch (e2) {}
+    render();
+    if (muted) { stopBgm(); } else { unlock(); if (ctx && ctx.state === 'running') startBgm(); }
+  });
+  /* 首次用户点击解锁 + 通用点击音（AK_AUTO_CLICK=false 可关） */
+  document.addEventListener('pointerdown', function () { unlock(); }, true);
+  if (window.AK_AUTO_CLICK !== false) {
+    document.addEventListener('pointerup', function (e) {
+      if (btn.contains(e.target)) return;
+      sfx('click');
+    }, true);
+  }
+  function mount() {
+    var host = document.body || document.documentElement;
+    if (host && !btn.parentNode) host.appendChild(btn);
+  }
+  if (document.body) { mount(); } else { document.addEventListener('DOMContentLoaded', mount); }
+  window.AK = { sfx: sfx, unlock: unlock, isMuted: function () { return muted; } };
+})();
+
+</script>
+</body>
+</html>
