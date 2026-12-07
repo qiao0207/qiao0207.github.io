@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>表情包配字工具 - 上传图片加白字黑边大字</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #111; color: #eee; padding: 16px; }
+  h1 { font-size: 20px; margin-bottom: 12px; }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  .panel { background: #1c1c1c; border: 1px solid #333; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  label { font-size: 13px; color: #bbb; }
+  textarea { width: 100%; background: #111; color: #fff; border: 1px solid #444; border-radius: 6px; padding: 8px; font-size: 15px; resize: vertical; }
+  input[type="range"] { flex: 1; min-width: 140px; }
+  .val { min-width: 36px; text-align: center; font-size: 13px; color: #fff; background: #333; border-radius: 4px; padding: 2px 6px; }
+  button { background: #2d6cdf; color: #fff; border: none; border-radius: 6px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
+  button:hover { background: #1f56b8; }
+  button.ghost { background: #333; }
+  .stage { display: flex; gap: 14px; flex-wrap: wrap; }
+  .canvasBox { flex: 1 1 420px; min-width: 320px; }
+  #cv { max-width: 100%; display: block; background: #000; border: 1px solid #333; border-radius: 8px; cursor: grab; touch-action: none; }
+  .drop { border: 2px dashed #555; border-radius: 10px; padding: 40px 16px; text-align: center; color: #999; cursor: pointer; }
+  .drop.over { border-color: #2d6cdf; color: #fff; }
+  .side { flex: 0 0 300px; }
+  .hint { font-size: 12px; color: #888; line-height: 1.6; margin-top: 8px; }
+  .posBtns { display: flex; gap: 8px; margin-top: 6px; }
+  .posBtns button { flex: 1; padding: 6px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🥸 表情包配字工具</h1>
+  <div class="panel">
+    <div class="row">
+      <button id="pick">📁 选择图片</button>
+      <span id="fileName" style="font-size:13px;color:#888">未选择（支持 jpg / png / gif，GIF 取第一帧）</span>
+      <input type="file" id="file" accept="image/*" style="display:none">
+    </div>
+    <div id="drop" class="drop">把图片拖到这里，或点上面「选择图片」（也可以直接 Ctrl+V 粘贴截图）</div>
+  </div>
+
+  <div class="panel" id="ctrls" style="display:none">
+    <div class="row" style="font-size:13px;color:#bbb">顶部文字 <span style="color:#666">（拖画布上的文字可直接移动位置）</span></div>
+    <textarea id="topText" rows="2" placeholder="顶部配字，可换行">哈哈哈</textarea>
+    <div class="row" style="font-size:13px;color:#bbb;margin-top:10px">底部文字</div>
+    <textarea id="bottomText" rows="2" placeholder="底部配字，可换行"></textarea>
+    <div class="row" style="margin-top:12px">
+      <label>字号 <span class="val" id="sizeVal">8%</span></label>
+      <input type="range" id="fontSize" min="3" max="20" step="0.5" value="8">
+      <label>描边 <span class="val" id="strokeVal">10</span></label>
+      <input type="range" id="strokeW" min="2" max="30" step="1" value="10">
+      <label>行距 <span class="val" id="lhVal">1.15</span></label>
+      <input type="range" id="lineH" min="0.9" max="2" step="0.05" value="1.15">
+    </div>
+    <div class="row">
+      <button id="export">⬇️ 导出 PNG</button>
+      <button id="reset" class="ghost">↺ 重置位置</button>
+      <span class="hint" style="margin:0">导出按原图尺寸出图，白字黑边（Impact 风格）</span>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="canvasBox panel">
+      <canvas id="cv"></canvas>
+    </div>
+    <div class="side panel" id="sidePanel" style="display:none">
+      <div style="font-size:13px;color:#bbb;margin-bottom:6px">快速定位（选中项）</div>
+      <div class="posBtns">
+        <button data-pos="top">↥ 顶部居中</button>
+        <button data-pos="center">⊙ 居中</button>
+        <button data-pos="bottom">↧ 底部居中</button>
+      </div>
+      <div class="hint">① 选图片 → ② 写上下配字 → ③ 拖文字调位置、调字号描边 → ④ 导出 PNG。全程本地处理，图片不上传。</div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var cv = document.getElementById('cv');
+  var ctx = cv.getContext('2d');
+  var img = null;          // 原图（GIF 时 drawImage 自然取第一帧）
+  var scale = 1;           // 显示缩放
+  var selected = 0;        // 0=顶部 1=底部
+  var texts = [
+    { lines: ['哈哈哈'], fx: 0.5, fy: 0.06 },
+    { lines: [],        fx: 0.5, fy: 0.92 }
+  ];
+
+  var $ = function(id){ return document.getElementById(id); };
+  var topTa = $('topText'), botTa = $('bottomText');
+  var fontSize = $('fontSize'), strokeW = $('strokeW'), lineH = $('lineH');
+
+  function wrapLines(text, maxW, px, strokePx){
+    // 先按手动换行拆，再对超长行自动折行
+    var out = [];
+    text.split('\n').forEach(function(seg){
+      if (!seg) { out.push(''); return; }
+      var line = '';
+      for (var i = 0; i < seg.length; i++){
+        var test = line + seg[i];
+        if (ctx.measureText(test).width > maxW && line){
+          out.push(line); line = seg[i];
+        } else line = test;
+      }
+      if (line) out.push(line);
+    });
+    return out;
+  }
+
+  function fontStr(px){ return '900 ' + px + 'px Impact, "Arial Black", "PingFang SC", "Microsoft YaHei", sans-serif'; }
+
+  function draw(){
+    if (!img) return;
+    var maxW = Math.min(900, window.innerWidth - 60);
+    scale = Math.min(1, maxW / img.naturalWidth);
+    cv.width = Math.round(img.naturalWidth * scale);
+    cv.height = Math.round(img.naturalHeight * scale);
+    ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    var szPx = (fontSize.value / 100) * cv.height;
+    var swPx = (strokeW.value / 1000) * cv.width;
+    var lh = parseFloat(lineH.value);
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    texts.forEach(function(t, idx){
+      ctx.font = fontStr(szPx);
+      t.lines = wrapLines(idx === 0 ? topTa.value : botTa.value, cv.width * 0.94, szPx, swPx);
+      if (!t.lines.length) return;
+      var startY = t.fy * cv.height;
+      t.lines.forEach(function(ln, i){
+        var y = startY + i * szPx * lh;
+        ctx.lineWidth = swPx;
+        ctx.strokeStyle = '#000';
+        ctx.strokeText(ln, t.fx * cv.width, y);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(ln, t.fx * cv.width, y);
+      });
+    });
+    // 选中标记
+    var t = texts[selected];
+    if (t.lines.length){
+      ctx.strokeStyle = 'rgba(45,108,223,.9)';
+      ctx.setLineDash([6,4]);
+      ctx.lineWidth = 1.5;
+      var h = t.lines.length * szPx * lh + 6;
+      ctx.strokeRect(8, t.fy*cv.height - szPx, cv.width - 16, Math.min(h, cv.height));
+      ctx.setLineDash([]);
+    }
+  }
+
+  function hitTest(mx, my){ // 显示坐标
+    if (!img) return -1;
+    var szPx = (fontSize.value/100) * cv.height;
+    var lh = parseFloat(lineH.value);
+    for (var i = 0; i < texts.length; i++){
+      var t = texts[i];
+      if (!t.lines.length) continue;
+      var y0 = t.fy*cv.height - szPx;
+      var y1 = y0 + t.lines.length * szPx * lh + 4;
+      var w = 0;
+      ctx.font = fontStr(szPx);
+      t.lines.forEach(function(ln){ w = Math.max(w, ctx.measureText(ln).width); });
+      var x0 = t.fx*cv.width - w/2 - 8, x1 = t.fx*cv.width + w/2 + 8;
+      if (mx >= x0 && mx <= x1 && my >= y0 && my <= y1) return i;
+    }
+    // 没点中文字块：选最近的
+    var best = 0, bd = Infinity;
+    texts.forEach(function(t, i){
+      var d = Math.abs(my - t.fy*cv.height);
+      if (d < bd){ bd = d; best = i; }
+    });
+    return best;
+  }
+
+  var drag = null;
+  function evPos(e){
+    var r = cv.getBoundingClientRect();
+    var p = e.touches ? e.touches[0] : e;
+    return { x: (p.clientX - r.left) * (cv.width / r.width), y: (p.clientY - r.top) * (cv.height / r.height) };
+  }
+  function down(e){
+    if (!img) return;
+    e.preventDefault();
+    var p = evPos(e);
+    var hit = hitTest(p.x, p.y);
+    if (hit >= 0){ selected = hit; drag = { i: hit }; draw(); }
+  }
+  function move(e){
+    if (!drag || !img) return;
+    e.preventDefault();
+    var p = evPos(e);
+    texts[drag.i].fx = Math.min(0.97, Math.max(0.03, p.x / cv.width));
+    texts[drag.i].fy = Math.min(1.0, Math.max(0.02, p.y / cv.height));
+    draw();
+  }
+  function up(){ drag = null; }
+  cv.addEventListener('mousedown', down);
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', up);
+  cv.addEventListener('touchstart', down, {passive:false});
+  cv.addEventListener('touchmove', move, {passive:false});
+  cv.addEventListener('touchend', up);
+
+  function loadFile(f){
+    if (!f || !/^image\//.test(f.type)) { alert('请选择图片文件'); return; }
+    var url = URL.createObjectURL(f);
+    var im = new Image();
+    im.onload = function(){
+      img = im;
+      texts[0].fx = 0.5; texts[0].fy = 0.06;
+      texts[1].fx = 0.5; texts[1].fy = 0.92;
+      $('ctrls').style.display = '';
+      $('sidePanel').style.display = '';
+      $('drop').style.display = 'none';
+      $('fileName').textContent = f.name + '（' + im.naturalWidth + '×' + im.naturalHeight + (f.type === 'image/gif' ? '，GIF 取第一帧' : '') + '）';
+      draw();
+      URL.revokeObjectURL(url);
+    };
+    im.src = url;
+  }
+  $('pick').onclick = function(){ $('file').click(); };
+  $('file').onchange = function(e){ loadFile(e.target.files[0]); };
+  var drop = $('drop');
+  ['dragover','dragleave','drop'].forEach(function(ev){
+    drop.addEventListener(ev, function(e){
+      e.preventDefault();
+      if (ev === 'dragover') drop.classList.add('over');
+      else drop.classList.remove('over');
+      if (ev === 'drop') loadFile(e.dataTransfer.files[0]);
+    });
+  });
+  document.addEventListener('paste', function(e){
+    var items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (var i = 0; i < items.length; i++){
+      if (items[i].type.indexOf('image') === 0){ loadFile(items[i].getAsFile()); break; }
+    }
+  });
+  window.addEventListener('resize', function(){ if (img) draw(); });
+
+  [topTa, botTa].forEach(function(ta){ ta.addEventListener('input', draw); });
+  [fontSize, strokeW, lineH].forEach(function(el){
+    el.addEventListener('input', function(){
+      $('sizeVal').textContent = fontSize.value + '%';
+      $('strokeVal').textContent = strokeW.value;
+      $('lhVal').textContent = lineH.value;
+      draw();
+    });
+  });
+
+  document.querySelectorAll('.posBtns button').forEach(function(b){
+    b.onclick = function(){
+      var p = b.getAttribute('data-pos');
+      if (p === 'top'){ texts[selected].fx = 0.5; texts[selected].fy = 0.06; }
+      if (p === 'center'){ texts[selected].fx = 0.5; texts[selected].fy = 0.5; }
+      if (p === 'bottom'){ texts[selected].fx = 0.5; texts[selected].fy = 0.92; }
+      draw();
+    };
+  });
+
+  $('reset').onclick = function(){
+    texts[0].fx = 0.5; texts[0].fy = 0.06;
+    texts[1].fx = 0.5; texts[1].fy = 0.92;
+    draw();
+  };
+
+  $('export').onclick = function(){
+    if (!img) return;
+    var ec = document.createElement('canvas');
+    ec.width = img.naturalWidth; ec.height = img.naturalHeight;
+    var c = ec.getContext('2d');
+    c.drawImage(img, 0, 0);
+    var szPx = (fontSize.value/100) * ec.height;
+    var swPx = (strokeW.value/1000) * ec.width;
+    var lh = parseFloat(lineH.value);
+    c.textAlign = 'center';
+    c.lineJoin = 'round';
+    c.font = fontStr(szPx);
+    [topTa.value, botTa.value].forEach(function(val, idx){
+      var t = texts[idx];
+      var lines = wrapLines(val, ec.width * 0.94, szPx, swPx);
+      lines.forEach(function(ln, i){
+        var y = t.fy * ec.height + i * szPx * lh;
+        c.lineWidth = swPx;
+        c.strokeStyle = '#000';
+        c.strokeText(ln, t.fx * ec.width, y);
+        c.fillStyle = '#fff';
+        c.fillText(ln, t.fx * ec.width, y);
+      });
+    });
+    var a = document.createElement('a');
+    a.download = 'meme_' + Date.now() + '.png';
+    a.href = ec.toDataURL('image/png');
+    a.click();
+  };
+})();
+</script>
+</body>
+</html>
