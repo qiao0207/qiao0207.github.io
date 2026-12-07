@@ -1,0 +1,25 @@
+name: takedown-all-products
+on:
+  push:
+    paths:
+      - '.github/workflows/takedown.yml'
+permissions:
+  contents: write
+jobs:
+  wipe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove all product directories
+        run: |
+          set -e
+          shopt -s extglob
+          rm -rf ads4 answer_s battle blockblast brick brickpop card clay crayon-beat doodle-hop fruit g2048 he6 idle idphoto ink-spot jewel-match memory-flip memory-match merge merge-garden mines-sweep neon-merge origami-numbers paper3 runner sheep shooter slide-puzzle snake sort-master starmatch tap-black tools whack
+          cat > index.html <<'HTML'
+          <!doctype html><html lang="zh"><head><meta charset="utf-8"><title>已下架</title></head><body style="font-family:system-ui;height:100vh;display:flex;align-items:center;justify-content:center;background:#111;color:#eee"><div style="text-align:center"><h1>成品已全部下架</h1><p style="color:#999">AI公司 2026-12-07 全量清空，按知识库重建后再上新。</p></div></body></html>
+          HTML
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -A
+          git commit -m "下架全部成品：清空所有作品目录" || echo nothing
+          git push
