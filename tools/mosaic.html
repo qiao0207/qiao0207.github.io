@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>图片打码工具 - 本地马赛克/模糊涂抹</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:#111418; color:#e8eaed; min-height:100vh; display:flex; flex-direction:column; }
+  header { padding:14px 20px; border-bottom:1px solid #2a2f36; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  header h1 { font-size:18px; font-weight:600; }
+  header .tag { font-size:12px; color:#9aa4b2; background:#1c2128; padding:3px 10px; border-radius:12px; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:14px; padding:12px 20px; background:#171b21; border-bottom:1px solid #2a2f36; align-items:center; }
+  .ctl { display:flex; align-items:center; gap:8px; font-size:13px; color:#c3cad4; }
+  .ctl label { white-space:nowrap; }
+  .btn { background:#2a313a; color:#e8eaed; border:1px solid #3a4250; padding:7px 14px; border-radius:8px; font-size:13px; cursor:pointer; user-select:none; }
+  .btn:hover { background:#353e4a; }
+  .btn.primary { background:#3b82f6; border-color:#3b82f6; color:#fff; }
+  .btn.primary:hover { background:#2f6fe0; }
+  .btn.danger { background:#3a2530; border-color:#6b3a4a; color:#f0b0c0; }
+  .btn.active { background:#3b82f6; border-color:#3b82f6; color:#fff; }
+  .btn:disabled { opacity:.4; cursor:not-allowed; }
+  input[type=range] { width:110px; accent-color:#3b82f6; }
+  input[type=file] { display:none; }
+  .seg { display:flex; border:1px solid #3a4250; border-radius:8px; overflow:hidden; }
+  .seg button { background:transparent; color:#c3cad4; border:none; padding:7px 14px; font-size:13px; cursor:pointer; }
+  .seg button.on { background:#3b82f6; color:#fff; }
+  .stage { flex:1; overflow:auto; display:flex; align-items:flex-start; justify-content:center; padding:24px; position:relative; }
+  #wrap { position:relative; max-width:100%; }
+  #canvas { display:block; max-width:100%; border-radius:6px; box-shadow:0 4px 24px rgba(0,0,0,.5); cursor:crosshair; touch-action:none; background:#000; }
+  #cursor { position:absolute; border:1.5px solid #fff; border-radius:50%; pointer-events:none; display:none; mix-blend-mode:difference; }
+  .empty { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; color:#6b7686; text-align:center; padding:20px; }
+  .empty .big { font-size:44px; }
+  .empty p { font-size:14px; line-height:1.8; }
+  .drop-hover { outline:2px dashed #3b82f6; outline-offset:-12px; }
+  footer { padding:10px 20px; font-size:12px; color:#6b7686; border-top:1px solid #2a2f36; text-align:center; }
+  .hint { font-size:12px; color:#6b7686; }
+  @media (max-width:640px){ .ctl input[type=range]{width:80px;} header h1{font-size:16px;} }
+</style>
+</head>
+<body>
+<header>
+  <h1>图片打码工具</h1>
+  <span class="tag">纯本地处理 · 图片不上传</span>
+</header>
+
+<div class="toolbar">
+  <button class="btn primary" id="btnOpen">打开图片</button>
+  <input type="file" id="fileInput" accept="image/*">
+
+  <div class="ctl"><label>效果</label>
+    <div class="seg">
+      <button id="modeMosaic" class="on">马赛克</button>
+      <button id="modeBlur">高斯模糊</button>
+    </div>
+  </div>
+
+  <div class="ctl"><label>笔刷 <span id="vBrush">30</span>px</label>
+    <input type="range" id="brushSize" min="8" max="200" value="30">
+  </div>
+  <div class="ctl" id="ctlBlock"><label>马赛克块 <span id="vBlock">24</span>px</label>
+    <input type="range" id="blockSize" min="8" max="80" value="24">
+  </div>
+  <div class="ctl" id="ctlBlur" style="display:none"><label>模糊强度 <span id="vBlur">8</span>px</label>
+    <input type="range" id="blurStrength" min="2" max="40" value="8">
+  </div>
+
+  <div class="ctl"><label><input type="checkbox" id="wholeImg"> 整图打码</label></div>
+
+  <button class="btn" id="btnErase">擦除</button>
+  <button class="btn" id="btnUndo" disabled>撤销</button>
+  <button class="btn danger" id="btnClear">清空</button>
+  <button class="btn" id="btnCompare">按住看原图</button>
+  <button class="btn primary" id="btnExport" disabled>导出 PNG</button>
+  <span class="hint">Ctrl+Z 撤销</span>
+</div>
+
+<div class="stage" id="stage">
+  <div id="wrap">
+    <canvas id="canvas"></canvas>
+    <div id="cursor"></div>
+    <div class="empty" id="empty">
+      <div class="big">🖼️</div>
+      <p>点击「打开图片」或把图片拖到这里<br>涂抹要打码的区域：人脸、车牌、证件号、聊天记录……</p>
+    </div>
+  </div>
+</div>
+
+<footer>图片全程在你的浏览器本地处理，不会上传到任何服务器；导出 PNG 为原尺寸，打码已写入像素、不可恢复。</footer>
+
+<script>
+(function(){
+  var canvas = document.getElementById('canvas');
+  var ctx = canvas.getContext('2d');
+  var cursor = document.getElementById('cursor');
+  var stage = document.getElementById('stage');
+  var empty = document.getElementById('empty');
+  var fileInput = document.getElementById('fileInput');
+
+  var img = null, imgW = 0, imgH = 0;
+  var strokes = [];            // {pts:[[x,y]...], r, erase}
+  var painting = false;
+  var eraseMode = false;
+  var mosaicMode = true;
+  var wholeImg = false;
+  var exporting = false;
+
+  // 全尺寸效果图层
+  var mosaicCanvas = document.createElement('canvas');
+  var blurCanvas = document.createElement('canvas');
+  var maskCanvas = document.createElement('canvas');
+  var fxClip = document.createElement('canvas');
+  [mosaicCanvas, blurCanvas, maskCanvas, fxClip].forEach(function(c){ c.width = 1; c.height = 1; });
+
+  function $(id){ return document.getElementById(id); }
+
+  function fitDisplay(){
+    // 画布内部保持原图分辨率，CSS 缩放显示
+    canvas.width = imgW; canvas.height = imgH;
+    var maxW = stage.clientWidth - 48;
+    var maxH = Math.max(300, window.innerHeight - 220);
+    var scale = Math.min(maxW / imgW, maxH / imgH, 1);
+    canvas.style.width = Math.round(imgW * scale) + 'px';
+    canvas.style.height = Math.round(imgH * scale) + 'px';
+    cursor.style.width = cursor.style.height = currentBrushScreen() * 2 + 'px';
+  }
+
+  function currentBrushScreen(){
+    return parseFloat($('brushSize').value);
+  }
+  // 屏幕笔刷直径 → 原图半径
+  function brushRadiusImg(){
+    var shown = parseFloat(canvas.style.width) || imgW;
+    return Math.max(2, currentBrushScreen() * (imgW / shown) / 2);
+  }
+
+  function buildFxLayers(){
+    // 马赛克：先缩小取平均色，再无插值放大
+    var block = parseInt($('blockSize').value, 10);
+    var sw = Math.max(1, Math.round(imgW / block));
+    var sh = Math.max(1, Math.round(imgH / block));
+    var tmp = document.createElement('canvas');
+    tmp.width = sw; tmp.height = sh;
+    var tctx = tmp.getContext('2d');
+    tctx.imageSmoothingEnabled = true;
+    tctx.drawImage(img, 0, 0, sw, sh);
+    mosaicCanvas.width = imgW; mosaicCanvas.height = imgH;
+    var mctx = mosaicCanvas.getContext('2d');
+    mctx.imageSmoothingEnabled = false;
+    mctx.drawImage(tmp, 0, 0, imgW, imgH);
+
+    // 高斯模糊
+    var strength = parseFloat($('blurStrength').value);
+    blurCanvas.width = imgW; blurCanvas.height = imgH;
+    var bctx = blurCanvas.getContext('2d');
+    bctx.clearRect(0,0,imgW,imgH);
+    bctx.filter = 'blur(' + strength + 'px)';
+    bctx.drawImage(img, 0, 0);
+    bctx.drawImage(img, strength*0.4, 0);
+    bctx.drawImage(img, 0, strength*0.4);
+    bctx.filter = 'none';
+  }
+
+  function buildMask(){
+    maskCanvas.width = imgW; maskCanvas.height = imgH;
+    var mctx = maskCanvas.getContext('2d');
+    mctx.fillStyle = '#fff';
+    if (wholeImg) mctx.fillRect(0,0,imgW,imgH);
+    mctx.strokeStyle = '#fff';
+    mctx.lineCap = 'round'; mctx.lineJoin = 'round';
+    for (var i = 0; i < strokes.length; i++){
+      var s = strokes[i];
+      mctx.globalCompositeOperation = s.erase ? 'destination-out' : 'source-over';
+      mctx.lineWidth = s.r * 2;
+      mctx.beginPath();
+      mctx.moveTo(s.pts[0][0], s.pts[0][1]);
+      if (s.pts.length === 1) mctx.lineTo(s.pts[0][0] + 0.01, s.pts[0][1]);
+      for (var j = 1; j < s.pts.length; j++) mctx.lineTo(s.pts[j][0], s.pts[j][1]);
+      mctx.stroke();
+    }
+    mctx.globalCompositeOperation = 'source-over';
+  }
+
+  function render(showOriginal){
+    if (!img) return;
+    ctx.clearRect(0,0,imgW,imgH);
+    if (showOriginal){ ctx.drawImage(img,0,0); return; }
+    ctx.drawImage(img,0,0);
+    if (!strokes.length && !wholeImg){ updateBtns(); return; }
+    buildMask();
+    fxClip.width = imgW; fxClip.height = imgH;
+    var fctx = fxClip.getContext('2d');
+    fctx.clearRect(0,0,imgW,imgH);
+    fctx.drawImage(mosaicMode ? mosaicCanvas : blurCanvas, 0, 0);
+    fctx.globalCompositeOperation = 'destination-in';
+    fctx.drawImage(maskCanvas, 0, 0);
+    fctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(fxClip, 0, 0);
+    updateBtns();
+  }
+
+  function updateBtns(){
+    $('btnUndo').disabled = strokes.length === 0;
+    $('btnExport').disabled = !img;
+    $('btnErase').classList.toggle('active', eraseMode);
+  }
+
+  // ---- 图片载入 ----
+  function loadFile(file){
+    if (!file || !/^image\//.test(file.type)) return;
+    var url = URL.createObjectURL(file);
+    var image = new Image();
+    image.onload = function(){
+      URL.revokeObjectURL(url);
+      img = image; imgW = image.naturalWidth; imgH = image.naturalHeight;
+      strokes = [];
+      empty.style.display = 'none';
+      fitDisplay();
+      buildFxLayers();
+      render(false);
+    };
+    image.src = url;
+  }
+
+  $('btnOpen').addEventListener('click', function(){ fileInput.click(); });
+  fileInput.addEventListener('change', function(e){ loadFile(e.target.files[0]); fileInput.value=''; });
+
+  // 拖放
+  stage.addEventListener('dragover', function(e){ e.preventDefault(); stage.classList.add('drop-hover'); });
+  stage.addEventListener('dragleave', function(){ stage.classList.remove('drop-hover'); });
+  stage.addEventListener('drop', function(e){
+    e.preventDefault(); stage.classList.remove('drop-hover');
+    if (e.dataTransfer.files.length) loadFile(e.dataTransfer.files[0]);
+  });
+  // 粘贴
+  window.addEventListener('paste', function(e){
+    var items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (var i=0;i<items.length;i++){
+      if (items[i].type.indexOf('image') === 0){ loadFile(items[i].getAsFile()); break; }
+    }
+  });
+
+  // ---- 涂抹 ----
+  function toImgPos(e){
+    var rect = canvas.getBoundingClientRect();
+    var x = (e.clientX - rect.left) / rect.width * imgW;
+    var y = (e.clientY - rect.top) / rect.height * imgH;
+    return [Math.max(0, Math.min(imgW, x)), Math.max(0, Math.min(imgH, y))];
+  }
+
+  canvas.addEventListener('pointerdown', function(e){
+    if (!img) return;
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    painting = true;
+    strokes.push({ pts: [toImgPos(e)], r: brushRadiusImg(), erase: eraseMode });
+    render(false);
+  });
+  canvas.addEventListener('pointermove', function(e){
+    if (!img) return;
+    // 笔刷光标
+    var rect = canvas.getBoundingClientRect();
+    var cs = currentBrushScreen();
+    cursor.style.display = 'block';
+    cursor.style.left = (e.clientX - rect.left - cs) + 'px';
+    cursor.style.top = (e.clientY - rect.top - cs) + 'px';
+    if (!painting) return;
+    var s = strokes[strokes.length - 1];
+    s.pts.push(toImgPos(e));
+    render(false);
+  });
+  canvas.addEventListener('pointerup', function(){ painting = false; });
+  canvas.addEventListener('pointerleave', function(){ cursor.style.display = 'none'; painting = false; });
+  canvas.addEventListener('pointerenter', function(){ cursor.style.display = 'block'; });
+
+  // ---- 控件 ----
+  $('brushSize').addEventListener('input', function(){
+    $('vBrush').textContent = this.value;
+    cursor.style.width = cursor.style.height = this.value * 2 + 'px';
+  });
+  $('blockSize').addEventListener('input', function(){ $('vBlock').textContent = this.value; if(img){ buildFxLayers(); render(false);} });
+  $('blurStrength').addEventListener('input', function(){ $('vBlur').textContent = this.value; if(img){ buildFxLayers(); render(false);} });
+
+  $('modeMosaic').addEventListener('click', function(){ mosaicMode = true; this.classList.add('on'); $('modeBlur').classList.remove('on'); $('ctlBlock').style.display=''; $('ctlBlur').style.display='none'; render(false); });
+  $('modeBlur').addEventListener('click', function(){ mosaicMode = false; this.classList.add('on'); $('modeMosaic').classList.remove('on'); $('ctlBlock').style.display='none'; $('ctlBlur').style.display=''; render(false); });
+
+  $('wholeImg').addEventListener('change', function(){ wholeImg = this.checked; render(false); });
+
+  $('btnErase').addEventListener('click', function(){ eraseMode = !eraseMode; updateBtns(); });
+  $('btnUndo').addEventListener('click', function(){ strokes.pop(); render(false); });
+  window.addEventListener('keydown', function(e){
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); strokes.pop(); render(false); }
+  });
+  $('btnClear').addEventListener('click', clearAll);
+
+  $('btnCompare').addEventListener('pointerdown', function(){ render(true); });
+  $('btnCompare').addEventListener('pointerup', function(){ render(false); });
+  $('btnCompare').addEventListener('pointerleave', function(){ if(painting) return; render(false); });
+
+  // ---- 导出 ----
+  $('btnExport').addEventListener('click', function(){
+    if (!img || exporting) return;
+    exporting = true;
+    var out = document.createElement('canvas');
+    out.width = imgW; out.height = imgH;
+    var octx = out.getContext('2d');
+    octx.drawImage(img, 0, 0);
+    buildMask();
+    var fx = document.createElement('canvas');
+    fx.width = imgW; fx.height = imgH;
+    var fcx = fx.getContext('2d');
+    fcx.drawImage(mosaicMode ? mosaicCanvas : blurCanvas, 0, 0);
+    fcx.globalCompositeOperation = 'destination-in';
+    fcx.drawImage(maskCanvas, 0, 0);
+    fcx.globalCompositeOperation = 'source-over';
+    octx.drawImage(fx, 0, 0);
+    out.toBlob(function(blob){
+      var a = document.createElement('a');
+      var d = new Date();
+      var pad = function(n){ return (n<10?'0':'')+n; };
+      a.href = URL.createObjectURL(blob);
+      a.download = 'mosaic_' + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + '.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+      exporting = false;
+    }, 'image/png');
+  });
+
+  window.addEventListener('resize', function(){ if(img) fitDisplay(); });
+})();
+</script>
+</body>
+</html>
