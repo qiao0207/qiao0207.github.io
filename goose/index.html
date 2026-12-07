@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>抓大鹅 · 星球版</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:radial-gradient(120% 90% at 50% 0%,#243a20 0%,#10160f 60%,#0a0d08 100%);color:#eef4e2;overflow:hidden;display:flex;flex-direction:column;touch-action:manipulation}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 4px}
+h1{font-size:17px;letter-spacing:1px;color:#dff0c8}
+#lvTag{display:inline-block;margin-left:8px;font-size:12px;color:#1a2408;background:#b9e26f;border-radius:999px;padding:2px 9px;font-weight:700;vertical-align:2px}
+#hdR{display:flex;align-items:center;gap:8px}
+#adTag{font-size:11px;color:#aebf8e;border:1px solid #3e4d2c;border-radius:999px;padding:3px 8px}
+#muteBtn{font-size:17px;background:#1c2612;border:1px solid #3e4d2c;color:#eef4e2;border-radius:10px;width:38px;height:32px;line-height:1;cursor:pointer}
+#muteBtn:active{transform:scale(.93)}
+#stats{text-align:center;font-size:12.5px;color:#aebf8e;padding:2px 0 4px}
+#stats b{color:#ffd76e;font-size:15px}
+#board{flex:1;position:relative;overflow:hidden;margin:2px 6px;border-radius:14px;transition:background .4s;background:radial-gradient(90% 80% at 50% 30%,rgba(120,160,80,.18),rgba(20,30,12,.35))}
+.item{position:absolute;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:26px;cursor:pointer;background:linear-gradient(180deg,#fbffef,#e4ecd2);box-shadow:0 2px 6px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.18) inset;transition:transform .1s;will-change:transform}
+.item:active{transform:scale(.93)}
+.item.dim{filter:brightness(.6) saturate(.6)}
+.item.tap{box-shadow:0 0 0 3px #ffd76e inset,0 2px 6px rgba(0,0,0,.45)}
+.item.gone{opacity:0;transform:scale(.3) rotate(20deg);transition:all .28s}
+#gooseEl{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;cursor:pointer;background:radial-gradient(circle,#fff8e0,#e8dcae);box-shadow:0 2px 8px rgba(0,0,0,.5);z-index:1}
+#gooseEl:active{transform:scale(.93)}
+#gooseEl.fly{transition:all .5s;transform:translateY(-90px) scale(.4);opacity:0}
+@keyframes jiggle{0%{transform:translateX(0)}25%{transform:translateX(-5px)}60%{transform:translateX(5px)}100%{transform:translateX(0)}}
+.jig{animation:jiggle .22s}
+#props{display:flex;justify-content:center;gap:10px;padding:6px 0 2px}
+.propBtn{font-size:13px;font-weight:700;color:#eef4e2;background:#1c2612;border:1px solid #55663a;border-radius:999px;padding:7px 14px;cursor:pointer}
+.propBtn:active{transform:scale(.94)}
+.propBtn.ad{color:#ffd76e;border-color:#7a6a2e;background:#241f10}
+.propBtn:disabled{opacity:.45;cursor:default}
+#foot{background:linear-gradient(180deg,#1a2410,#121a0a);border-radius:16px 16px 0 0;padding:9px 10px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.5)}
+#footLabel{color:#93a877;font-size:11px;text-align:center}
+#rank{color:#93a877;font-size:11px;text-align:center;margin-top:5px}
+#rank b{color:#ffd76e}
+#mask{position:fixed;inset:0;background:rgba(8,11,5,.87);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:80}
+#mask.hide{display:none}
+#mask h2{font-size:24px;margin-bottom:10px}
+#mask p{font-size:14px;color:#c2d6a6;line-height:1.8;margin-bottom:16px;white-space:pre-line}
+#mask button{font-size:15px;font-weight:700;color:#1a2408;background:#b9e26f;border:none;border-radius:12px;padding:12px 30px;margin:5px;cursor:pointer}
+#mask button.ad{color:#ffd76e;background:#241f10;border:1px solid #7a6a2e}
+#mask button:active{transform:scale(.95)}
+#mask .taunt{font-size:30px;margin-bottom:4px}
+#adMask{position:fixed;inset:0;background:rgba(8,11,5,.9);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:90}
+#adMask.on{display:flex}
+#adBox{width:min(78vw,300px);background:#141a30;border:1px solid #3e4d2c;border-radius:14px;padding:18px;text-align:center}
+#adBox .tag{font-size:12px;color:#ffd76e;margin-bottom:8px}
+#adBox .big{font-size:40px;margin:8px 0}
+#adBox .desc{font-size:12px;color:#aebf8e;line-height:1.7;margin-bottom:10px}
+#adBox .cd{font-size:22px;font-weight:800;color:#b9e26f;margin-bottom:12px}
+#adClose{font-size:13px;color:#c2d6a6;background:#1c2612;border:1px solid #3e4d2c;border-radius:10px;padding:8px 22px;cursor:pointer}
+#adClose:disabled{opacity:.4}
+#toast{position:fixed;left:50%;bottom:130px;transform:translateX(-50%);background:rgba(20,26,12,.95);border:1px solid #3e4d2c;color:#eef4e2;font-size:13px;border-radius:12px;padding:9px 16px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:70;max-width:86vw;text-align:center}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>抓大鹅·星球版</h1><span id="lvTag">第1关 · 麦田星球</span></div>
+  <div id="hdR">
+    <span id="adTag">广告 0/3</span>
+    <button id="muteBtn" aria-label="静音开关">🔊</button>
+  </div>
+</header>
+<div id="stats">剩 <b id="left">--</b> 组 · 时间 <b id="tleft">--</b> 秒 · 大鹅 <b id="gooseSt">藏着</b></div>
+<div id="board"></div>
+<div id="props">
+  <button class="propBtn" id="shfBtn">🫨 颠锅 ×1</button>
+  <button class="propBtn ad" id="mvBtn">📤 移出一组（看广告）</button>
+</div>
+<div id="foot">
+  <div id="footLabel">— 找到 3 个同款点齐就消 · 大鹅露头时点它 —</div>
+  <div id="rank">本机最快：<b id="rankTxt">暂无</b></div>
+</div>
+
+<div id="mask">
+  <span class="taunt" id="taunt">🪿</span>
+  <h2 id="maskTitle">抓大鹅 · 星球版</h2>
+  <p id="maskText">物品堆里找同款：点齐 3 个一样的自动消除。
+盖住的要点不动，用「颠锅」摇开。大鹅露头时点它抓住。
+物品全消 + 抓到鹅 = 过关。</p>
+  <button id="startBtn">开始游戏</button>
+  <button id="dailyBtn" class="ad">🏆 每日挑战（比用时）</button>
+</div>
+
+<div id="adMask">
+  <div id="adBox">
+    <div class="tag">广告演示位（自愿观看 · 本关第 <span id="adN">1</span>/3 次）</div>
+    <div class="big">🎬</div>
+    <div class="desc">这是模拟广告演示：只有你点按钮才会出现，
+全程没有强制弹窗，也没有全屏插屏。</div>
+    <div class="cd"><span id="adCd">3</span> 秒</div>
+    <button id="adClose" disabled>✕ 关闭并领取</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+/* ============ 抓大鹅·星球版 —— 难度更顺 + 失败进度保留 + 排行榜拉人 ============ */
+var KINDS=['⭐','🌙','🪐','🚀','🛸','☄️','🔭','🌍','🌵','🌟','🛰️','🧑‍🚀','🪨','🌌'];
+var GOOSE='🪿';
+var SCENES=['麦田星球','冰原星球','熔岩星球','星云牧场','环形山谷','极光湿地'];
+var TAUNTS=['嘎嘎嘎！就差亿点点嘎','嘎？这也叫找茬嘎','嘎！手速不行嘎','嘎嘎，我藏得可好了嘎','嘎！再来一把信你一次嘎'];
+var AD_MAX=3;
+var AD_MS=(window.__AD_MS!==undefined)?window.__AD_MS:3000;
+
+var items=[],tapped=[],goose={gx:0,gy:0,found:false,blocked:true,el:null};
+var level=1,playing=false,clearedKinds=0,kindsTotal=0,adUses=0,shufFree=1,streak=0;
+var timeLeft=0,timerId=null,baseTime=0,uidSeq=0,dailyMode=false,lastSeed=null;
+var muted=false,unlocked=false,ac=null,bgmTimer=null,bgmStep=0;
+var blockedSet={},rng=Math.random;
+
+/* ---------- 基础工具 ---------- */
+function $(id){return document.getElementById(id)}
+function store(k,v){try{if(v===undefined){var r=localStorage.getItem(k);return r===null?null:JSON.parse(r)}localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+function toast(msg,ms){var t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast._h);toast._h=setTimeout(function(){t.classList.remove('on')},ms||1600)}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* ---------- 音频（合成，无外部资源） ---------- */
+function ensureAudio(){
+  if(unlocked)return;
+  try{
+    var C=window.AudioContext||window.webkitAudioContext;
+    if(!C)return;
+    ac=new C();
+    unlocked=true;
+    startBGM();
+  }catch(e){ac=null}
+}
+function tone(freq,dur,type,vol,delay){
+  if(!ac||muted)return;
+  try{
+    var t0=ac.currentTime+(delay||0);
+    var o=ac.createOscillator(),g=ac.createGain();
+    o.type=type||'sine';o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||.08,t0);
+    g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+    o.connect(g);g.connect(ac.destination);
+    o.start(t0);o.stop(t0+dur+.02);
+  }catch(e){}
+}
+/* 五类音效：点选 / 消除 / 鹅叫 / 道具·奖励 / 结算 */
+function sfxPick(){tone(700,.05,'square',.05)}
+function sfxClear(){tone(523,.09,'triangle',.09);tone(659,.09,'triangle',.09,.07);tone(784,.14,'triangle',.09,.14)}
+function sfxGoose(){tone(392,.14,'sawtooth',.09);tone(330,.18,'sawtooth',.09,.12);tone(392,.14,'sawtooth',.07,.3)}
+function sfxProp(){tone(880,.06,'square',.06);tone(1174,.08,'square',.06,.06)}
+function sfxWin(){[523,659,784,1046,784,1046].forEach(function(f,i){tone(f,.16,'triangle',.09,i*.12)})}
+function sfxLose(){[392,330,262,196].forEach(function(f,i){tone(f,.18,'sawtooth',.05,i*.14)})}
+function startBGM(){
+  if(bgmTimer)clearInterval(bgmTimer);
+  bgmTimer=setInterval(function(){
+    if(muted||!ac||document.hidden)return;
+    var seq=[0,4,2,4,5,4,2,4,0,4,2,4,6,4,3,4];
+    var f=[261.6,293.7,329.6,349.2,392,440,493.9,523.3];
+    tone(f[seq[bgmStep%seq.length]],.34,'triangle',.026);
+    if(bgmStep%4===0)tone(131,1.1,'sine',.02);
+    bgmStep++;
+  },380);
+}
+function setMute(m){
+  muted=m;store('spg2_mute',m);
+  var b=$('muteBtn');if(b)b.textContent=m?'🔇':'🔊';
+}
+function firstTouch(){
+  ensureAudio();
+  if(ac&&ac.state==='suspended'&&ac.resume)ac.resume();
+  document.removeEventListener('pointerdown',firstTouch);
+  document.removeEventListener('touchstart',firstTouch);
+}
+document.addEventListener('pointerdown',firstTouch);
+document.addEventListener('touchstart',firstTouch);
+
+/* ---------- 关卡配置（难度曲线放缓：每关+2种封顶14，不放暴增） ---------- */
+function levelCfg(lv){
+  var kinds=Math.min(8+(lv-1)*2,14);
+  var layers=lv<=2?2:3;
+  var rows=lv<=3?3:4;
+  return {kinds:kinds,layers:layers,rows:rows,items:kinds*3};
+}
+function baseTimeOf(lv){
+  return Math.round(40+levelCfg(lv).items*1.3);
+}
+
+/* ---------- 发牌 ---------- */
+function newDeal(lv,keepKinds,seed){
+  lastSeed=seed||null;
+  level=lv;
+  var cfg=levelCfg(lv);
+  var scene=SCENES[Math.floor((lv-1)/2)%SCENES.length];
+  $('lvTag').textContent='第'+lv+'关 · '+scene+(dailyMode?' · 每日挑战':'');
+  rng=seed?mulberry32(seed):Math.random;
+  /* 失败进度保留：keepKinds=还没消掉的种类，只重铺这部分 */
+  var pool=[],poolKinds=keepKinds||KINDS.slice(0,cfg.kinds);
+  kindsTotal=poolKinds.length;
+  poolKinds.forEach(function(k){pool.push(k,k,k)});
+  for(var i=pool.length-1;i>0;i--){var p=Math.floor(rng()*(i+1));var tmp=pool[i];pool[i]=pool[p];pool[p]=tmp}
+  var cells=[],layerPlan=[],left2=pool.length,li=cfg.layers-1;
+  for(i=0;i<cfg.layers;i++)layerPlan.push(0);
+  while(left2>0){layerPlan[li%cfg.layers]+=1;left2--;li++}
+  for(i=0;i<cfg.layers;i++){
+    var slots=[];
+    for(var gx=0;gx<6;gx++)for(var gy=0;gy<cfg.rows;gy++)slots.push({gx:gx,gy:gy});
+    for(var s=slots.length-1;s>0;s--){var q=Math.floor(rng()*(s+1));var t2=slots[s];slots[s]=slots[q];slots[q]=t2}
+    cells.push(slots);
+  }
+  items=[];uidSeq=0;clearedKinds=0;tapped=[];adUses=0;shufFree=1;
+  var board=$('board');
+  board.innerHTML='';
+  var idx=0;
+  for(var l=0;l<cfg.layers;l++){
+    var n=Math.min(layerPlan[l],cells[l].length);
+    for(var j=0;j<n;j++){
+      var c=cells[l][j];
+      items.push({id:uidSeq++,k:pool[idx++],l:l,gx:c.gx,gy:c.gy,rot:Math.floor(rng()*40)-20,el:null});
+    }
+  }
+  /* 大鹅埋在最底层随机格 */
+  var gc=cells[0][Math.floor(rng()*Math.min(cells[0].length,18))];
+  var keepFound=goose.found; /* 失败重试时保留「鹅已抓」进度 */
+  goose={gx:gc.gx,gy:gc.gy,found:keepFound,blocked:true,el:goose.el};
+  baseTime=baseTimeOf(lv);
+  timeLeft=baseTime;
+  if(streak>=1)timeLeft+=15; /* 失败再来一把：进度保留还多给 15 秒，急眼点变爽点 */
+  if(!goose.el){
+    goose.el=document.createElement('div');
+    goose.el.id='gooseEl';
+    goose.el.textContent=GOOSE;
+    goose.el.addEventListener('click',function(){gooseTap()});
+    board.appendChild(goose.el);
+  }else{
+    board.appendChild(goose.el);
+    goose.el.classList.remove('fly');
+    goose.el.style.display='flex';
+    goose.el.style.opacity='';
+    if(goose.found)goose.el.style.display='none';
+  }
+  renderAll();
+  startTimer();
+  playing=true;
+  updHud();
+}
+function startTimer(){
+  if(timerId)clearInterval(timerId);
+  timerId=setInterval(function(){
+    if(!playing)return;
+    timeLeft--;
+    var e=$('tleft');if(e)e.textContent=timeLeft;
+    if(timeLeft<=0)timeOut();
+  },1000);
+}
+
+/* ---------- 布局与覆盖判定 ---------- */
+function layout(){
+  var bw=$('board').clientWidth||360;
+  var ts=Math.max(30,Math.min(52,Math.floor((bw-24)/6.6)));
+  var stepX=ts+4,stepY=ts+4,ox=Math.round(ts*.34),oy=Math.round(ts*.34);
+  return {ts:ts,stepX:stepX,stepY:stepY,ox:ox,oy:oy};
+}
+function rectOfIt(t,L){
+  L=L||layout();
+  return {x:t.gx*L.stepX+t.l*L.ox+8,y:t.gy*L.stepY+t.l*L.oy+6,w:L.ts,h:L.ts};
+}
+function rectOfGoose(L){
+  L=L||layout();
+  return {x:goose.gx*L.stepX+L.ox+4,y:goose.gy*L.stepY+L.oy+2,w:L.ts+8,h:L.ts+8};
+}
+function overlap(a,b,m){
+  m=m||6;
+  return a.x+m<b.x+b.w&&b.x+m<a.x+a.w&&a.y+m<b.y+b.h&&b.y+m<a.y+a.h;
+}
+function calcBlocked(){
+  blockedSet={};
+  var L=layout();
+  for(var i=0;i<items.length;i++){
+    var a=items[i],ra=rectOfIt(a,L);
+    for(var j=0;j<items.length;j++){
+      if(i===j)continue;
+      var b=items[j];
+      if(b.l<=a.l)continue;
+      if(overlap(ra,rectOfIt(b,L))){blockedSet[a.id]=1;break}
+    }
+  }
+  goose.blocked=false;
+  var rg=rectOfGoose(L);
+  for(i=0;i<items.length;i++){
+    if(overlap(rg,rectOfIt(items[i],L))){goose.blocked=true;break}
+  }
+}
+
+/* ---------- 渲染 ---------- */
+function renderAll(){
+  calcBlocked();
+  var L=layout(),board=$('board');
+  items.forEach(function(t){
+    if(!t.el){
+      t.el=document.createElement('div');
+      t.el.className='item';
+      t.el.addEventListener('click',function(){pick(t.id)});
+      board.appendChild(t.el);
+    }
+    var r=rectOfIt(t,L);
+    t.el.style.left=r.x+'px';t.el.style.top=r.y+'px';t.el.style.width=L.ts+'px';t.el.style.height=L.ts+'px';
+    t.el.style.zIndex=(t.l+1)*10;
+    t.el.textContent=t.k;
+    t.el.classList.toggle('dim',!!blockedSet[t.id]);
+    t.el.classList.toggle('tap',tapped.indexOf(t.id)>=0);
+  });
+  if(goose.found){goose.el.style.display='none'}
+  else{
+    var rg=rectOfGoose(L);
+    goose.el.style.display='flex';
+    goose.el.style.left=rg.x+'px';goose.el.style.top=rg.y+'px';goose.el.style.width=(L.ts+8)+'px';goose.el.style.height=(L.ts+8)+'px';
+    goose.el.style.zIndex=goose.blocked?5:60;
+    goose.el.style.opacity=goose.blocked?.35:1;
+  }
+  updHud();
+}
+function updHud(){
+  var e;
+  e=$('left');if(e)e.textContent=(kindsTotal-clearedKinds);
+  e=$('tleft');if(e)e.textContent=timeLeft;
+  e=$('gooseSt');if(e)e.textContent=goose.found?'已抓 🎉':(goose.blocked?'被压住':'露头了');
+  e=$('adTag');if(e)e.textContent='广告 '+adUses+'/'+AD_MAX;
+  e=$('shfBtn');if(e)e.textContent='🫨 颠锅 ×'+shufFree;
+  e=$('mvBtn');if(e)e.disabled=adUses>=AD_MAX||!playing;
+  var best=store('spg2_best')||[];
+  e=$('rankTxt');if(e)e.textContent=best.length?('第1关 '+best[0].t+' 秒'):'暂无';
+}
+
+/* ---------- 点选与消除 ---------- */
+function itemById(id){for(var i=0;i<items.length;i++)if(items[i].id===id)return items[i];return null}
+function pick(id){
+  if(!playing)return;
+  var t=itemById(id);
+  if(!t)return;
+  if(blockedSet[id]){
+    sfxProp();
+    if(t.el&&t.el.animate)t.el.animate([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'translateX(0)'}],{duration:150});
+    return;
+  }
+  var ti=tapped.indexOf(id);
+  if(ti>=0){tapped.splice(ti,1);sfxPick();renderAll();return}
+  tapped.push(id);sfxPick();
+  /* 点齐 3 个同款自动消除 */
+  var same=tapped.filter(function(x){var o=itemById(x);return o&&o.k===t.k});
+  if(same.length===3){
+    same.forEach(function(x){
+      var o=itemById(x);
+      if(o.el){o.el.classList.add('gone');setTimeout(function(){if(o.el&&o.el.parentNode)o.el.parentNode.removeChild(o.el)},300)}
+      var tt=tapped.indexOf(x);if(tt>=0)tapped.splice(tt,1);
+      var ii=items.indexOf(o);if(ii>=0)items.splice(ii,1);
+    });
+    clearedKinds++;sfxClear();
+    if(clearedKinds>=kindsTotal&&goose.found)win();
+  }
+  renderAll();
+}
+function gooseTap(){
+  if(!playing||goose.found)return;
+  if(goose.blocked){
+    sfxProp();
+    if(goose.el&&goose.el.animate)goose.el.animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:160});
+    toast('大鹅被压住了，先消掉上面的物品',1400);
+    return;
+  }
+  goose.found=true;sfxGoose();
+  goose.el.classList.add('fly');
+  toast('嘎！抓到大鹅 +8 秒',1500);
+  timeLeft+=8;
+  updHud();
+  if(clearedKinds>=kindsTotal)win();
+}
+
+/* ---------- 道具 ---------- */
+function redeal(){
+  sfxProp();
+  var cfg=levelCfg(level);
+  var slots=[];
+  for(var gx=0;gx<6;gx++)for(var gy=0;gy<cfg.rows;gy++)slots.push({gx:gx,gy:gy});
+  for(var s=slots.length-1;s>0;s--){var q=Math.floor(rng()*(s+1));var t2=slots[s];slots[s]=slots[q];slots[q]=t2}
+  var layers=cfg.layers;
+  items.forEach(function(t,i){
+    var c=slots[i%slots.length];
+    t.l=i%layers;t.gx=c.gx;t.gy=c.gy;
+  });
+  if(!goose.found){
+    var gc=slots[Math.floor(rng()*Math.min(slots.length,18))];
+    goose.gx=gc.gx;goose.gy=gc.gy;
+    if(goose.el){goose.el.classList.remove('fly');goose.el.style.display='flex';goose.el.style.opacity=''}
+  }
+  toast('颠锅！堆摇开了',1200);
+  renderAll();
+}
+function doRemoveKind(){
+  if(!playing)return;
+  showAd(function(){
+    var remain={};
+    items.forEach(function(t){remain[t.k]=1});
+    var ks=Object.keys(remain);
+    if(!ks.length)return;
+    var k=ks[Math.floor(Math.random()*ks.length)];
+    items.filter(function(t){return t.k===k}).forEach(function(o){
+      if(o.el){o.el.classList.add('gone');setTimeout(function(){if(o.el&&o.el.parentNode)o.el.parentNode.removeChild(o.el)},300)}
+      var tt=tapped.indexOf(o.id);if(tt>=0)tapped.splice(tt,1);
+      var ii=items.indexOf(o);if(ii>=0)items.splice(ii,1);
+    });
+    clearedKinds++;sfxClear();sfxProp();
+    renderAll();
+    if(clearedKinds>=kindsTotal&&goose.found)win();
+  });
+}
+$('shfBtn').addEventListener('click',function(){
+  if(!playing)return;
+  if(shufFree>0){shufFree--;sfxProp();redeal();updHud()}
+  else showAd(function(){redeal()});
+});
+$('mvBtn').addEventListener('click',doRemoveKind);
+
+/* ---------- 结算 ---------- */
+function win(){
+  playing=false;streak=0;
+  if(timerId)clearInterval(timerId);
+  var secs=Math.max(1,baseTime-(timeLeft-(streak>=1?15:0)));
+  var best=store('spg2_best')||[];
+  if(level===1){best.push({t:secs,d:new Date().toISOString().slice(0,10)});best.sort(function(a,b){return a.t-b.t});best=best.slice(0,5);store('spg2_best',best)}
+  if(dailyMode){
+    var dk='spg2_daily_'+new Date().toISOString().slice(0,10);
+    var old=store(dk);
+    if(old===null||secs<old)store(dk,secs);
+  }
+  sfxWin();
+  $('taunt').textContent='🦢🎉';
+  $('maskTitle').textContent='过关！大鹅抓到了';
+  $('maskText').textContent='第 '+level+' 关 · 用时 '+secs+' 秒'+(dailyMode?('\n今日挑战最佳：'+store('spg2_daily_'+new Date().toISOString().slice(0,10))+' 秒'):'')+'\n下一关多两种物品，难度慢慢涨。';
+  $('startBtn').textContent='下一关';
+  $('dailyBtn').style.display='none';
+  $('mask').classList.remove('hide');
+}
+function timeOut(){
+  playing=false;
+  if(timerId)clearInterval(timerId);
+  streak++;
+  sfxLose();
+  $('taunt').textContent='🪿❗';
+  $('maskTitle').textContent=TAUNTS[(streak-1)%TAUNTS.length];
+  $('maskText').textContent='时间到。已消 '+clearedKinds+'/'+kindsTotal+' 组'+(goose.found?'、鹅已抓':'')+'。\n失败进度保留：再来一把已消的不重铺，还多给 15 秒。';
+  $('startBtn').textContent='再来一把（保留进度）';
+  $('dailyBtn').style.display='';
+  var adBtn=$('adPlus');
+  if(adBtn&&adBtn.parentNode)adBtn.parentNode.removeChild(adBtn);
+  if(adUses<AD_MAX){
+    adBtn=document.createElement('button');
+    adBtn.id='adPlus';adBtn.className='ad';
+    adBtn.textContent='▶ 看广告 +20 秒（接着玩）';
+    adBtn.addEventListener('click',function(){
+      $('mask').classList.add('hide');
+      showAd(function(){
+        timeLeft+=20;playing=true;startTimer();updHud();
+        toast('时间 +20 秒，接着找',1300);
+      });
+    });
+    $('mask').appendChild(adBtn);
+  }
+  $('mask').classList.remove('hide');
+}
+
+/* ---------- 广告（只在主动点击时出现） ---------- */
+function showAd(cb){
+  if(adUses>=AD_MAX){toast('本关广告位已用完，直接继续玩',1500);return}
+  adUses++;
+  updHud();
+  var m=$('adMask');m.classList.add('on');
+  $('adN').textContent=adUses;
+  var cd=$('adCd'),btn=$('adClose');
+  var n=AD_MS/1000;cd.textContent=n;btn.disabled=true;
+  btn.textContent='✕ 关闭并领取';
+  btn.onclick=function(){};
+  var h=setInterval(function(){
+    n--;
+    if(n<=0){clearInterval(h);btn.disabled=false}
+    else cd.textContent=n;
+  },1000);
+  btn.onclick=function(){
+    m.classList.remove('on');
+    if(cb)cb();
+  };
+}
+
+/* ---------- 启动 ---------- */
+function boot(){
+  setMute(!!store('spg2_mute'));
+  var best=store('spg2_best')||[];
+  if(best.length){
+    $('maskText').textContent=$('maskText').textContent+'\n本机最快第1关：'+best[0].t+' 秒（前5名上榜）';
+  }
+  $('startBtn').textContent='开始游戏';
+}
+$('startBtn').addEventListener('click',function(){
+  var txt=$('startBtn').textContent;
+  $('mask').classList.add('hide');
+  if(txt.indexOf('下一关')===0){streak=0;dailyMode=false;newDeal(level+1)}
+  else if(txt.indexOf('再来一把')===0){newDeal(level,remainingKinds(),dailyMode?lastSeed:null)}
+  else{streak=0;dailyMode=false;newDeal(1)}
+});
+$('dailyBtn').addEventListener('click',function(){
+  $('mask').classList.add('hide');
+  dailyMode=true;streak=0;
+  var d=new Date(),seed=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
+  newDeal(1,null,seed);
+  toast('每日挑战：固定牌堆，比谁抓得快',1600);
+});
+window.__G={items:function(){return items},tapped:function(){return tapped},blocked:function(){return blockedSet},goose:function(){return goose},
+  state:function(){return {playing:playing,level:level,timeLeft:timeLeft,adUses:adUses,cleared:clearedKinds,kinds:kindsTotal,gooseFound:goose.found,shufFree:shufFree}},
+  pick:pick,gooseTap:gooseTap,calcBlocked:calcBlocked,levelCfg:levelCfg,baseTimeOf:baseTimeOf,
+  newDeal:function(lv,keep,seed){streak=0;dailyMode=false;newDeal(lv,keep,seed)},
+  resumeKeep:function(){newDeal(level,remainingKinds())},
+  redeal:redeal,showAd:showAd,setMute:setMute,store:store,timeOut:timeOut,best:function(){return store('spg2_best')},win:win};
+function remainingKinds(){
+  var m={};items.forEach(function(t){m[t.k]=1});return Object.keys(m);
+}
+boot();
+</script>
+</body>
+</html>
