@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>抽签分组器 · 随机抽人 / 随机分组</title>
+<style>
+:root{
+  --bg:#0f1220;--card:#1a1f35;--card2:#222847;--line:#31395e;
+  --txt:#eef1ff;--sub:#9aa3c7;--acc:#ffd54a;--acc2:#4f8cff;--ok:#3ddc97;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;padding:16px}
+.wrap{max-width:760px;margin:0 auto}
+h1{font-size:22px;text-align:center;margin:8px 0 4px}
+.sub{text-align:center;color:var(--sub);font-size:13px;margin-bottom:16px}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tab{flex:1;padding:12px;border:1px solid var(--line);background:var(--card);border-radius:12px;text-align:center;font-size:15px;cursor:pointer;transition:.2s;color:var(--sub)}
+.tab.on{background:var(--card2);color:var(--acc);border-color:var(--acc);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:13px;color:var(--sub);margin-bottom:6px}
+textarea{width:100%;height:150px;background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:10px;font-size:15px;resize:vertical;line-height:1.6}
+textarea:focus{outline:none;border-color:var(--acc2)}
+.row{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.row .grow{flex:1;min-width:140px}
+select,input[type=number]{background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:10px;font-size:15px;width:100%}
+input[type=number]:focus,select:focus{outline:none;border-color:var(--acc2)}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--sub);cursor:pointer;user-select:none}
+.check input{width:18px;height:18px;accent-color:var(--acc)}
+.btn{display:block;width:100%;margin-top:16px;padding:15px;border:none;border-radius:14px;font-size:18px;font-weight:800;cursor:pointer;color:#1a1f35;background:linear-gradient(135deg,var(--acc),#ffb300);transition:.15s;letter-spacing:2px}
+.btn:active{transform:scale(.97)}
+.btn.group{background:linear-gradient(135deg,var(--acc2),#3b6fe0);color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.stage{min-height:120px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px}
+.slot{font-size:44px;font-weight:900;color:var(--acc);text-align:center;word-break:break-all;transition:.1s}
+.hint{color:var(--sub);font-size:14px}
+.bigname{font-size:52px;font-weight:900;color:var(--acc);text-align:center;animation:pop .35s}
+@keyframes pop{0%{transform:scale(.5);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+.confetti{position:fixed;top:-10px;width:10px;height:10px;z-index:9;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.6}}
+.result-box{margin-top:12px}
+.group{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.group h3{font-size:15px;color:var(--acc);margin-bottom:6px}
+.group p{font-size:15px;line-height:1.7}
+.picked-list{margin-top:10px;font-size:13px;color:var(--sub);line-height:1.8}
+.copied{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:var(--ok);color:#06281a;padding:10px 22px;border-radius:24px;font-weight:700;z-index:99;display:none}
+.tools{display:flex;gap:10px;margin-top:12px}
+.tbtn{flex:1;padding:12px;border:1px solid var(--line);background:var(--card2);color:var(--txt);border-radius:12px;font-size:15px;cursor:pointer}
+.tbtn:active{background:var(--line)}
+.count{color:var(--sub);font-size:13px;text-align:right;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎰 抽签分组器</h1>
+  <div class="sub">纯本地运行 · 名单不出你的设备 · 加密随机源，公平不重样</div>
+
+  <div class="tabs">
+    <div class="tab on" id="tabPick" onclick="switchTab('pick')">🎯 随机抽人</div>
+    <div class="tab" id="tabGroup" onclick="switchTab('group')">👥 随机分组</div>
+  </div>
+
+  <div class="card">
+    <label>名单（每行一个人，支持直接粘贴）</label>
+    <textarea id="names" placeholder="张三&#10;李四&#10;王五&#10;……" oninput="updateCount()"></textarea>
+    <div class="count" id="nameCount">当前 0 人</div>
+
+    <div id="pickOpt">
+      <div class="row">
+        <div class="grow">
+          <label>一次抽几人</label>
+          <input type="number" id="pickN" value="1" min="1">
+        </div>
+        <label class="check" style="margin-top:18px"><input type="checkbox" id="noRepeat" checked> 排除已抽中的人</label>
+      </div>
+    </div>
+
+    <div id="groupOpt" style="display:none">
+      <div class="row">
+        <div class="grow">
+          <label>分组方式</label>
+          <select id="groupBy" onchange="groupLabel()">
+            <option value="teams">按组数分</option>
+            <option value="size">按每组人数分</option>
+          </select>
+        </div>
+        <div class="grow">
+          <label id="groupNLabel">分几组</label>
+          <input type="number" id="groupN" value="4" min="1">
+        </div>
+      </div>
+    </div>
+
+    <button class="btn" id="goBtn" onclick="go()">开始抽签</button>
+  </div>
+
+  <div class="card" id="stageCard" style="display:none">
+    <div class="stage" id="stage"><div class="hint">结果会显示在这里</div></div>
+    <div class="result-box" id="resultBox"></div>
+    <div class="picked-list" id="pickedList"></div>
+    <div class="tools" id="toolsRow" style="display:none">
+      <button class="tbtn" onclick="copyResult()">📋 一键复制结果</button>
+      <button class="tbtn" onclick="go()">🔄 再来一次</button>
+      <button class="tbtn" id="resetBtn" style="display:none" onclick="resetPicked()">🧹 清空已抽中</button>
+    </div>
+  </div>
+</div>
+<div class="copied" id="copiedTip">已复制 ✓</div>
+
+<script>
+"use strict";
+var mode='pick', lastText='', picked=[];
+function switchTab(m){
+  mode=m;
+  document.getElementById('tabPick').className='tab'+(m==='pick'?' on':'');
+  document.getElementById('tabGroup').className='tab'+(m==='group'?' on':'');
+  document.getElementById('pickOpt').style.display=m==='pick'?'':'none';
+  document.getElementById('groupOpt').style.display=m==='group'?'':'none';
+  document.getElementById('goBtn').className='btn'+(m==='group'?' group':'');
+  document.getElementById('goBtn').textContent=m==='pick'?'开始抽签':'开始分组';
+  clearStage();
+}
+function getList(){
+  var raw=document.getElementById('names').value;
+  var pool=raw.split(/\n+/).map(function(s){return s.trim();}).filter(function(s){return s.length>0;});
+  return pool;
+}
+function updateCount(){
+  var n=getList().length;
+  document.getElementById('nameCount').textContent='当前 '+n+' 人';
+}
+function groupLabel(){
+  var v=document.getElementById('groupBy').value;
+  document.getElementById('groupNLabel').textContent=v==='teams'?'分几组':'每组几人';
+}
+function randInt(max){
+  var a=new Uint32Array(1);crypto.getRandomValues(a);
+  return a[0]%max;
+}
+function shuffle(arr){
+  for(var i=arr.length-1;i>0;i--){
+    var j=randInt(i+1),t=arr[i];arr[i]=arr[j];arr[j]=t;
+  }
+  return arr;
+}
+function go(){
+  var pool=getList();
+  if(pool.length===0){flash('先填名单');return;}
+  if(mode==='pick'){
+    var n=parseInt(document.getElementById('pickN').value,10)||1;
+    if(n<1)n=1;
+    var noRep=document.getElementById('noRepeat').checked;
+    var usable=noRep?pool.filter(function(x){return picked.indexOf(x)<0;}):pool.slice();
+    if(usable.length===0){flash('都已抽中，请清空已抽名单');return;}
+    if(n>usable.length)n=usable.length;
+    var shuffled=shuffle(usable.slice());
+    animate(shuffled.slice(0,n),function(final){
+      showPick(final);
+      if(noRep)picked=picked.concat(final);
+      renderPicked(noRep);
+    });
+  }else{
+    var by=document.getElementById('groupBy').value;
+    var g=parseInt(document.getElementById('groupN').value,10)||1;
+    if(g<1)g=1;
+    if(by==='teams'&&g>pool.length){flash('组数不能超过人数');return;}
+    if(by==='size'&&g<1){flash('每组至少 1 人');return;}
+    var shuffled=shuffle(pool.slice());
+    var groups=[];
+    if(by==='teams'){
+      for(var i=0;i<g;i++)groups.push([]);
+      shuffled.forEach(function(name,idx){groups[idx%g].push(name);});
+    }else{
+      for(var i=0;i<shuffled.length;i+=g)groups.push(shuffled.slice(i,i+g));
+    }
+    animateGroups(groups);
+  }
+}
+function animate(candidates,done){
+  var stage=document.getElementById('stage');
+  stageCard();
+  document.getElementById('resultBox').innerHTML='';
+  document.getElementById('pickedList').innerHTML='';
+  document.getElementById('toolsRow').style.display='none';
+  var spins=22,i=0;
+  var timer=setInterval(function(){
+    stage.innerHTML='<div class="slot">'+candidates[i%candidates.length]+'</div>';
+    i++;
+    if(i>=spins){
+      clearInterval(timer);
+      var win=candidates[0];
+      stage.innerHTML='<div class="bigname">'+win+'</div><div class="hint">🎉 就是 TA</div>';
+      burst();
+      done([win]);
+    }
+  },90);
+}
+function animateGroups(groups){
+  var stage=document.getElementById('stage');
+  stageCard();
+  var spins=14,i=0;
+  var timer=setInterval(function(){
+    stage.innerHTML='<div class="slot" style="font-size:30px">洗牌中… '+shuffle(groups.map(function(g){return g.length;})).join(' · ')+'</div>';
+    i++;
+    if(i>=spins){
+      clearInterval(timer);
+      stage.innerHTML='<div class="hint" style="font-size:18px">👥 分组完成</div>';
+      burst();
+      showGroups(groups);
+    }
+  },90);
+}
+function showPick(list){
+  var box=document.getElementById('resultBox');
+  lastText='抽签结果：'+list.join('、');
+  box.innerHTML='<div class="group"><h3>🎯 抽中</h3><p>'+list.join('、')+'</p></div>';
+  document.getElementById('toolsRow').style.display='';
+}
+function showGroups(groups){
+  var html='',text='分组结果：';
+  groups.forEach(function(g,i){
+    html+='<div class="group"><h3>第 '+(i+1)+' 组（'+g.length+' 人）</h3><p>'+g.join('、')+'</p></div>';
+    text+='第'+(i+1)+'组: '+g.join('、')+' ｜ ';
+  });
+  lastText=text.replace(/ ｜ $/,'');
+  document.getElementById('resultBox').innerHTML=html;
+  document.getElementById('toolsRow').style.display='';
+}
+function renderPicked(show){
+  var el=document.getElementById('pickedList');
+  var btn=document.getElementById('resetBtn');
+  if(show&&picked.length>0){
+    el.innerHTML='已抽中（'+picked.length+'）：'+picked.join('、');
+    btn.style.display='';
+  }else{el.innerHTML='';btn.style.display='none';}
+}
+function resetPicked(){picked=[];renderPicked(false);flash('已清空');}
+function copyResult(){
+  if(!lastText)return;
+  var done_=function(){var t=document.getElementById('copiedTip');t.style.display='block';setTimeout(function(){t.style.display='none';},1200);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(lastText).then(done_,function(){fallbackCopy(lastText);done_();});
+  }else{fallbackCopy(lastText);done_();}
+}
+function fallbackCopy(text){
+  var ta=document.createElement('textarea');ta.value=text;
+  ta.style.position='fixed';ta.style.opacity='0';
+  document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy');}catch(e){}
+  document.body.removeChild(ta);
+}
+function stageCard(){document.getElementById('stageCard').style.display='';}
+function clearStage(){
+  document.getElementById('stageCard').style.display='none';
+  document.getElementById('stage').innerHTML='<div class="hint">结果会显示在这里</div>';
+  document.getElementById('resultBox').innerHTML='';
+  document.getElementById('pickedList').innerHTML='';
+  document.getElementById('toolsRow').style.display='none';
+}
+function flash(msg){document.getElementById('copiedTip').textContent=msg;var t=document.getElementById('copiedTip');t.style.display='block';setTimeout(function(){t.style.display='none';},1400);}
+function burst(){
+  var colors=['#ffd54a','#4f8cff','#3ddc97','#ff6b81','#b388ff'];
+  for(var i=0;i<26;i++){
+    var c=document.createElement('div');
+    c.className='confetti';
+    c.style.left=Math.random()*100+'vw';
+    c.style.background=colors[i%colors.length];
+    c.style.animationDuration=(1.2+Math.random()*1.2)+'s';
+    c.style.borderRadius=Math.random()>.5?'50%':'2px';
+    document.body.appendChild(c);
+    setTimeout(function(el){return function(){el.remove();};}(c),2600);
+  }
+}
+updateCount();
+</script>
+</body>
+</html>
