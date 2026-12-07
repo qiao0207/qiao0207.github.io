@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>倒计时纪念日卡片生成器</title>
+<style>
+  /* ============ 设计规范 ============
+     圆角：卡片 24px / 控件 12px / 色块 10px
+     间距基准：8px 栅格（控件间 12/16/24）
+     字号：标题 17 / 标签 13 / 大数字 320~360（canvas 内）
+     取色：UI 面板中性色 #17182C / #5B5E75 / #F2F3F8；
+           卡片配色 6 套见 THEMES（主色→辅色→文字→点缀） */
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background:#F2F3F8; color:#17182C; min-height:100vh;
+    display:flex; justify-content:center; padding:24px 16px;
+  }
+  .wrap { width:100%; max-width:1060px; display:grid; grid-template-columns:380px 1fr; gap:24px; }
+  @media (max-width:860px){ .wrap{ grid-template-columns:1fr; } }
+  .panel, .preview { background:#fff; border-radius:24px; padding:24px; box-shadow:0 2px 12px rgba(23,24,44,.06); }
+  h1 { font-size:17px; font-weight:700; margin-bottom:20px; }
+  label { display:block; font-size:13px; color:#5B5E75; margin:16px 0 6px; }
+  input[type=text], input[type=date] {
+    width:100%; height:44px; border:1px solid #E1E3EE; border-radius:12px;
+    padding:0 12px; font-size:15px; color:#17182C; outline:none; background:#FAFAFC;
+  }
+  input:focus { border-color:#6C5CE7; background:#fff; }
+  .themes { display:flex; gap:10px; flex-wrap:wrap; margin-top:6px; }
+  .theme-dot {
+    width:40px; height:40px; border-radius:10px; cursor:pointer; border:2px solid transparent;
+    position:relative; transition:transform .15s;
+  }
+  .theme-dot:hover { transform:scale(1.08); }
+  .theme-dot.active { border-color:#17182C; }
+  .theme-dot.active::after {
+    content:""; position:absolute; inset:-6px; border:1px solid #17182C; border-radius:13px; opacity:.35;
+  }
+  .seg { display:flex; background:#F2F3F8; border-radius:12px; padding:4px; margin-top:6px; }
+  .seg button {
+    flex:1; height:36px; border:none; border-radius:9px; background:transparent;
+    font-size:14px; color:#5B5E75; cursor:pointer;
+  }
+  .seg button.active { background:#fff; color:#17182C; font-weight:600; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+  .btn {
+    width:100%; height:48px; border:none; border-radius:12px; margin-top:20px;
+    background:#6C5CE7; color:#fff; font-size:15px; font-weight:600; cursor:pointer;
+  }
+  .btn:active { opacity:.85; }
+  .preview { display:flex; flex-direction:column; align-items:center; }
+  .canvas-box { width:100%; display:flex; justify-content:center; }
+  canvas { max-width:100%; height:auto; border-radius:16px; box-shadow:0 4px 20px rgba(23,24,44,.12); }
+  .tip { font-size:12px; color:#9B9DB0; margin-top:14px; text-align:center; }
+  .days-line { font-size:13px; color:#5B5E75; margin-top:12px; text-align:center; }
+  .days-line b { color:#6C5CE7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="panel">
+    <h1>倒计时 · 纪念日卡片生成器</h1>
+    <label>事件名称</label>
+    <input type="text" id="evName" maxlength="20" placeholder="例如：和小陈在一起 / 生日 / 考研">
+    <label>目标日期</label>
+    <input type="date" id="evDate">
+    <label>卡片配色</label>
+    <div class="themes" id="themes"></div>
+    <label>卡片方向</label>
+    <div class="seg" id="seg">
+      <button data-o="p" class="active">竖版 750×1334</button>
+      <button data-o="l">横版 1334×750</button>
+    </div>
+    <button class="btn" id="save">保存分享卡 PNG</button>
+    <div class="days-line" id="daysLine"></div>
+    <div class="tip">全部在本机处理，最近输入会自动记住</div>
+  </div>
+  <div class="preview">
+    <div class="canvas-box"><canvas id="cv"></canvas></div>
+    <div class="tip">右侧即分享卡实时预览，点「保存分享卡 PNG」直接下载</div>
+  </div>
+</div>
+
+<script>
+/* ============ 配色规范（6 套，主色 / 辅色 / 主文字 / 点缀 / 名称） ============ */
+const THEMES = [
+  { n:"薄暮紫", a:"#6C5CE7", b:"#A29BFE", t:"#FFFFFF", s:"#F0EAFF" },
+  { n:"白金",   a:"#F5F0E8", b:"#E8DCC8", t:"#3A3226", s:"#B49A64" },
+  { n:"深海蓝", a:"#0B4F6C", b:"#145DA0", t:"#FFFFFF", s:"#BAE3F5" },
+  { n:"暖阳橙", a:"#F98866", b:"#FF9074", t:"#FFFFFF", s:"#FFE8DD" },
+  { n:"森林绿", a:"#1B4332", b:"#2D6A4F", t:"#FFFFFF", s:"#B7E4C7" },
+  { n:"墨夜黑", a:"#17182C", b:"#2E3050", t:"#FFFFFF", s:"#8E93C4" },
+];
+
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d");
+let curTheme = 0, curOrient = "p";
+
+/* ---------- 本地记忆：最近输入 ---------- */
+const KEY = "countdown_card_last";
+function loadLast(){
+  try{
+    const s = JSON.parse(localStorage.getItem(KEY) || "{}");
+    if(s.name) $("evName").value = s.name;
+    if(s.date) $("evDate").value = s.date;
+    if(Number.isInteger(s.theme)) curTheme = s.theme;
+    if(s.orient) curOrient = s.orient;
+  }catch(e){}
+}
+function saveLast(){
+  localStorage.setItem(KEY, JSON.stringify({
+    name:$("evName").value, date:$("evDate").value, theme:curTheme, orient:curOrient
+  }));
+}
+
+/* ---------- 天数计算：本地时区当天 00:00 对齐，未来正数 / 过去负数 ---------- */
+function calcDays(dateStr){
+  if(!dateStr) return null;
+  const [y,m,d] = dateStr.split("-").map(Number);
+  if(!y||!m||!d) return null;
+  const t = new Date(); t.setHours(0,0,0,0);
+  const tgt = new Date(y, m-1, d); tgt.setHours(0,0,0,0);
+  return Math.round((tgt - t) / 86400000);
+}
+
+/* ---------- 主题色块 ---------- */
+function renderThemes(){
+  $("themes").innerHTML = "";
+  THEMES.forEach((t,i)=>{
+    const dot = document.createElement("div");
+    dot.className = "theme-dot" + (i===curTheme?" active":"");
+    dot.style.background = `linear-gradient(135deg,${t.a},${t.b})`;
+    dot.title = t.n;
+    dot.onclick = ()=>{ curTheme=i; renderThemes(); saveLast(); draw(); };
+    $("themes").appendChild(dot);
+  });
+}
+
+/* ---------- 方向切换 ---------- */
+$("seg").querySelectorAll("button").forEach(btn=>{
+  btn.onclick = ()=>{
+    curOrient = btn.dataset.o;
+    $("seg").querySelectorAll("button").forEach(b=>b.classList.toggle("active", b===btn));
+    saveLast(); draw();
+  };
+  if(btn.dataset.o===curOrient) btn.classList.add("active");
+});
+
+/* ---------- 卡片渲染（竖版 750×1334 / 横版 1334×750） ---------- */
+function draw(){
+  const T = THEMES[curTheme];
+  const P = curOrient==="p";
+  const W = P?750:1334, H = P?1334:750;
+  cv.width = W; cv.height = H;
+  ctx.clearRect(0,0,W,H);
+
+  /* 背景：主色→辅色 135° 渐变 + 大圆装饰 */
+  const g = ctx.createLinearGradient(0,0,W,H);
+  g.addColorStop(0,T.a); g.addColorStop(1,T.b);
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha = .12;
+  ctx.fillStyle = T.s;
+  ctx.beginPath(); ctx.arc(P?W*0.85:W*0.88, P?H*0.12:H*0.85, 220, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(P?W*0.12:W*0.08, P?H*0.9:H*0.15, 160, 0, 7); ctx.fill();
+  ctx.globalAlpha = 1;
+
+  const name = $("evName").value.trim() || "重要的一天";
+  const dateStr = $("evDate").value;
+  const days = calcDays(dateStr);
+
+  ctx.textAlign = "center";
+
+  /* 顶部小标签：倒计时 / 纪念日 */
+  const past = days!==null && days<0;
+  const today = days===0;
+  const label = today ? "就在今天" : (past ? "纪念日 · 已陪伴" : "倒计时 · 距离");
+  ctx.font = "500 30px 'PingFang SC','Microsoft YaHei',sans-serif";
+  ctx.fillStyle = T.t; ctx.globalAlpha = .85;
+  const labelY = H*0.24;
+  ctx.fillText(label, W/2, labelY);
+  ctx.globalAlpha = 1;
+
+  /* 事件名 */
+  ctx.font = "600 44px 'PingFang SC','Microsoft YaHei',sans-serif";
+  ctx.fillStyle = T.t;
+  ctx.fillText(name, W/2, H*0.33);
+
+  /* 大数字（竖 320 / 横 360）+ 单位「天」 */
+  ctx.font = "700 " + (P?320:360) + "px 'Avenir Next Condensed','Helvetica Neue','PingFang SC',sans-serif";
+  ctx.fillStyle = T.t;
+  const num = days===null ? "--" : String(Math.abs(days));
+  const numY = H*0.58;
+  const nw = ctx.measureText(num).width;
+  ctx.fillText(num, W/2 - (days===null?0:52), numY);
+  if(days!==null){
+    ctx.font = "500 44px 'PingFang SC','Microsoft YaHei',sans-serif";
+    ctx.globalAlpha=.9;
+    ctx.fillText("天", W/2 + nw/2 - 44, numY);
+    ctx.globalAlpha=1;
+  }
+
+  /* 副文案 */
+  ctx.font = "400 30px 'PingFang SC','Microsoft YaHei',sans-serif";
+  ctx.fillStyle = T.t; ctx.globalAlpha = .8;
+  let sub;
+  if(days===null) sub = "选择一个日期开始记录";
+  else if(today)  sub = "这一天终于到了";
+  else if(past)   sub = "从 " + dateStr.replace(/-/g,".") + " 起，每一天都算数";
+  else            sub = dateStr.replace(/-/g,".") + " 与你相见";
+  ctx.fillText(sub, W/2, H*0.70);
+  ctx.globalAlpha=1;
+
+  /* 底部点缀：三颗点 + 年份 */
+  ctx.fillStyle = T.t; ctx.globalAlpha=.7;
+  [ -28, 0, 28 ].forEach((dx,i)=>{
+    ctx.beginPath(); ctx.arc(W/2+dx, H*0.80, i===1?7:4, 0, 7); ctx.fill();
+  });
+  ctx.globalAlpha=.55;
+  ctx.font = "400 24px 'Helvetica Neue',sans-serif";
+  ctx.fillText("COUNTDOWN · " + new Date().getFullYear(), W/2, H*0.90);
+  ctx.globalAlpha=1;
+
+  /* 天数结论行 */
+  const line = $("daysLine");
+  if(days===null) line.innerHTML = "输入事件名和日期后自动计算";
+  else if(today)  line.innerHTML = "今天（" + dateStr + "）就是那一天";
+  else if(past)   line.innerHTML = "<b>已过 " + Math.abs(days) + "</b> 天（自 " + dateStr + "）";
+  else            line.innerHTML = "距离 " + dateStr + " 还有 <b>" + days + "</b> 天";
+}
+
+/* ---------- 导出 PNG ---------- */
+$("save").onclick = ()=>{
+  saveLast();
+  const name = ($("evName").value.trim() || "countdown").replace(/[\\/:*?"<>| ]/g,"_");
+  const link = document.createElement("a");
+  link.download = name + "_倒计时卡片_" + (curOrient==="p"?"750x1334":"1334x750") + ".png";
+  link.href = cv.toDataURL("image/png");
+  link.click();
+};
+
+/* ---------- 输入联动 ---------- */
+["evName","evDate"].forEach(id=>{
+  $(id).addEventListener("input", ()=>{ saveLast(); draw(); });
+  $(id).addEventListener("change", ()=>{ saveLast(); draw(); });
+});
+
+/* 默认日期给一个未来示例（若无记忆） */
+loadLast();
+if(!$("evDate").value){
+  const d = new Date(); d.setDate(d.getDate()+30);
+  $("evDate").value = d.toISOString().slice(0,10);
+}
+renderThemes();
+draw();
+</script>
+</body>
+</html>
