@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>星球水排序</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:linear-gradient(180deg,#0b1026 0%,#141b3d 55%,#1c1440 100%);
+    color:#eef2ff;overflow-x:hidden;user-select:none;-webkit-user-select:none;
+    min-height:100dvh;display:flex;flex-direction:column;
+  }
+  #sky{position:fixed;inset:0;pointer-events:none;z-index:0;}
+  #sky i{position:absolute;width:2px;height:2px;background:#fff;border-radius:50%;animation:tw linear infinite;}
+  @keyframes tw{0%,100%{opacity:.15}50%{opacity:.9}}
+  header{
+    position:relative;z-index:2;text-align:center;padding:14px 52px 4px;flex:none;
+  }
+  header h1{font-size:clamp(20px,5vw,30px);letter-spacing:2px;text-shadow:0 0 14px rgba(140,160,255,.6);}
+  header h1 .p{display:inline-block;animation:bob 3s ease-in-out infinite;}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+  #lvl{font-size:13px;opacity:.75;margin-top:4px;}
+  #board{
+    position:relative;z-index:2;flex:1;display:flex;flex-wrap:wrap;align-items:center;align-content:center;
+    justify-content:center;gap:14px;padding:10px 12px 6px;max-width:900px;width:100%;margin:0 auto;
+  }
+  .tubewrap{display:flex;flex-direction:column;align-items:center;gap:5px;}
+  .tube{
+    position:relative;width:var(--tw,48px);height:var(--th,190px);
+    background:rgba(255,255,255,.06);
+    border:2px solid rgba(255,255,255,.35);border-top:2px solid rgba(255,255,255,.18);
+    border-radius:8px 8px 18px 18px;overflow:hidden;cursor:pointer;
+    transition:transform .18s ease,box-shadow .18s ease;
+    box-shadow:0 4px 14px rgba(0,0,0,.35);
+  }
+  .tube.sel{transform:translateY(-8px);box-shadow:0 0 0 3px rgba(255,214,102,.85),0 8px 20px rgba(0,0,0,.4);}
+  .tube.shake{animation:shk .3s;}
+  @keyframes shk{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+  .tilt{transform:translateY(-10px) rotate(16deg);}
+  .seg{
+    position:absolute;left:0;width:100%;height:25%;
+    animation:segpop .18s ease-out;
+    border-top:2px solid rgba(255,255,255,.28);
+  }
+  @keyframes segpop{from{opacity:.4}to{opacity:1}}
+  .tube.done{box-shadow:0 0 0 3px rgba(120,255,170,.8),0 0 18px rgba(120,255,170,.5);}
+  .tube.done::after{content:'✓';position:absolute;top:2px;right:4px;font-size:12px;color:#7dffb0;text-shadow:0 0 6px #7dffb0;}
+  .pname{font-size:11px;opacity:.65;}
+  #bar{
+    position:relative;z-index:2;flex:none;display:flex;justify-content:center;gap:12px;
+    padding:8px 0 calc(10px + env(safe-area-inset-bottom));
+  }
+  button{
+    font-family:inherit;font-size:14px;color:#eef2ff;background:rgba(255,255,255,.12);
+    border:1px solid rgba(255,255,255,.3);border-radius:18px;padding:7px 18px;cursor:pointer;
+    transition:background .15s,transform .1s;
+  }
+  button:hover{background:rgba(255,255,255,.22);}
+  button:active{transform:scale(.95);}
+  #mute{
+    position:fixed;top:10px;right:10px;z-index:9;width:42px;height:42px;border-radius:50%;
+    padding:0;font-size:19px;line-height:1;background:rgba(20,28,60,.75);
+  }
+  #overlay{
+    position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;
+    background:rgba(5,8,22,.72);backdrop-filter:blur(3px);
+  }
+  #overlay.show{display:flex;}
+  #panel{
+    text-align:center;background:rgba(24,32,66,.92);border:1px solid rgba(255,255,255,.25);
+    border-radius:18px;padding:28px 34px;box-shadow:0 10px 40px rgba(0,0,0,.5);max-width:86vw;
+  }
+  #panel h2{font-size:22px;margin-bottom:8px;}
+  #panel p{font-size:14px;opacity:.8;margin-bottom:18px;}
+  #panel button{font-size:16px;padding:10px 30px;background:linear-gradient(135deg,#5b6cff,#9b5bd8);border:none;}
+  .starline{font-size:26px;letter-spacing:6px;margin-bottom:6px;}
+  #hint{position:relative;z-index:2;text-align:center;font-size:12px;opacity:.55;padding:0 16px 8px;flex:none;}
+  @media (max-height:640px){
+    .tube{--th:150px;}
+    header{padding-top:8px;}
+  }
+  @media (max-width:380px){
+    #board{gap:8px;}
+    .tube{--tw:40px;}
+  }
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<button id="mute" title="静音开关" aria-label="静音开关">🔊</button>
+<header>
+  <h1><span class="p">🪐</span> 星球水排序</h1>
+  <div id="lvl">第 1 关 · 把同一星球的货物倒到一起</div>
+</header>
+<div id="board"></div>
+<div id="hint">点试管拿起 · 再点目标倒水 · 同色或空管才能倒</div>
+<div id="bar">
+  <button id="undo">↩ 撤销</button>
+  <button id="restart">⟳ 重开本关</button>
+</div>
+<div id="overlay"><div id="panel">
+  <div class="starline">⭐⭐⭐</div>
+  <h2 id="winTitle">星球整理完成！</h2>
+  <p id="winText">货物已按星球分类装好，出发去下一站～</p>
+  <button id="next">下一关 🚀</button>
+</div></div>
+<script>
+'use strict';
+var CAP=4;
+var PLANETS=[
+  {name:'火星',c:'#e2544a'},
+  {name:'地球',c:'#3f8fd2'},
+  {name:'金星',c:'#e8c34a'},
+  {name:'木星',c:'#d97e2f'},
+  {name:'海王',c:'#3ec0b0'},
+  {name:'土星',c:'#b98a4e'},
+  {name:'紫星',c:'#9b6bd8'}
+];
+var LEVELS=[
+  {colors:4,empty:2,steps:12},
+  {colors:5,empty:2,steps:18},
+  {colors:6,empty:2,steps:24},
+  {colors:6,empty:1,steps:26},
+  {colors:7,empty:2,steps:30}
+];
+function store(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function load(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+
+/* ---------- 音效引擎 ---------- */
+var S={
+  ctx:null,master:null,bgmTimer:null,muted:false,bgmOn:false,
+  init:function(){
+    if(this.ctx)return;
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return;
+    try{this.ctx=new AC();}catch(e){return;}
+    this.master=this.ctx.createGain();
+    this.master.gain.value=this.muted?0:1;
+    this.master.connect(this.ctx.destination);
+  },
+  resume:function(){if(this.ctx&&this.ctx.state==='suspended'){this.ctx.resume();}},
+  tone:function(freq,dur,opt){
+    opt=opt||{};
+    if(!this.ctx)return;
+    var t=this.ctx.currentTime+(opt.when||0);
+    var o=this.ctx.createOscillator(),g=this.ctx.createGain();
+    o.type=opt.type||'sine';
+    o.frequency.setValueAtTime(freq,t);
+    if(opt.endFreq){o.frequency.exponentialRampToValueAtTime(opt.endFreq,t+dur);}
+    var vol=opt.vol||0.15;
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(vol,t+0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g);g.connect(this.master);
+    o.start(t);o.stop(t+dur+0.05);
+  },
+  click:function(){this.tone(720,0.07,{type:'triangle',vol:0.12});},
+  pour:function(){
+    this.tone(320,0.26,{type:'sine',vol:0.14,endFreq:150});
+    this.tone(520,0.07,{when:0.05,vol:0.06});
+    this.tone(640,0.07,{when:0.12,vol:0.06});
+    this.tone(760,0.07,{when:0.19,vol:0.06});
+  },
+  complete:function(){
+    var f=[523.25,659.25,783.99];
+    for(var i=0;i<f.length;i++){this.tone(f[i],0.18,{when:i*0.09,type:'triangle',vol:0.14});}
+  },
+  fail:function(){this.tone(150,0.2,{type:'sawtooth',vol:0.1,endFreq:90});},
+  win:function(){
+    var seq=[[523.25,0],[659.25,0.12],[783.99,0.24],[1046.5,0.36],[783.99,0.52],[1046.5,0.64],[1318.5,0.8]];
+    for(var i=0;i<seq.length;i++){this.tone(seq[i][0],0.22,{when:seq[i][1],type:'triangle',vol:0.16});}
+  },
+  startBgm:function(){
+    if(this.bgmOn||!this.ctx)return;
+    this.bgmOn=true;
+    var mel=[261.63,311.13,349.23,392.00,466.16,523.25];
+    var step=0;
+    this.bgmTimer=setInterval(function(){
+      if(document.hidden)return;
+      if(step%4===0){S.tone(130.81,1.9,{type:'sine',vol:0.045});}
+      S.tone(mel[Math.floor(Math.random()*mel.length)],0.9,{type:'triangle',vol:0.038});
+      step++;
+    },1000);
+  },
+  setMuted:function(m){
+    this.muted=m;
+    if(this.master){this.master.gain.value=m?0:1;}
+  }
+};
+document.addEventListener('pointerdown',function(){
+  S.init();S.resume();S.startBgm();
+},{once:false});
+
+/* ---------- 关卡生成（逆序拆分法，保证可解） ---------- */
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function topRun(t){if(!t.length)return[0,0];var c=t[t.length-1],k=1;for(var i=t.length-2;i>=0&&t[i]===c;i--)k++;return[c,k];}
+function canPour(tubes,from,to){
+  var F=tubes[from],T=tubes[to];
+  if(!F.length||T.length>=CAP||from===to)return false;
+  if(!T.length)return true;
+  return T[T.length-1]===F[F.length-1];
+}
+function pourCount(tubes,from,to){
+  var r=topRun(tubes[from]);
+  return Math.min(r[1],CAP-tubes[to].length);
+}
+function makeLevel(colors,empty,steps){
+  for(var attempt=0;attempt<300;attempt++){
+    var tubes=[];
+    for(var c=0;c<colors;c++){tubes.push([c,c,c,c]);}
+    for(var e=0;e<empty;e++){tubes.push([]);}
+    var hist=[];
+    var ok=true;
+    for(var n=0;n<steps;n++){
+      var srcs=[];
+      for(var i=0;i<tubes.length;i++){if(tubes[i].length>0){srcs.push(i);}}
+      shuffle(srcs);
+      var done=false;
+      for(var si=0;si<srcs.length&&!done;si++){
+        var f=srcs[si];
+        var r=topRun(tubes[f]);
+        var dsts=[];
+        for(var j=0;j<tubes.length;j++){
+          if(j===f)continue;
+          var t=tubes[j];
+          if(t.length>=CAP)continue;
+          if(t.length&&t[t.length-1]===r[0])continue; /* 顶上必须异色或空，保证可逆步长精确 */
+          dsts.push(j);
+        }
+        shuffle(dsts);
+        for(var di=0;di<dsts.length&&!done;di++){
+          var to=dsts[di];
+          var space=CAP-tubes[to].length;
+          var k=Math.min(r[1],space,1+Math.floor(Math.random()*r[1]));
+          if(k<1)continue;
+          for(var m=0;m<k;m++){tubes[to].push(tubes[f].pop());}
+          hist.push({from:to,to:f,k:k}); /* 反向记录：解法是把 k 个从 to 倒回 f */
+          done=true;
+        }
+      }
+      if(!done){ok=false;break;}
+    }
+    if(!ok||hist.length<steps)continue;
+    var solved=true;
+    for(var x=0;x<colors;x++){if(tubes[x].length!==CAP){solved=false;break;}}
+    if(solved)continue;
+    var hasDone=false;
+    for(var y=0;y<tubes.length;y++){
+      if(tubes[y].length===CAP&&tubes[y].every(function(cc,_,arr){return cc===arr[0];})){hasDone=true;break;}
+    }
+    if(hasDone)continue;
+    return {tubes:tubes,solution:hist};
+  }
+  /* 兜底：几乎不会走到 */
+  var fb=[];for(var a=0;a<colors;a++){fb.push([a,a,a,a]);}for(var b=0;b<empty;b++){fb.push([]);}
+  return {tubes:fb,solution:[]};
+}
+
+/* ---------- 游戏状态 ---------- */
+var tubes=[],solution=[],undoStack=[],sel=-1,level=1,won=false,busy=false;
+var levelInit=null;
+var boardEl=document.getElementById('board');
+var lvlEl=document.getElementById('lvl');
+var overlayEl=document.getElementById('overlay');
+
+function startLevel(n){
+  level=n;store('pws_level',String(n));
+  var cfg=LEVELS[Math.min(n-1,LEVELS.length-1)];
+  var gen=makeLevel(cfg.colors,cfg.empty,cfg.steps);
+  tubes=gen.tubes.map(function(t){return t.slice();});
+  levelInit=gen.tubes.map(function(t){return t.slice();});
+  solution=gen.solution;
+  undoStack=[];sel=-1;won=false;busy=false;
+  lvlEl.textContent='第 '+n+' 关 · 共 '+LEVELS.length+' 关';
+  overlayEl.classList.remove('show');
+  render();
+}
+function isWin(){
+  for(var i=0;i<tubes.length;i++){
+    var t=tubes[i];
+    if(t.length===0)continue;
+    if(t.length!==CAP)return false;
+    for(var j=1;j<t.length;j++){if(t[j]!==t[0])return false;}
+  }
+  return true;
+}
+function isComplete(t){
+  if(t.length!==CAP)return false;
+  for(var j=1;j<t.length;j++){if(t[j]!==t[0])return false;}
+  return true;
+}
+function segColor(ci){
+  var p=PLANETS[ci];
+  return 'linear-gradient(180deg,'+p.c+' 0%,rgba(0,0,0,.25) 130%)';
+}
+function render(){
+  boardEl.innerHTML='';
+  var maxColors=LEVELS[Math.min(level-1,LEVELS.length-1)].colors;
+  tubes.forEach(function(t,i){
+    var wrap=document.createElement('div');wrap.className='tubewrap';
+    var d=document.createElement('div');
+    d.className='tube'+(i===sel?' sel':'')+(isComplete(t)?' done':'');
+    d.dataset.idx=i;
+    for(var s=0;s<CAP;s++){
+      var seg=document.createElement('div');
+      seg.className='seg';
+      if(s<t.length){seg.style.background=segColor(t[s]);seg.style.bottom=(s*25)+'%';}
+      else{seg.style.visibility='hidden';seg.style.bottom=(s*25)+'%';}
+      d.appendChild(seg);
+    }
+    wrap.appendChild(d);
+    var nm=document.createElement('div');nm.className='pname';
+    nm.textContent=t.length?(topRun(t)[1]===t.length?PLANETS[t[0]].name:''):'空管';
+    wrap.appendChild(nm);
+    boardEl.appendChild(wrap);
+  });
+}
+boardEl.addEventListener('click',function(ev){
+  var el=ev.target.closest('.tube');
+  if(!el)return;
+  var i=parseInt(el.dataset.idx,10);
+  if(won||busy)return;
+  if(sel===-1){
+    if(!tubes[i].length){S.fail();el.classList.add('shake');setTimeout(function(){el.classList.remove('shake');},320);return;}
+    sel=i;S.click();render();return;
+  }
+  if(sel===i){sel=-1;S.click();render();return;}
+  if(canPour(tubes,sel,i)){applyMove(sel,i,true);}
+  else{
+    S.fail();
+    el.classList.add('shake');
+    setTimeout(function(){el.classList.remove('shake');},320);
+  }
+});
+function applyMove(src,dst,animate){
+  var n=pourCount(tubes,src,dst);
+  if(n<1)return;
+  var commit=function(){
+    for(var m=0;m<n;m++){tubes[dst].push(tubes[src].pop());}
+    undoStack.push({from:src,to:dst,n:n});
+    sel=-1;
+    var win=isWin();
+    if(isComplete(tubes[dst])&&!win){S.complete();}
+    render();
+    busy=false;
+    if(win){won=true;S.win();showWin();}
+  };
+  if(animate){
+    busy=true;
+    var el=boardEl.querySelectorAll('.tube')[src];
+    if(el){el.classList.add('tilt');S.pour();}
+    else{S.pour();}
+    setTimeout(commit,240);
+  }else{
+    S.pour();commit();
+  }
+}
+function undo(){
+  if(won||busy||!undoStack.length)return;
+  var m=undoStack.pop();
+  for(var i=0;i<m.n;i++){tubes[m.from].push(tubes[m.to].pop());}
+  sel=-1;S.click();render();
+}
+document.getElementById('undo').addEventListener('click',undo);
+document.getElementById('restart').addEventListener('click',function(){
+  if(busy)return;
+  tubes=levelInit.map(function(t){return t.slice();});
+  undoStack=[];sel=-1;won=false;
+  S.click();overlayEl.classList.remove('show');render();
+});
+function showWin(){
+  var last=level>=LEVELS.length;
+  document.getElementById('winTitle').textContent=last?'全部星球整理完成！':'星球整理完成！';
+  document.getElementById('winText').textContent=last?'你已经完成全部 '+LEVELS.length+' 关，货物全都分好类啦。':'货物已按星球分类装好，出发去下一站～';
+  document.getElementById('next').textContent=last?'再玩一遍 🔄':'下一关 🚀';
+  overlayEl.classList.add('show');
+}
+document.getElementById('next').addEventListener('click',function(){
+  S.click();
+  if(level>=LEVELS.length){startLevel(1);}
+  else{startLevel(level+1);}
+});
+var muteBtn=document.getElementById('mute');
+var savedMute=load('pws_mute');
+if(savedMute==='1'){S.muted=true;muteBtn.textContent='🔇';}
+muteBtn.addEventListener('click',function(ev){
+  ev.stopPropagation();
+  S.init();S.resume();S.startBgm();
+  S.setMuted(!S.muted);
+  muteBtn.textContent=S.muted?'🔇':'🔊';
+  store('pws_mute',S.muted?'1':'0');
+});
+/* 星空 */
+(function(){
+  var sky=document.getElementById('sky');
+  for(var i=0;i<70;i++){
+    var s=document.createElement('i');
+    s.style.left=(Math.random()*100)+'%';
+    s.style.top=(Math.random()*100)+'%';
+    s.style.animationDuration=(1.5+Math.random()*2.5)+'s';
+    s.style.animationDelay=(Math.random()*3)+'s';
+    sky.appendChild(s);
+  }
+})();
+/* 自测钩子（不影响正常游玩） */
+window.__test={
+  state:function(){return{level:level,sel:sel,won:won,busy:busy,tubeCount:tubes.length,tubes:tubes.map(function(t){return t.slice();}),undo:undoStack.length};},
+  audio:function(){return{hasCtx:!!S.ctx,ctxState:S.ctx?S.ctx.state:null,muted:S.muted,bgmOn:S.bgmOn};},
+  tap:function(i){
+    var el=boardEl.querySelectorAll('.tube')[i];
+    if(el){el.click();return true;}
+    return false;
+  },
+  solve:function(){ /* 用生成时的逆序解法自动通关，验证胜利闭环（按生成记录倒序回放） */
+    if(won)return false;
+    for(var i=solution.length-1;i>=0;i--){
+      var st=solution[i];
+      applyMove(st.from,st.to,false);
+    }
+    return true;
+  },
+  restart:function(){startLevel(level);return true;}
+};
+var savedLevel=parseInt(load('pws_level')||'1',10);
+startLevel(isNaN(savedLevel)||savedLevel<1||savedLevel>LEVELS.length?1:savedLevel);
+</script>
+</body>
+</html>
