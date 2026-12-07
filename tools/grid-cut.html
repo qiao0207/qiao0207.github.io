@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>九宫格切图工具 - 朋友圈拼图神器</title>
+<style>
+  :root { --main:#ff6b4a; --bg:#f7f7f9; --card:#ffffff; --ink:#222; --muted:#888; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px 14px 60px; }
+  h1 { font-size: 22px; text-align: center; padding: 18px 0 4px; }
+  .sub { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+  .card { background: var(--card); border-radius: 14px; padding: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.05); margin-bottom: 14px; }
+  .drop { border: 2px dashed #d5d5dd; border-radius: 12px; padding: 28px 12px; text-align: center; color: var(--muted); font-size: 14px; cursor: pointer; transition: all .2s; }
+  .drop.on { border-color: var(--main); background: #fff6f3; }
+  .drop b { color: var(--main); }
+  .drop img { max-width: 100%; max-height: 180px; border-radius: 8px; display: block; margin: 0 auto 8px; }
+  #fileInput { display: none; }
+  .modes { display: flex; gap: 8px; margin-top: 14px; }
+  .mode { flex: 1; border: 1.5px solid #e2e2ea; border-radius: 10px; padding: 10px 4px; text-align: center; font-size: 14px; cursor: pointer; color: var(--ink); background:#fff; }
+  .mode small { display:block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .mode.sel { border-color: var(--main); background: #fff3ef; color: var(--main); font-weight: 600; }
+  .mode.sel small { color: var(--main); }
+  .btns { display: flex; gap: 10px; margin-top: 14px; }
+  button.act { flex: 1; border: 0; border-radius: 10px; padding: 13px 0; font-size: 15px; font-weight: 600; cursor: pointer; }
+  #zipBtn { background: var(--main); color: #fff; }
+  #reBtn { background: #f0f0f4; color: var(--ink); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .cell { position: relative; }
+  .cell canvas, .cell img { width: 100%; display: block; border-radius: 6px; background:#eee; }
+  .cell .no { position: absolute; top: 4px; left: 4px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; border-radius: 4px; padding: 1px 6px; }
+  .cell .dl { position: absolute; right: 4px; bottom: 4px; background: rgba(0,0,0,.6); color: #fff; border: 0; border-radius: 6px; font-size: 11px; padding: 4px 8px; cursor: pointer; }
+  .orderTip { text-align: center; color: var(--muted); font-size: 12px; margin: 10px 0 6px; }
+  .foot { text-align: center; color: var(--muted); font-size: 12px; line-height: 1.7; margin-top: 20px; }
+  .toast { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); background: rgba(0,0,0,.8); color: #fff; font-size: 13px; padding: 9px 18px; border-radius: 20px; display: none; z-index: 9; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>九宫格切图</h1>
+  <p class="sub">一张图切开直接发朋友圈 · 纯本地处理，图片不上传</p>
+
+  <div class="card">
+    <div class="drop" id="drop">
+      <div id="dropText">点这里 <b>选一张图</b>，或把图拖进来</div>
+    </div>
+    <input type="file" id="fileInput" accept="image/*">
+
+    <div class="modes">
+      <div class="mode sel" data-rows="3" data-cols="3">3×3<small>九张 · 经典九宫格</small></div>
+      <div class="mode" data-rows="2" data-cols="3">2×3<small>六张 · 上下两排</small></div>
+      <div class="mode" data-rows="1" data-cols="3">1×3<small>三张 · 横向一排</small></div>
+    </div>
+
+    <div class="btns">
+      <button class="act" id="reBtn" disabled>换一张</button>
+      <button class="act" id="zipBtn" disabled>整组下载</button>
+    </div>
+  </div>
+
+  <div id="result" style="display:none">
+    <div class="card">
+      <p class="orderTip">按朋友圈发布顺序排好：从左到右、从上到下，逐张点「存」或整组打包</p>
+      <div class="grid" id="grid"></div>
+    </div>
+  </div>
+
+  <p class="foot">切出的每张都是正方形，已自动居中裁剪、不变形。<br>发朋友圈时按 1→9 的顺序上传即可拼回原图。</p>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== 纯函数区（可独立测试） ===== */
+function crc32(u8) {
+  var t = crc32.table;
+  if (!t) {
+    t = crc32.table = new Uint32Array(256);
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+  }
+  var crc = 0xFFFFFFFF;
+  for (var i = 0; i < u8.length; i++) crc = t[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
+function dosDateTime(d) {
+  var time = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF;
+  var date = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+  return { time: time, date: date };
+}
+
+// files: [{name, data:Uint8Array}] -> Blob (store, 无压缩)
+function buildZip(files, now) {
+  now = now || new Date();
+  var dt = dosDateTime(now);
+  var enc = new TextEncoder();
+  var chunks = [], central = [], offset = 0;
+
+  files.forEach(function (f) {
+    var name = enc.encode(f.name);
+    var crc = crc32(f.data);
+    var lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true);
+    lh.setUint16(4, 20, true);
+    lh.setUint16(6, 0x0800, true);     // UTF-8 文件名
+    lh.setUint16(8, 0, true);          // store
+    lh.setUint16(10, dt.time, true);
+    lh.setUint16(12, dt.date, true);
+    lh.setUint32(14, crc, true);
+    lh.setUint32(18, f.data.length, true);
+    lh.setUint32(22, f.data.length, true);
+    lh.setUint16(26, name.length, true);
+    lh.setUint16(28, 0, true);
+    chunks.push(new Uint8Array(lh.buffer), name, f.data);
+
+    var ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true);
+    ch.setUint16(4, 20, true);
+    ch.setUint16(6, 20, true);
+    ch.setUint16(8, 0x0800, true);     // UTF-8 文件名
+    ch.setUint16(10, 0, true);
+    ch.setUint16(12, dt.time, true);
+    ch.setUint16(14, dt.date, true);
+    ch.setUint32(16, crc, true);
+    ch.setUint32(20, f.data.length, true);
+    ch.setUint32(24, f.data.length, true);
+    ch.setUint16(28, name.length, true);
+    ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), name);
+
+    offset += 30 + name.length + f.data.length;
+  });
+
+  var cdSize = central.reduce(function (s, u) { return s + u.length; }, 0);
+  var eocd = new DataView(new ArrayBuffer(22));
+  eocd.setUint32(0, 0x06054b50, true);
+  eocd.setUint16(8, files.length, true);
+  eocd.setUint16(10, files.length, true);
+  eocd.setUint32(12, cdSize, true);
+  eocd.setUint32(16, offset, true);
+
+  return new Blob(chunks.concat(central, [new Uint8Array(eocd.buffer)]), { type: "application/zip" });
+}
+
+function dataURLToU8(url) {
+  var b64 = url.split(",")[1];
+  var bin = atob(b64);
+  var u8 = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+}
+
+// 居中裁剪到网格比例（格内正方形，不变形）
+function computeCrop(imgW, imgH, cols, rows) {
+  var target = cols / rows, cw, ch;
+  if (imgW / imgH > target) { ch = imgH; cw = imgH * target; }
+  else { cw = imgW; ch = imgW / target; }
+  return { x: (imgW - cw) / 2, y: (imgH - ch) / 2, w: cw, h: ch };
+}
+
+/* ===== DOM 区 ===== */
+function initDOM() {
+  var drop = document.getElementById("drop");
+  var dropText = document.getElementById("dropText");
+  var fileInput = document.getElementById("fileInput");
+  var grid = document.getElementById("grid");
+  var result = document.getElementById("result");
+  var zipBtn = document.getElementById("zipBtn");
+  var reBtn = document.getElementById("reBtn");
+  var toast = document.getElementById("toast");
+  var MODES = document.querySelectorAll(".mode");
+
+  var img = null, pieces = [], rows = 3, cols = 3, baseName = "grid";
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.style.display = "block";
+    clearTimeout(showToast.t);
+    showToast.t = setTimeout(function () { toast.style.display = "none"; }, 1800);
+  }
+
+  MODES.forEach(function (m) {
+    m.addEventListener("click", function () {
+      MODES.forEach(function (x) { x.classList.remove("sel"); });
+      m.classList.add("sel");
+      rows = +m.dataset.rows;
+      cols = +m.dataset.cols;
+      if (img) render();
+    });
+  });
+
+  function loadImage(file) {
+    if (!file || !/^image\//.test(file.type)) { showToast("请选图片文件"); return; }
+    baseName = (file.name || "grid").replace(/\.[^.]+$/, "").replace(/[^\w\u4e00-\u9fa5-]/g, "_") || "grid";
+    var url = URL.createObjectURL(file);
+    var im = new Image();
+    im.onload = function () {
+      img = im;
+      drop.classList.add("on");
+      dropText.innerHTML = '<img src="' + url + '" alt="预览"><span>已选：' + file.name + '，点这里可换图</span>';
+      render();
+    };
+    im.onerror = function () { showToast("这张图读不出来，换一张试试"); };
+    im.src = url;
+  }
+
+  function render() {
+    var crop = computeCrop(img.naturalWidth, img.naturalHeight, cols, rows);
+    var cell = Math.max(1, Math.floor(Math.min(crop.w / cols, crop.h / rows, 1080)));
+    pieces = [];
+    grid.innerHTML = "";
+    var total = rows * cols, n = 0;
+    for (var r = 0; r < rows; r++) {
+      for (var c = 0; c < cols; c++) {
+        n++;
+        var cv = document.createElement("canvas");
+        cv.width = cell; cv.height = cell;
+        var ctx = cv.getContext("2d");
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img,
+          crop.x + c * (crop.w / cols), crop.y + r * (crop.h / rows),
+          crop.w / cols, crop.h / rows,
+          0, 0, cell, cell);
+        var url = cv.toDataURL("image/jpeg", 0.92);
+        pieces.push({ name: baseName + "_" + (rows * cols) + "宫格_" + String(n).padStart(2, "0") + ".jpg", url: url });
+
+        var div = document.createElement("div");
+        div.className = "cell";
+        var im2 = document.createElement("img");
+        im2.src = url;
+        var no = document.createElement("span");
+        no.className = "no"; no.textContent = n;
+        var dl = document.createElement("button");
+        dl.className = "dl"; dl.textContent = "存";
+        dl.addEventListener("click", function (p) {
+          return function () { saveOne(p); };
+        }(pieces[pieces.length - 1]));
+        div.appendChild(im2); div.appendChild(no); div.appendChild(dl);
+        grid.appendChild(div);
+      }
+    }
+    result.style.display = "block";
+    zipBtn.disabled = false;
+    reBtn.disabled = false;
+  }
+
+  function triggerDownload(href, name) {
+    var a = document.createElement("a");
+    a.href = href; a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function saveOne(p) { triggerDownload(p.url, p.name); }
+
+  zipBtn.addEventListener("click", function () {
+    if (!pieces.length) return;
+    try {
+      var files = pieces.map(function (p) { return { name: p.name, data: dataURLToU8(p.url) }; });
+      var blob = buildZip(files);
+      var url = URL.createObjectURL(blob);
+      triggerDownload(url, baseName + "_" + (rows * cols) + "宫格_整组.zip");
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      showToast("整组打包完成，共 " + files.length + " 张");
+    } catch (e) {
+      showToast("打包失败，请逐张点「存」下载");
+    }
+  });
+
+  reBtn.addEventListener("click", function () { fileInput.click(); });
+  drop.addEventListener("click", function () { fileInput.click(); });
+  fileInput.addEventListener("change", function () {
+    if (fileInput.files && fileInput.files[0]) loadImage(fileInput.files[0]);
+    fileInput.value = "";
+  });
+
+  ["dragover", "dragenter"].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("on"); });
+  });
+  ["dragleave", "drop"].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); if (ev === "drop" && e.dataTransfer) loadImage(e.dataTransfer.files[0]); });
+  });
+}
+
+if (typeof document !== "undefined" && document.getElementById) { initDOM(); }
+</script>
+</body>
+</html>
