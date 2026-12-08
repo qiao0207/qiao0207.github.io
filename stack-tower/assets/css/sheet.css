@@ -1,0 +1,130 @@
+:root {
+  --ink: #E6F2F8;
+  --dim: #7FA5BC;
+  --amber: #FFB020;
+  --red: #E4593F;
+  --paper: #082A42;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+  overscroll-behavior: none;
+  font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color: var(--ink);
+}
+
+/* the drafting sheet: graph paper + vignette, sits under the transparent canvas */
+#sheet-grid {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(to right, rgba(150, 205, 230, 0.052) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(150, 205, 230, 0.052) 1px, transparent 1px),
+    linear-gradient(to right, rgba(165, 218, 242, 0.095) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(165, 218, 242, 0.095) 1px, transparent 1px);
+  background-size: 22px 22px, 22px 22px, 110px 110px, 110px 110px;
+  background-position: center center;
+}
+
+#sheet-grid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 78% at 50% 32%, rgba(20, 78, 116, 0.50) 0%, rgba(8, 42, 66, 0) 58%, rgba(3, 17, 27, 0.78) 100%);
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+}
+
+#game canvas {
+  display: block;
+}
+
+/* sheet furniture, only visible when there is letterbox room */
+.sheet-frame {
+  position: fixed;
+  inset: 16px;
+  z-index: 1;
+  border: 1px solid rgba(230, 242, 248, 0.12);
+  pointer-events: none;
+}
+
+.crop {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-color: rgba(230, 242, 248, 0.34);
+  border-style: solid;
+  border-width: 0;
+}
+
+.crop.tl { top: -1px; left: -1px; border-top-width: 1px; border-left-width: 1px; }
+.crop.tr { top: -1px; right: -1px; border-top-width: 1px; border-right-width: 1px; }
+.crop.bl { bottom: -1px; left: -1px; border-bottom-width: 1px; border-left-width: 1px; }
+.crop.br { bottom: -1px; right: -1px; border-bottom-width: 1px; border-right-width: 1px; }
+
+.sheet-note {
+  position: fixed;
+  bottom: 22px;
+  z-index: 1;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  color: rgba(127, 165, 188, 0.66);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.note-l { left: 34px; }
+.note-r { right: 34px; }
+
+#veil {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  color: var(--dim);
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  transition: opacity 0.5s ease;
+}
+
+#veil.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#font-preload {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 900px), (max-height: 700px) {
+  .sheet-frame, .sheet-note { display: none; }
+}

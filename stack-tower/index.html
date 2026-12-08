@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="creative-medium" content="mini-game">
+<meta name="theme-color" content="#082A42">
+<title>叠塔大师 · Tower Stack</title>
+
+<link rel="preload" as="style" href="assets/css/sheet.css">
+<link rel="stylesheet" href="assets/css/sheet.css">
+
+<link rel="preload" as="style" href="https://miaoda.feishu.cn/fonts/css2?family=Archivo+Black&display=swap">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Archivo+Black&display=swap">
+<link rel="preload" as="style" href="https://miaoda.feishu.cn/fonts/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap">
+
+<link rel="preload" as="script" href="assets/lib/phaser.min.js">
+<link rel="preload" as="script" href="assets/js/core.js">
+<link rel="preload" as="script" href="assets/js/boot.js">
+<link rel="preload" as="script" href="assets/js/start.js">
+<link rel="preload" as="script" href="assets/js/play.js">
+<link rel="preload" as="script" href="assets/js/perfect.js">
+<link rel="preload" as="script" href="assets/js/result.js">
+<link rel="preload" as="script" href="assets/js/main.js">
+
+<script src="assets/lib/phaser.min.js"></script>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/audio-data.js"></script>
+<script src="assets/js/boot.js"></script>
+<script src="assets/js/start.js"></script>
+<script src="assets/js/play.js"></script>
+<script src="assets/js/perfect.js"></script>
+<script src="assets/js/result.js"></script>
+<script src="assets/js/main.js"></script>
+</head>
+<body>
+
+<div id="sheet-grid" aria-hidden="true"></div>
+
+<div class="sheet-frame" aria-hidden="true">
+  <span class="crop tl"></span>
+  <span class="crop tr"></span>
+  <span class="crop bl"></span>
+  <span class="crop br"></span>
+</div>
+<div class="sheet-note note-l" aria-hidden="true">TOWER&nbsp;STACK&nbsp;&nbsp;&nbsp;—&nbsp;&nbsp;&nbsp;SHEET&nbsp;001</div>
+<div class="sheet-note note-r" aria-hidden="true">ELEVATION&nbsp;·&nbsp;SCALE&nbsp;1:1&nbsp;·&nbsp;720×1280</div>
+
+<div id="game" aria-label="叠塔大师 小游戏画布"></div>
+
+<div id="veil"><span>图纸打印中 · PRINTING SHEET</span></div>
+
+<div id="font-preload" aria-hidden="true">
+  <span style="font-family:'Archivo Black';font-weight:400">TOWER STACK 0123456789</span>
+  <span style="font-family:'IBM Plex Mono';font-weight:400">0123456789 ABCDEFG</span>
+  <span style="font-family:'IBM Plex Mono';font-weight:500">0123456789 ABCDEFG</span>
+  <span style="font-family:'IBM Plex Mono';font-weight:600">0123456789 ABCDEFG</span>
+  <span style="font-family:'IBM Plex Mono';font-weight:700">0123456789 ABCDEFG</span>
+  <span style="font-family:'PingFang SC','Microsoft YaHei',sans-serif;font-weight:700">叠塔大师 完美 验收通过 结构失稳 再来一局 层数 得分</span>
+</div>
+
+</body>
+</html>
