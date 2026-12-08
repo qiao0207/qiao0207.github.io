@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>只有一道门 · 星球版</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:radial-gradient(120% 90% at 50% 0%,#1a2b3f 0%,#0d1420 60%,#080b12 100%);color:#e8eeff;overflow:hidden;display:flex;flex-direction:column;touch-action:manipulation}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 4px}
+h1{font-size:17px;letter-spacing:1px;color:#cfe0ff}
+#lvTag{display:inline-block;margin-left:8px;font-size:12px;color:#061224;background:#7fc4ff;border-radius:999px;padding:2px 9px;font-weight:700;vertical-align:2px}
+#hdR{display:flex;align-items:center;gap:8px}
+#adTag{font-size:11px;color:#9db3d6;border:1px solid #33455f;border-radius:999px;padding:3px 8px}
+#hintBtn{font-size:13px;background:#141d2e;border:1px solid #4a5f82;color:#ffd76e;border-radius:10px;padding:5px 10px;cursor:pointer}
+#hintBtn:active{transform:scale(.94)}
+#muteBtn{font-size:17px;background:#141d2e;border:1px solid #33455f;color:#e8eeff;border-radius:10px;width:38px;height:32px;line-height:1;cursor:pointer}
+#muteBtn:active{transform:scale(.93)}
+#stats{text-align:center;font-size:12.5px;color:#9db3d6;padding:2px 0 4px}
+#stats b{color:#ffd76e;font-size:15px}
+#board{flex:1;position:relative;overflow:hidden;margin:2px 6px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:radial-gradient(90% 80% at 50% 30%,rgba(90,140,200,.15),rgba(15,25,40,.4))}
+#cv{border-radius:10px}
+#dpad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,46px);gap:6px;justify-content:center;padding:6px 0 2px}
+.dbtn{font-size:20px;color:#e8eeff;background:#182338;border:1px solid #3c5378;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.dbtn:active{transform:scale(.92);background:#223454}
+.dbtn.up{grid-column:2;grid-row:1}
+.dbtn.left{grid-column:1;grid-row:2}
+.dbtn.down{grid-column:2;grid-row:2}
+.dbtn.right{grid-column:3;grid-row:2}
+#foot{background:linear-gradient(180deg,#131c2c,#0c1220);border-radius:16px 16px 0 0;padding:8px 10px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.5)}
+#footLabel{color:#8fa2c4;font-size:11px;text-align:center}
+#rank{color:#8fa2c4;font-size:11px;text-align:center;margin-top:4px}
+#rank b{color:#ffd76e}
+#mask{position:fixed;inset:0;background:rgba(6,10,18,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:80}
+#mask.hide{display:none}
+#mask h2{font-size:23px;margin-bottom:10px}
+#mask p{font-size:14px;color:#b9cbe8;line-height:1.8;margin-bottom:16px;white-space:pre-line}
+#mask button{font-size:15px;font-weight:700;color:#061224;background:#7fc4ff;border:none;border-radius:12px;padding:12px 30px;margin:5px;cursor:pointer}
+#mask button.ad{color:#ffd76e;background:#1d2438;border:1px solid #6a5a2e}
+#mask button:active{transform:scale(.95)}
+#adMask{position:fixed;inset:0;background:rgba(6,10,18,.92);display:none;flex-direction:column;align-items:center;justify-content:center;z-index:90}
+#adMask.on{display:flex}
+#adBox{width:min(78vw,300px);background:#141a30;border:1px solid #33455f;border-radius:14px;padding:18px;text-align:center}
+#adBox .tag{font-size:12px;color:#ffd76e;margin-bottom:8px}
+#adBox .big{font-size:40px;margin:8px 0}
+#adBox .desc{font-size:12px;color:#9db3d6;line-height:1.7;margin-bottom:10px}
+#adBox .cd{font-size:22px;font-weight:800;color:#7fc4ff;margin-bottom:12px}
+#adClose{font-size:13px;color:#b9cbe8;background:#141d2e;border:1px solid #33455f;border-radius:10px;padding:8px 22px;cursor:pointer}
+#adClose:disabled{opacity:.4}
+#toast{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);background:rgba(16,24,40,.95);border:1px solid #33455f;color:#e8eeff;font-size:13px;border-radius:12px;padding:9px 16px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:70;max-width:86vw;text-align:center}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>只有一道门·星球版</h1><span id="lvTag">第1关 · 麦田星球</span></div>
+  <div id="hdR">
+    <button id="hintBtn" aria-label="提示">🧭 提示</button>
+    <span id="adTag">广告 0/3</span>
+    <button id="muteBtn" aria-label="静音开关">🔊</button>
+  </div>
+</header>
+<div id="stats">⭐ <b id="starN">0</b> · 时间 <b id="tleft">--</b> 秒 · 走到门口选对的那扇</div>
+<div id="board"><canvas id="cv" width="330" height="390"></canvas></div>
+<div id="dpad">
+  <button class="dbtn up" id="dUp" aria-label="上">↑</button>
+  <button class="dbtn left" id="dLeft" aria-label="左">←</button>
+  <button class="dbtn down" id="dDown" aria-label="下">↓</button>
+  <button class="dbtn right" id="dRight" aria-label="右">→</button>
+</div>
+<div id="foot">
+  <div id="footLabel">— 箭头路牌指向安全门 · 尖刺和流星会扣时间 —</div>
+  <div id="rank">每日最佳：<b id="rankTxt">暂无</b> · 累计 <b id="starTotal">0</b> ⭐</div>
+</div>
+
+<div id="mask">
+  <span style="font-size:34px" id="taunt">🚪</span>
+  <h2 id="maskTitle">只有一道门 · 星球版</h2>
+  <p id="maskText">方向键走到顶上的门口：两扇门只有一扇安全，
+路上路牌箭头指的就是它。踩错陷阱门扣 5 秒弹回起点。
+尖刺🌱、流星☄️碰到扣 3 秒。⭐ 捡一颗加 2 秒。
+规定：30 秒左右一局，死了马上重来。</p>
+  <button id="startBtn">开始游戏</button>
+  <button id="dailyBtn" class="ad">🏆 每日挑战（新关卡比用时）</button>
+</div>
+
+<div id="adMask">
+  <div id="adBox">
+    <div class="tag">广告演示位（自愿观看 · 本关第 <span id="adN">1</span>/3 次）</div>
+    <div class="big">🎬</div>
+    <div class="desc">这是模拟广告演示：只有你点按钮才会出现，
+全程没有强制弹窗，也没有全屏插屏。</div>
+    <div class="cd"><span id="adCd">3</span> 秒</div>
+    <button id="adClose" disabled>✕ 关闭并领取</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+/* ============ 只有一道门·星球版 —— 门后双重选择(陷阱门/奖励门) + 每日新关卡 + 30秒一局 ============ */
+var SCENES=['麦田星球','冰原星球','熔岩星球','星云牧场','环形山谷','极光湿地'];
+var TW=11;
+var AD_MAX=3;
+var AD_MS=(window.__AD_MS!==undefined)?window.__AD_MS:3000;
+
+var TH=13,grid=[],starsArr=[],spikes=[],saws=[],doors=[],goodIdx=0,spawn={x:5,y:12};
+var player={x:5,y:12},playing=false,level=1,adUses=0,streak=0,dailyMode=false,lastSeed=null;
+var starGot=0,starTotal=0,timeLeft=0,timerId=null,baseTime=0,hintUntil=0,invulnUntil=0;
+var muted=false,unlocked=false,ac=null,bgmTimer=null,bgmStep=0,rng=Math.random;
+var dobj=null; /* 命中反馈闪烁 */
+
+/* ---------- 基础工具 ---------- */
+function $(id){return document.getElementById(id)}
+function store(k,v){try{if(v===undefined){var r=localStorage.getItem(k);return r===null?null:JSON.parse(r)}localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+function toast(msg,ms){var t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast._h);toast._h=setTimeout(function(){t.classList.remove('on')},ms||1600)}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>14)>>>0;return t/4294967296}}
+
+/* ---------- 音频（合成，无外部资源） ---------- */
+function ensureAudio(){
+  if(unlocked)return;
+  try{
+    var C=window.AudioContext||window.webkitAudioContext;
+    if(!C)return;
+    ac=new C();
+    unlocked=true;
+    startBGM();
+  }catch(e){ac=null}
+}
+function tone(freq,dur,type,vol,delay){
+  if(!ac||muted)return;
+  try{
+    var t0=ac.currentTime+(delay||0);
+    var o=ac.createOscillator(),g=ac.createGain();
+    o.type=type||'sine';o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||.08,t0);
+    g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+    o.connect(g);g.connect(ac.destination);
+    o.start(t0);o.stop(t0+dur+.02);
+  }catch(e){}
+}
+/* 五类音效：移动 / 受伤 / 捡星·道具 / 开门·胜利 / 失败 */
+function sfxMove(){tone(520,.04,'square',.04)}
+function sfxHurt(){tone(180,.16,'sawtooth',.09);tone(120,.2,'sawtooth',.07,.1)}
+function sfxStar(){tone(880,.06,'triangle',.07);tone(1318,.1,'triangle',.07,.06)}
+function sfxWin(){[523,659,784,1046,784,1046].forEach(function(f,i){tone(f,.16,'triangle',.09,i*.12)})}
+function sfxLose(){[392,330,262,196].forEach(function(f,i){tone(f,.18,'sawtooth',.05,i*.14)})}
+function startBGM(){
+  if(bgmTimer)clearInterval(bgmTimer);
+  bgmTimer=setInterval(function(){
+    if(muted||!ac||document.hidden)return;
+    var seq=[0,3,5,3,7,3,5,3,0,3,5,3,8,5,3,2];
+    var f=[261.6,293.7,329.6,349.2,392,440,493.9,523.3,587.3];
+    tone(f[seq[bgmStep%seq.length]]/2,.4,'triangle',.03);
+    if(bgmStep%4===0)tone(98,1.1,'sine',.022);
+    bgmStep++;
+  },400);
+}
+function setMute(m){
+  muted=m;store('spg3_mute',m);
+  var b=$('muteBtn');if(b)b.textContent=m?'🔇':'🔊';
+}
+function firstTouch(){
+  ensureAudio();
+  if(ac&&ac.state==='suspended'&&ac.resume)ac.resume();
+  document.removeEventListener('pointerdown',firstTouch);
+  document.removeEventListener('touchstart',firstTouch);
+}
+document.addEventListener('pointerdown',firstTouch);
+document.addEventListener('touchstart',firstTouch);
+
+/* ---------- 关卡配置（30 秒一局，难度缓涨） ---------- */
+function levelCfg(lv){
+  return {th:Math.min(12+Math.floor((lv-1)/3)*2,16),
+    spikes:5+lv*2,
+    saws:lv>=2?Math.min(1+Math.floor((lv-1)/2),4):1,
+    stars:3,
+    time:30+lv*3};
+}
+function baseTimeOf(lv){return levelCfg(lv).time}
+
+/* ---------- 关卡生成（种子固定 → 同关重试同布局；每日挑战换种子） ---------- */
+function newLevel(lv,seed){
+  level=lv;
+  lastSeed=seed||null;
+  var cfg=levelCfg(lv);
+  TH=cfg.th;
+  var scene=SCENES[Math.floor((lv-1)/2)%SCENES.length];
+  $('lvTag').textContent='第'+lv+'关 · '+scene+(dailyMode?' · 每日挑战':'');
+  rng=mulberry32(seed||((lv*1013904223)>>>0));
+  spawn={x:Math.floor(TW/2),y:TH-1};
+  player={x:spawn.x,y:spawn.y};
+  starGot=0;adUses=0;invulnUntil=0;hintUntil=0;dobj=null;
+  /* 两扇门在顶行，安全门随机在左或右 —— 门后双重选择 */
+  goodIdx=rng()<.5?0:1;
+  var dx1=2,dx2=TW-3;
+  doors=[{x:dx1,y:0,good:goodIdx===0},{x:dx2,y:0,good:goodIdx===1}];
+  starsArr=[];spikes=[];saws=[];
+  var used={};
+  function freeCell(minY,maxY,awaySpawn){
+    for(var g=0;g<80;g++){
+      var x=Math.floor(rng()*TW),y=minY+Math.floor(rng()*(maxY-minY+1));
+      var key=x+','+y;
+      if(used[key])continue;
+      if(awaySpawn&&Math.abs(x-spawn.x)+Math.abs(y-spawn.y)<4)continue;
+      var nearDoor=doors.some(function(d){return Math.abs(d.x-x)+Math.abs(d.y-y)<2});
+      if(nearDoor)continue;
+      used[key]=1;return {x:x,y:y};
+    }
+    return null;
+  }
+  for(var i=0;i<cfg.stars;i++){var c=freeCell(1,TH-2,true);if(c)starsArr.push(c)}
+  for(i=0;i<cfg.spikes;i++){var s=freeCell(2,TH-2,true);if(s)spikes.push({x:s.x,y:s.y,phase:Math.floor(rng()*2),period:1.4})}
+  for(i=0;i<cfg.saws;i++){
+    var row=2+Math.floor(rng()*(TH-5));
+    saws.push({row:row,x0:1,x1:TW-2,speed:1.0+lv*.12,off:rng()*10});
+  }
+  baseTime=baseTimeOf(lv);
+  timeLeft=baseTime;
+  if(streak>=1)timeLeft+=5; /* 失败马上重来，多给 5 秒缓冲 */
+  playing=true;
+  updHud();
+  startTimer();
+}
+function startTimer(){
+  if(timerId)clearInterval(timerId);
+  timerId=setInterval(function(){
+    if(!playing)return;
+    timeLeft--;
+    var e=$('tleft');if(e)e.textContent=timeLeft;
+    if(timeLeft<=0)timeOut();
+  },1000);
+}
+
+/* ---------- 陷阱判定（纯函数，方便自测） ---------- */
+function spikeOn(s,now){return Math.floor(now/1000/s.period+s.phase)%2===0}
+function sawX(s,now){
+  var span=s.x1-s.x0;
+  var t=(now/1000*s.speed+s.off)%(span*2);
+  if(t>span)t=span*2-t;
+  return s.x0+t;
+}
+function hazardAt(x,y,now){
+  for(var i=0;i<spikes.length;i++){if(spikes[i].x===x&&spikes[i].y===y&&spikeOn(spikes[i],now))return true}
+  for(i=0;i<saws.length;i++){if(saws[i].row===y&&Math.round(sawX(saws[i],now))===x)return true}
+  return false;
+}
+function starAt(x,y){for(var i=0;i<starsArr.length;i++){if(starsArr[i].x===x&&starsArr[i].y===y)return i}return -1}
+function doorAt(x,y){for(var i=0;i<doors.length;i++){if(doors[i].x===x&&doors[i].y===y)return i}return -1}
+
+/* ---------- 移动与判定 ---------- */
+function tryMove(dx,dy){
+  if(!playing)return false;
+  var nx=player.x+dx,ny=player.y+dy;
+  if(nx<0||nx>=TW||ny<0||ny>=TH)return false;
+  var now=Date.now();
+  var di=doorAt(nx,ny);
+  if(di>=0){resolveDoor(di);return true}
+  if(hazardAt(nx,ny,now)&&now>=invulnUntil){hurt(nx,ny);return true}
+  player.x=nx;player.y=ny;
+  sfxMove();
+  var si=starAt(nx,ny);
+  if(si>=0){
+    starsArr.splice(si,1);
+    starGot++;starTotal++;
+    timeLeft+=2;
+    sfxStar();
+    toast('⭐ +2 秒',900);
+    updHud();
+  }
+  render();
+  return true;
+}
+function hurt(nx,ny){
+  var now=Date.now();
+  invulnUntil=now+800;
+  timeLeft=Math.max(1,timeLeft-3);
+  dobj={x:nx,y:ny,until:now+300};
+  player.x=spawn.x;player.y=spawn.y;
+  sfxHurt();
+  toast('OUCH！尖刺流星碰到扣 3 秒，弹回起点',1200);
+  updHud();
+  render();
+}
+function resolveDoor(i){
+  if(doors[i].good){
+    sfxWin();
+    win();
+  }else{
+    timeLeft=Math.max(1,timeLeft-5);
+    player.x=spawn.x;player.y=spawn.y;
+    sfxHurt();
+    toast('🕳️ 陷阱门！扣 5 秒弹回起点，选另一扇',1500);
+    updHud();
+    render();
+  }
+}
+
+/* ---------- 结算 ---------- */
+function win(){
+  playing=false;
+  if(timerId)clearInterval(timerId);
+  streak=0;
+  var secs=Math.max(1,baseTime-timeLeft);
+  var all=store('spg3_stars')||0;
+  all+=starGot;store('spg3_stars',all);
+  if(dailyMode){
+    var dk='spg3_daily_'+new Date().toISOString().slice(0,10);
+    var old=store(dk);
+    if(old===null||secs<old)store(dk,secs);
+  }
+  $('taunt').textContent='🚪✨';
+  $('maskTitle').textContent='过关！门开对了';
+  $('maskText').textContent='第 '+level+' 关 · 用时 '+secs+' 秒 · 捡到 '+starGot+' ⭐'+(dailyMode?('\n今日挑战最佳：'+store('spg3_daily_'+new Date().toISOString().slice(0,10))+' 秒'):'')+'\n下一关陷阱更多、流星更快，路牌还在。';
+  $('startBtn').textContent='下一关';
+  $('mask').classList.remove('hide');
+}
+function timeOut(){
+  playing=false;
+  if(timerId)clearInterval(timerId);
+  streak++;
+  sfxLose();
+  $('taunt').textContent='⏰❗';
+  $('maskTitle').textContent='门咔哒一声关上了';
+  $('maskText').textContent='时间到。捡到 '+starGot+' ⭐。\n没关系，路牌还记得，马上重来还多给 5 秒。';
+  $('startBtn').textContent='再来一把';
+  var adBtn=$('adPlus');
+  if(adBtn&&adBtn.parentNode)adBtn.parentNode.removeChild(adBtn);
+  if(adUses<AD_MAX){
+    adBtn=document.createElement('button');
+    adBtn.id='adPlus';adBtn.className='ad';
+    adBtn.textContent='▶ 看广告 +15 秒（接着走）';
+    adBtn.addEventListener('click',function(){
+      $('mask').classList.add('hide');
+      showAd(function(){
+        timeLeft+=15;playing=true;startTimer();updHud();
+        toast('时间 +15 秒，接着走',1300);
+      });
+    });
+    $('mask').appendChild(adBtn);
+  }
+  $('mask').classList.remove('hide');
+}
+
+/* ---------- 广告（只在主动点击时出现，每关≤3） ---------- */
+function showAd(cb){
+  if(adUses>=AD_MAX){toast('本关广告位已用完，直接继续玩',1500);return}
+  adUses++;
+  updHud();
+  var m=$('adMask');m.classList.add('on');
+  $('adN').textContent=adUses;
+  var cd=$('adCd'),btn=$('adClose');
+  var n=AD_MS/1000;cd.textContent=n;btn.disabled=true;
+  btn.textContent='✕ 关闭并领取';
+  btn.onclick=function(){};
+  var h=setInterval(function(){
+    n--;
+    if(n<=0){clearInterval(h);btn.disabled=false}
+    else cd.textContent=n;
+  },1000);
+  btn.onclick=function(){
+    m.classList.remove('on');
+    if(cb)cb();
+  };
+}
+$('hintBtn').addEventListener('click',function(){
+  if(!playing)return;
+  showAd(function(){
+    hintUntil=Date.now()+5000;
+    toast('安全门在发光，快走',1400);
+    render();
+  });
+});
+
+/* ---------- 渲染 ---------- */
+function tile(){
+  var cv=$('cv');
+  var bw=$('board').clientWidth||360,bh=$('board').clientHeight||420;
+  return Math.max(20,Math.min(40,Math.floor(Math.min(bw/TW,bh/TH))-2));
+}
+function render(){
+  var cv=$('cv');
+  if(!cv.getContext)return;
+  if(!doors.length)return; /* 未开局只画底板 */
+  var cx=cv.getContext('2d');
+  if(!cx)return;
+  var T=tile();
+  cv.width=TW*T;cv.height=TH*T;
+  var now=Date.now();
+  cx.fillStyle='#0e1626';
+  cx.fillRect(0,0,cv.width,cv.height);
+  cx.strokeStyle='rgba(120,160,220,.08)';
+  for(var gx=0;gx<=TW;gx++){cx.beginPath();cx.moveTo(gx*T,0);cx.lineTo(gx*T,TH*T);cx.stroke()}
+  for(var gy=0;gy<=TH;gy++){cx.beginPath();cx.moveTo(0,gy*T);cx.lineTo(TW*T,gy*T);cx.stroke()}
+  cx.font=Math.floor(T*.72)+'px serif';
+  cx.textAlign='center';cx.textBaseline='middle';
+  /* 路牌：箭头指向安全门 */
+  var signX=goodIdx===0?doors[0].x+1.2:doors[1].x-1.2;
+  cx.fillStyle='rgba(255,215,110,.9)';
+  cx.fillText(goodIdx===0?'⬅️':'➡️',signX*T,T*.5);
+  /* 星星 */
+  starsArr.forEach(function(s){cx.fillText('⭐',(s.x+.5)*T,(s.y+.5)*T)});
+  /* 尖刺：亮起才咬人 */
+  spikes.forEach(function(s){
+    cx.globalAlpha=spikeOn(s,now)?1:.32;
+    cx.fillText('🌱',(s.x+.5)*T,(s.y+.5)*T);
+    cx.globalAlpha=1;
+  });
+  /* 流星：左右巡逻 */
+  saws.forEach(function(s){
+    cx.fillText('☄️',(sawX(s,now)+.5)*T,(s.row+.5)*T);
+  });
+  /* 两扇门 */
+  doors.forEach(function(d,i){
+    var glow=now<hintUntil&&d.good;
+    if(glow){
+      cx.fillStyle='rgba(127,196,255,.35)';
+      cx.fillRect(d.x*T-2,0,T+4,T);
+    }
+    cx.globalAlpha=d.good?(glow?1:.9):.95;
+    cx.fillText(d.good?'🚪':'🕳️',(d.x+.5)*T,(d.y+.5)*T);
+    cx.globalAlpha=1;
+  });
+  /* 玩家（轻微浮动） */
+  var bob=Math.sin(now/220)*2;
+  cx.fillText('🧑‍🚀',(player.x+.5)*T,(player.y+.5)*T+bob);
+  /* 受伤闪烁 */
+  if(dobj&&now<dobj.until){
+    cx.fillStyle='rgba(255,90,90,'+(0.5*(dobj.until-now)/300)+')';
+    cx.fillRect(0,0,cv.width,cv.height);
+  }
+}
+
+/* ---------- HUD 与启动 ---------- */
+function updHud(){
+  var e;
+  e=$('starN');if(e)e.textContent=starGot;
+  e=$('tleft');if(e)e.textContent=timeLeft;
+  e=$('adTag');if(e)e.textContent='广告 '+adUses+'/'+AD_MAX;
+  e=$('starTotal');if(e){var all=store('spg3_stars')||0;e.textContent=all}
+  var dk='spg3_daily_'+new Date().toISOString().slice(0,10);
+  var best=store(dk);
+  e=$('rankTxt');if(e)e.textContent=best?(best+' 秒'):'暂无';
+}
+function boot(){
+  setMute(!!store('spg3_mute'));
+  $('startBtn').textContent='开始游戏';
+  var cv=$('cv');
+  if(cv.getContext){render()}
+}
+var renderTimer=null;
+function startRender(){
+  if(renderTimer)clearInterval(renderTimer);
+  renderTimer=setInterval(function(){
+    if(playing)render();
+  },60);
+}
+$('startBtn').addEventListener('click',function(){
+  var txt=$('startBtn').textContent;
+  $('mask').classList.add('hide');
+  if(txt.indexOf('下一关')===0){dailyMode=false;newLevel(level+1)}
+  else if(txt.indexOf('再来一把')===0){newLevel(level,dailyMode?lastSeed:null)}
+  else{streak=0;dailyMode=false;newLevel(1)}
+  startRender();
+});
+$('dailyBtn').addEventListener('click',function(){
+  $('mask').classList.add('hide');
+  dailyMode=true;streak=0;
+  var d=new Date(),seed=(d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate())>>>0;
+  newLevel(1,seed);
+  startRender();
+  toast('每日挑战：今天的新关卡，比谁走得快',1600);
+});
+function bindDir(id,dx,dy){
+  var b=$(id);
+  if(b)b.addEventListener('click',function(){tryMove(dx,dy)});
+}
+bindDir('dUp',0,-1);bindDir('dDown',0,1);bindDir('dLeft',-1,0);bindDir('dRight',1,0);
+document.addEventListener('keydown',function(e){
+  var k=e.key||'';
+  if(k==='ArrowUp'||k==='w'||k==='W')tryMove(0,-1);
+  else if(k==='ArrowDown'||k==='s'||k==='S')tryMove(0,1);
+  else if(k==='ArrowLeft'||k==='a'||k==='A')tryMove(-1,0);
+  else if(k==='ArrowRight'||k==='d'||k==='D')tryMove(1,0);
+});
+window.__G={state:function(){return {playing:playing,level:level,timeLeft:timeLeft,adUses:adUses,starGot:starGot,dailyMode:dailyMode,goodIdx:goodIdx}},
+  player:function(){return player},stars:function(){return starsArr},spikes:function(){return spikes},saws:function(){return saws},
+  doors:function(){return doors},spikeOn:spikeOn,sawX:sawX,hazardAt:hazardAt,tryMove:tryMove,
+  setPlayer:function(x,y){player.x=x;player.y=y},
+  newLevel:function(lv,seed){streak=0;dailyMode=false;newLevel(lv,seed)},
+  levelCfg:levelCfg,baseTimeOf:baseTimeOf,showAd:showAd,setMute:setMute,store:store,timeOut:timeOut,
+  hint:function(){hintUntil=Date.now()+5000}};
+boot();
+</script>
+</body>
+</html>
