@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>流星雨·星球版</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#0b0d1f; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; touch-action:none; }
+  #wrap { position:fixed; inset:0; }
+  canvas { display:block; width:100%; height:100%; touch-action:none; }
+  #muteBtn {
+    position:fixed; top:calc(10px + env(safe-area-inset-top)); right:calc(12px + env(safe-area-inset-right));
+    width:44px; height:44px; border-radius:50%; border:1px solid rgba(255,255,255,.35);
+    background:rgba(20,24,50,.6); backdrop-filter:blur(4px); color:#fff; font-size:20px;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:30; user-select:none;
+  }
+  .overlay {
+    position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(8,10,26,.82); color:#fff; text-align:center; padding:24px; gap:14px;
+  }
+  .overlay h1 { font-size:clamp(26px,6vw,40px); background:linear-gradient(90deg,#7fd0ff,#c58cff,#ffd76f); -webkit-background-clip:text; background-clip:text; color:transparent; letter-spacing:2px; }
+  .overlay p  { font-size:14px; line-height:1.8; color:rgba(255,255,255,.85); max-width:340px; }
+  .overlay .big { font-size:clamp(34px,8vw,54px); font-weight:700; color:#ffd76f; text-shadow:0 0 18px rgba(255,215,111,.45); }
+  .overlay button {
+    margin-top:10px; padding:14px 44px; font-size:18px; letter-spacing:3px; color:#0b0d1f; font-weight:700;
+    background:linear-gradient(135deg,#7fd0ff,#c58cff); border:none; border-radius:999px; cursor:pointer;
+    box-shadow:0 6px 24px rgba(127,208,255,.35);
+  }
+  .overlay .tip { font-size:12px; color:rgba(255,255,255,.55); }
+  .hidden { display:none !important; }
+  #scoreHud { position:fixed; top:calc(12px + env(safe-area-inset-top)); left:14px; color:#fff; font-size:15px; z-index:10; text-shadow:0 1px 4px rgba(0,0,0,.6); pointer-events:none; }
+  #timeHud  { color:#7fd0ff; font-weight:700; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="cv"></canvas></div>
+<button id="muteBtn" aria-label="静音开关">🔊</button>
+<div id="scoreHud" class="hidden">得分 <span id="scoreVal">0</span> ｜ 剩余 <span id="timeHud">30.0s</span></div>
+
+<div id="startOv" class="overlay">
+  <h1>流星雨 · 星球版</h1>
+  <p>按住拖动你的星球飞船，躲避流星雨、捡能量球。<br>坚持到倒计时结束就是胜利，撞上流星立刻出局。<br>捡一个能量 +50 分，每多坚持 1 秒 +10 分。</p>
+  <button id="startBtn">开 始</button>
+  <p class="tip">单局最长 30 秒 ｜ 点击开始后才有声音</p>
+</div>
+
+<div id="overOv" class="overlay hidden">
+  <h1 id="overTitle">出局！</h1>
+  <div class="big" id="finalScore">0</div>
+  <p id="overDetail"></p>
+  <button id="againBtn">再 来 一 局</button>
+</div>
+
+<script>
+(function(){
+'use strict';
+// ====== 音频：首次交互后才创建 AudioContext（队规：首点才响）======
+var AC = window.AudioContext || window.webkitAudioContext;
+var audio = { ctx:null, master:null, bgmGain:null, muted:false, bgmTimer:null, bgmStep:0, started:false };
+window.__test = { bgmStarted:0, ctxState:'none', sfx:{start:0, energy:0, hit:0, end:0, button:0}, muted:false, mutedToggles:0, started:false, ended:false, winFlag:false, score:0, collisions:0, energyPicks:0, drags:0, errors:[] };
+
+function initAudio(){
+  if (audio.ctx) return;
+  try {
+    audio.ctx = new AC();
+    audio.master = audio.ctx.createGain();
+    audio.master.gain.value = audio.muted ? 0 : 1;
+    audio.master.connect(audio.ctx.destination);
+    audio.bgmGain = audio.ctx.createGain();
+    audio.bgmGain.gain.value = 0.16;
+    audio.bgmGain.connect(audio.master);
+    window.__test.ctxState = audio.ctx.state;
+  } catch(e){ window.__test.errors.push('initAudio:'+e.message); }
+}
+function resumeAudio(){
+  if (audio.ctx && audio.ctx.state === 'suspended') {
+    audio.ctx.resume().then(function(){ window.__test.ctxState = audio.ctx.state; }).catch(function(e){ window.__test.errors.push('resume:'+e.message); });
+  }
+}
+// ---- 循环 BGM：和声小调琶音循环（双声部），无外部文件 ----
+var BG = [
+  [220.00,329.63,440.00,523.25,440.00,329.63],
+  [196.00,311.13,392.00,493.88,392.00,311.13],
+  [174.61,261.63,349.23,440.00,349.23,261.63],
+  [164.81,246.94,329.63,415.30,329.63,246.94]
+];
+function bgmTick(){
+  if (!audio.ctx || audio.muted) return;
+  var bar = BG[audio.bgmStep % BG.length];
+  var t = audio.ctx.currentTime;
+  for (var i=0;i<bar.length;i++){
+    var when = t + i*0.14;
+    // 主旋律
+    var o = audio.ctx.createOscillator(), g = audio.ctx.createGain();
+    o.type='triangle'; o.frequency.value = bar[i]*2;
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(0.5, when+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, when+0.13);
+    o.connect(g); g.connect(audio.bgmGain); o.start(when); o.stop(when+0.15);
+    // 低音
+    if (i%3===0){
+      var b = audio.ctx.createOscillator(), bg = audio.ctx.createGain();
+      b.type='sine'; b.frequency.value = bar[i]/2;
+      bg.gain.setValueAtTime(0.0001, when);
+      bg.gain.exponentialRampToValueAtTime(0.4, when+0.03);
+      bg.gain.exponentialRampToValueAtTime(0.0001, when+0.4);
+      b.connect(bg); bg.connect(audio.bgmGain); b.start(when); b.stop(when+0.45);
+    }
+  }
+  audio.bgmStep++;
+}
+function startBGM(){
+  if (audio.started) return;
+  audio.started = true;
+  window.__test.bgmStarted++;
+  bgmTick();
+  audio.bgmTimer = setInterval(bgmTick, 6*140); // 一小节循环
+}
+function stopBGM(){ if (audio.bgmTimer){ clearInterval(audio.bgmTimer); audio.bgmTimer=null; } audio.started=false; }
+// ---- 五类音效：start 开局 / energy 捡能量 / hit 撞击 / end 结算 / button 按键 ----
+function tone(f1, f2, dur, type, vol, delay){
+  if (!audio.ctx) return;
+  var t = audio.ctx.currentTime + (delay||0);
+  var o = audio.ctx.createOscillator(), g = audio.ctx.createGain();
+  o.type = type||'sine';
+  o.frequency.setValueAtTime(f1, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(f2,1), t+dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol||0.25, t+0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g); g.connect(audio.master);
+  o.start(t); o.stop(t+dur+0.05);
+}
+function noise(dur, vol){
+  if (!audio.ctx) return;
+  var t = audio.ctx.currentTime, n = Math.floor(audio.ctx.sampleRate*dur);
+  var buf = audio.ctx.createBuffer(1, n, audio.ctx.sampleRate), d = buf.getChannelData(0);
+  for (var i=0;i<n;i++) d[i] = (Math.random()*2-1)*(1-i/n);
+  var src = audio.ctx.createBufferSource(); src.buffer = buf;
+  var g = audio.ctx.createGain(); g.gain.value = vol||0.3;
+  var lp = audio.ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 900;
+  src.connect(lp); lp.connect(g); g.connect(audio.master); src.start(t);
+}
+function sfx(kind){
+  if (audio.muted || !audio.ctx) return;
+  if (window.__test.sfx[kind] !== undefined) window.__test.sfx[kind]++;
+  switch(kind){
+    case 'start':  tone(392,784,0.18,'triangle',0.3); tone(523,1047,0.22,'triangle',0.25,0.1); break;
+    case 'energy': tone(880,1760,0.12,'square',0.18); tone(1320,2200,0.1,'sine',0.15,0.07); break;
+    case 'hit':    noise(0.35,0.4); tone(220,55,0.35,'sawtooth',0.35); break;
+    case 'end':    tone(523,392,0.25,'triangle',0.3); tone(392,262,0.4,'triangle',0.25,0.22); break;
+    case 'button': tone(660,660,0.07,'square',0.12); break;
+  }
+}
+
+// ====== 静音键（右上角）======
+var muteBtn = document.getElementById('muteBtn');
+function applyMute(m){
+  audio.muted = m;
+  if (audio.master) audio.master.gain.value = m ? 0 : 1;
+  muteBtn.textContent = m ? '🔇' : '🔊';
+  window.__test.muted = m;
+  try { localStorage.setItem('meteor_planet_mute', m?'1':'0'); } catch(e){}
+}
+muteBtn.addEventListener('click', function(e){
+  e.stopPropagation();
+  initAudio(); resumeAudio();
+  var m = !audio.muted;
+  applyMute(m);
+  window.__test.mutedToggles++;
+  if (!m) sfx('button'); // 取消静音给一声按键音；静音状态下不出声
+});
+try { if (localStorage.getItem('meteor_planet_mute')==='1') { audio.muted=true; muteBtn.textContent='🔇'; window.__test.muted=true; } } catch(e){}
+
+// ====== 画布与游戏状态 ======
+var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+var W=0, H=0, DPR=1;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W*DPR; cv.height = H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize', resize); resize();
+
+var ROUND = 30;
+var state = 'ready'; // ready | playing | over
+var player={x:0,y:0,r:20}, meteors=[], energies=[], particles=[], stars=[], score=0, timeLeft=ROUND, spawnAcc=0, energyAcc=0, lastT=0, dragId=null, dragOff={x:0,y:0};
+
+function makeStars(){
+  stars = [];
+  for (var i=0;i<70;i++) stars.push({x:Math.random()*W, y:Math.random()*H, r:Math.random()*1.4+0.4, s:Math.random()*12+4, tw:Math.random()*6.28});
+}
+makeStars();
+
+function newGame(){
+  player = { x:W/2, y:H*0.72, r: Math.max(16, Math.min(26, W*0.045)), ring:true };
+  meteors=[]; energies=[]; particles=[];
+  score=0; timeLeft=ROUND; spawnAcc=0; energyAcc=0; lastT=0;
+  window.__test.started=true; window.__test.ended=false; window.__test.winFlag=false;
+  window.__test.collisions=0; window.__test.energyPicks=0;
+}
+var startOv = document.getElementById('startOv'), overOv = document.getElementById('overOv');
+var scoreHud = document.getElementById('scoreHud'), scoreVal = document.getElementById('scoreVal'), timeHud = document.getElementById('timeHud');
+
+function beginRound(){
+  initAudio(); resumeAudio();
+  newGame();
+  state='playing';
+  startOv.classList.add('hidden'); overOv.classList.add('hidden');
+  scoreHud.classList.remove('hidden');
+  sfx('start');
+  startBGM();
+  lastT = performance.now();
+}
+document.getElementById('startBtn').addEventListener('click', function(e){ e.stopPropagation(); beginRound(); });
+document.getElementById('againBtn').addEventListener('click', function(e){ e.stopPropagation(); beginRound(); });
+
+function endRound(win){
+  state='over';
+  window.__test.ended=true; window.__test.winFlag=!!win; window.__test.score=Math.floor(score);
+  stopBGM();
+  scoreHud.classList.add('hidden');
+  var best = 0;
+  try { best = parseInt(localStorage.getItem('meteor_planet_best')||'0',10)||0; if (Math.floor(score)>best){ best=Math.floor(score); localStorage.setItem('meteor_planet_best', String(best)); } } catch(e){}
+  document.getElementById('overTitle').textContent = win ? '坚持到底！' : '出局！';
+  document.getElementById('finalScore').textContent = Math.floor(score);
+  document.getElementById('overDetail').textContent = (win?'撑满了 30 秒':'被流星撞出局') + ' · 捡能量 '+window.__test.energyPicks+' 个 · 本机最佳 '+best+' 分';
+  overOv.classList.remove('hidden');
+  sfx(win ? 'end' : 'hit');
+  if (win) sfx('button');
+}
+window.__endRound = endRound; // 供测试提前触发
+window.__audio = audio;
+window.__testSpawnMeteor = function(x,y){ if(state==='playing') meteors.push({x:x,y:y,r:10,vx:0,vy:0,hue:20,trail:[]}); };
+window.__testSpawnEnergy = function(x,y){ if(state==='playing') energies.push({x:x,y:y,r:11,vy:0,ph:0}); };
+window.__getPlayer = function(){ return {x:player.x, y:player.y}; };
+window.__getScore = function(){ return score; };
+
+// ====== 输入：拖动（指针事件同时覆盖鼠标+触摸）======
+function ptPos(e){
+  if (e.touches && e.touches.length) return {x:e.touches[0].clientX, y:e.touches[0].clientY};
+  return {x:e.clientX, y:e.clientY};
+}
+function onDown(e){
+  if (state!=='playing') return;
+  var p = ptPos(e);
+  var dx = p.x-player.x, dy = p.y-player.y;
+  var grabR = Math.max(player.r*2.2, 48);
+  if (dx*dx+dy*dy > grabR*grabR) { dragOff = {x:0,y:0}; }
+  else { dragOff = {x:dx, y:dy}; }
+  dragId = true;
+  window.__test.drags++;
+  movePlayer(p);
+}
+function onMove(e){
+  if (state!=='playing' || !dragId) return;
+  e.preventDefault();
+  movePlayer(ptPos(e));
+}
+function onUp(){ dragId=null; }
+function movePlayer(p){
+  player.x = Math.max(player.r, Math.min(W-player.r, p.x - dragOff.x));
+  player.y = Math.max(player.r*2, Math.min(H-player.r, p.y - dragOff.y));
+}
+cv.addEventListener('pointerdown', onDown);
+window.addEventListener('pointermove', onMove, {passive:false});
+window.addEventListener('pointerup', onUp);
+window.addEventListener('pointercancel', onUp);
+cv.addEventListener('touchstart', function(e){ if(state==='playing') e.preventDefault(); }, {passive:false});
+
+// ====== 主循环 ======
+function spawnMeteor(){
+  var r = Math.random()*14+9;
+  var speed = (H*0.22)*(1 + (ROUND-timeLeft)/ROUND*1.6) * (0.8+Math.random()*0.5);
+  var ang = (Math.random()*0.5-0.25); // 略带斜向
+  meteors.push({ x: Math.random()*(W-2*r)+r, y:-r-10, r:r, vx: ang*speed*0.5, vy: speed, hue: Math.random()*40+10, trail:[] });
+}
+function spawnEnergy(){
+  energies.push({ x: Math.random()*(W-60)+30, y:-20, r:11, vy: H*0.12, ph:Math.random()*6.28 });
+}
+function boom(x,y,color,n){
+  for (var i=0;i<n;i++){
+    var a = Math.random()*6.28, v = Math.random()*140+40;
+    particles.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:Math.random()*0.5+0.3,color:color,r:Math.random()*3+1.5});
+  }
+}
+function update(dt){
+  for (var i=0;i<stars.length;i++){ stars[i].y += stars[i].s*dt; if (stars[i].y>H){ stars[i].y=0; stars[i].x=Math.random()*W; } }
+  if (state!=='playing') return;
+  timeLeft -= dt;
+  if (timeLeft<=0){ timeLeft=0; endRound(true); return; }
+  score += dt*10;
+  spawnAcc += dt; energyAcc += dt;
+  var iv = Math.max(0.24, 0.9 - (ROUND-timeLeft)*0.022); // 流星越打越密
+  if (spawnAcc>=iv){ spawnAcc=0; spawnMeteor(); if (timeLeft<ROUND*0.5 && Math.random()<0.4) spawnMeteor(); }
+  if (energyAcc>=2.2){ energyAcc=0; spawnEnergy(); }
+
+  var i2, m, en, p;
+  for (i2=meteors.length-1;i2>=0;i2--){
+    m = meteors[i2];
+    m.x += m.vx*dt; m.y += m.vy*dt;
+    m.trail.push({x:m.x,y:m.y}); if (m.trail.length>8) m.trail.shift();
+    if (m.y>H+40 || m.x<-40 || m.x>W+40){ meteors.splice(i2,1); continue; }
+    var dx=m.x-player.x, dy=m.y-player.y, rr=m.r+player.r*0.82;
+    if (dx*dx+dy*dy < rr*rr){
+      meteors.splice(i2,1); window.__test.collisions++;
+      boom(player.x,player.y,'#ff8a5c',26);
+      sfx('hit'); stopBGM();
+      window.setTimeout(function(){ endRound(false); }, 350);
+      state='dying';
+      return;
+    }
+  }
+  for (i2=energies.length-1;i2>=0;i2--){
+    en = energies[i2];
+    en.y += en.vy*dt; en.ph += dt*4;
+    if (en.y>H+30){ energies.splice(i2,1); continue; }
+    var ex=en.x-player.x, ey=en.y-player.y, er=en.r+player.r+6;
+    if (ex*ex+ey*ey < er*er){
+      energies.splice(i2,1); score += 50; window.__test.energyPicks++;
+      boom(en.x,en.y,'#ffd76f',12); sfx('energy');
+    }
+  }
+  for (i2=particles.length-1;i2>=0;i2--){
+    p = particles[i2];
+    p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=260*dt; p.life-=dt;
+    if (p.life<=0) particles.splice(i2,1);
+  }
+  scoreVal.textContent = Math.floor(score);
+  timeHud.textContent = timeLeft.toFixed(1)+'s';
+}
+function drawMeteorTrail(m){
+  for (var i=0;i<m.trail.length;i++){
+    var a = (i+1)/m.trail.length*0.35;
+    ctx.fillStyle = 'rgba(255,140,80,'+a.toFixed(3)+')';
+    ctx.beginPath(); ctx.arc(m.trail[i].x, m.trail[i].y, m.r*0.55*((i+1)/m.trail.length), 0, 6.28); ctx.fill();
+  }
+}
+function draw(){
+  ctx.fillStyle = '#0b0d1f';
+  ctx.fillRect(0,0,W,H);
+  // 星空
+  for (var i=0;i<stars.length;i++){
+    var s = stars[i], tw = 0.55+0.45*Math.sin(s.tw + s.y*0.02);
+    ctx.fillStyle = 'rgba(200,215,255,'+(tw*0.8).toFixed(2)+')';
+    ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,6.28); ctx.fill();
+  }
+  if (state==='playing' || state==='dying'){
+    // 能量球
+    for (var j=0;j<energies.length;j++){
+      var en = energies[j], glow = 0.6+0.4*Math.sin(en.ph);
+      ctx.fillStyle='rgba(255,215,111,'+(0.25*glow).toFixed(2)+')';
+      ctx.beginPath(); ctx.arc(en.x,en.y,en.r*2.2,0,6.28); ctx.fill();
+      ctx.fillStyle='#ffd76f';
+      ctx.beginPath(); ctx.arc(en.x,en.y,en.r,0,6.28); ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,'+(0.85*glow).toFixed(2)+')';
+      ctx.beginPath(); ctx.arc(en.x-en.r*0.3,en.y-en.r*0.3,en.r*0.4,0,6.28); ctx.fill();
+    }
+    // 流星
+    for (var k=0;k<meteors.length;k++){
+      var m = meteors[k];
+      drawMeteorTrail(m);
+      var g = ctx.createRadialGradient(m.x,m.y,1,m.x,m.y,m.r);
+      g.addColorStop(0,'#ffe3b0'); g.addColorStop(0.45,'#ff9a5c'); g.addColorStop(1,'#5c2e1e');
+      ctx.fillStyle=g;
+      ctx.beginPath(); ctx.arc(m.x,m.y,m.r,0,6.28); ctx.fill();
+    }
+    // 玩家星球
+    var pl = player;
+    var pg = ctx.createRadialGradient(pl.x-pl.r*0.3,pl.y-pl.r*0.35,2,pl.x,pl.y,pl.r);
+    pg.addColorStop(0,'#bfe9ff'); pg.addColorStop(0.5,'#5aa7e8'); pg.addColorStop(1,'#243b8f');
+    ctx.fillStyle=pg;
+    ctx.beginPath(); ctx.arc(pl.x,pl.y,pl.r,0,6.28); ctx.fill();
+    // 光环
+    ctx.strokeStyle='rgba(197,140,255,0.9)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.ellipse(pl.x,pl.y,pl.r*1.5,pl.r*0.5,-0.5,0,6.28); ctx.stroke();
+    // 拖拽提示圈
+    if (dragId){
+      ctx.strokeStyle='rgba(127,208,255,0.4)'; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.arc(pl.x,pl.y,pl.r*2,0,6.28); ctx.stroke();
+    }
+  }
+  // 粒子
+  for (var q=0;q<particles.length;q++){
+    var pt = particles[q];
+    ctx.globalAlpha = Math.max(pt.life*2,0);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath(); ctx.arc(pt.x,pt.y,pt.r,0,6.28); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+var lastFrame = performance.now();
+function loop(t){
+  var dt = Math.min((t-lastFrame)/1000, 0.05);
+  lastFrame = t;
+  update(dt); draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
