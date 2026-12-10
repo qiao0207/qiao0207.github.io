@@ -315,8 +315,10 @@ function renderLabels(){
 function renderBoard(){
   const board = $("board"); board.innerHTML = "";
   Game.occluders.forEach(o=>{
-    const d = el(`<div class="item occluder" id="it-${o.id}">${ART[o.t]}<div class="hint">${o.name}·点我挪开</div></div>`);
-    d.style.left = o.x+"%"; d.style.top = o.y+"%";
+    const px = o.moved ? o.slideTo.x : o.x;
+    const py = o.moved ? o.slideTo.y : o.y;
+    const d = el(`<div class="item occluder" id="it-${o.id}">${ART[o.t]}<div class="hint">${o.name}${o.moved?"（已挪开）":"·点我挪开"}</div></div>`);
+    d.style.left = px+"%"; d.style.top = py+"%";
     if (o.moved) d.style.opacity = ".85";
     d.addEventListener("pointerdown", e=>{ e.stopPropagation(); onTapOccluder(o.id); });
     board.appendChild(d);
