@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>贪吃蛇 - H5小游戏挂广告实战模板</title>
+<style>
+  body { margin:0; background:#111; color:#eee; font-family:sans-serif;
+         display:flex; flex-direction:column; align-items:center;
+         touch-action:none; -webkit-user-select:none; user-select:none; }
+  h1 { font-size:20px; margin:12px 0 4px; }
+  #info { font-size:14px; color:#9cf; margin-bottom:8px; }
+  #wrap { position:relative; }
+  canvas { background:#000; border:2px solid #444; display:block; }
+  #over { position:absolute; left:0; top:0; width:320px; height:320px;
+          background:rgba(0,0,0,.82); display:none;
+          flex-direction:column; align-items:center; justify-content:center; }
+  #over p { margin:6px 0; font-size:16px; }
+  #over .ad { color:#ffd24d; font-size:14px; border:1px dashed #ffd24d;
+              padding:8px 14px; margin-top:10px; }
+  button { margin-top:14px; padding:10px 28px; font-size:16px;
+           background:#2d8cf0; color:#fff; border:0; border-radius:6px; }
+  #ad-slot { margin-top:14px; width:300px; height:50px; border:1px dashed #666;
+             color:#888; font-size:12px; display:flex;
+             align-items:center; justify-content:center; }
+</style>
+</head>
+<body>
+<h1>贪吃蛇（方向键 / 滑动屏幕操作）</h1>
+<div id="info">得分：<span id="score">0</span>　最高分：<span id="best">0</span></div>
+<div id="wrap">
+  <canvas id="cv" width="320" height="320"></canvas>
+  <div id="over">
+    <p id="overText">游戏结束，得分 0</p>
+    <p class="ad" id="adMsg">广告位在此处弹出</p>
+    <button id="btn">开始 / 重开</button>
+  </div>
+</div>
+<div id="ad-slot" data-slot="REPLACE_WITH_YOUR_AD_UNIT_ID">此处为广告位（结算页展示）</div>
+<script>
+(function () {
+  var N = 16, S = 20;                      // 16 格 x 20px = 320
+  var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  var over = document.getElementById('over'), btn = document.getElementById('btn');
+  var scoreEl = document.getElementById('score'), bestEl = document.getElementById('best');
+  var best = parseInt(localStorage.getItem('snake_best') || '0', 10);
+  bestEl.textContent = best;
+  var snake, dir, food, score, timer, dead;
+
+  function spawn() {                        // 随机食物（避开蛇身）
+    var p;
+    do { p = { x: Math.floor(Math.random() * N), y: Math.floor(Math.random() * N) }; }
+    while (snake.some(function (s) { return s.x === p.x && s.y === p.y; }));
+    food = p;
+  }
+  function draw() {                         // 画蛇、食物、网格
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 320, 320);
+    ctx.fillStyle = '#1a1a1a';
+    for (var i = 0; i < N; i++) for (var j = 0; j < N; j++)
+      ctx.fillRect(i * S, j * S, S - 1, S - 1);
+    ctx.fillStyle = '#e33';
+    ctx.fillRect(food.x * S, food.y * S, S - 1, S - 1);
+    ctx.fillStyle = '#3c3';
+    snake.forEach(function (s) { ctx.fillRect(s.x * S, s.y * S, S - 1, S - 1); });
+  }
+  function reset() {                        // 开局：先定蛇、食物，再画
+    snake = [{ x: 8, y: 8 }, { x: 7, y: 8 }, { x: 6, y: 8 }];
+    dir = { x: 1, y: 0 }; score = 0; dead = false;
+    scoreEl.textContent = '0';
+    spawn(); draw();
+  }
+  function step() {                         // 前进一格；撞墙/撞身即结束
+    if (dead) return;
+    var h = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+    if (h.x < 0 || h.y < 0 || h.x >= N || h.y >= N ||
+        snake.some(function (s) { return s.x === h.x && s.y === h.y; })) {
+      dead = true; clearInterval(timer);
+      if (score > best) { best = score; localStorage.setItem('snake_best', best);
+                          bestEl.textContent = best; }
+      document.getElementById('overText').textContent = '游戏结束，得分 ' + score;
+      over.style.display = 'flex';          // 广告在结算页展示：data-slot 填真广告位 id
+      return;
+    }
+    snake.unshift(h);
+    if (h.x === food.x && h.y === food.y) { score++; scoreEl.textContent = score; spawn(); }
+    else snake.pop();
+    draw();
+  }
+  function start() {                        // 重开：隐藏结算层，重置后开跑
+    over.style.display = 'none';
+    reset();
+    clearInterval(timer);
+    timer = setInterval(step, 150);
+  }
+  document.addEventListener('keydown', function (e) {   // 键盘操作
+    var m = { ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 },
+              ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 } };
+    if (m[e.key]) { e.preventDefault();
+      if (!(m[e.key].x === -dir.x && m[e.key].y === -dir.y)) dir = m[e.key]; }
+  });
+  var tx, ty;                               // 触屏滑动操作
+  cv.addEventListener('touchstart', function (e) { tx = e.touches[0].clientX;
+                                                   ty = e.touches[0].clientY; });
+  cv.addEventListener('touchend', function (e) {
+    var dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+    if (Math.abs(dx) > Math.abs(dy)) dir = dx > 0 ? { x: 1, y: 0 } : { x: -1, y: 0 };
+    else dir = dy > 0 ? { x: 0, y: 1 } : { x: 0, y: -1 };
+  });
+  btn.addEventListener('click', start);
+  reset();                                  // 加载即画出蛇和食物
+})();
+</script>
+</body>
+</html>
