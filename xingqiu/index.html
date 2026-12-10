@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>指尖快消·星球版</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; overflow:hidden; touch-action:manipulation; }
+  body {
+    font-family: "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background: radial-gradient(120% 90% at 50% 0%, #1b2a55 0%, #0d1330 45%, #070a1c 100%);
+    color:#e8ecff; display:flex; flex-direction:column; user-select:none;
+  }
+  /* 星空背景 */
+  .starfield { position:fixed; inset:0; pointer-events:none; z-index:0; }
+  .star { position:absolute; background:#fff; border-radius:50%; opacity:.8; animation:tw 3s infinite ease-in-out; }
+  @keyframes tw { 0%,100%{opacity:.25} 50%{opacity:.95} }
+  /* 顶栏 */
+  header {
+    position:relative; z-index:20; display:flex; align-items:center; gap:8px;
+    padding:10px 12px 6px;
+  }
+  #title { font-size:17px; font-weight:700; letter-spacing:1px; color:#ffd76e; white-space:nowrap; }
+  #timerBox {
+    margin-left:auto; margin-right:8px; display:flex; align-items:center; gap:6px;
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.18);
+    border-radius:999px; padding:4px 12px; font-size:14px; font-weight:600;
+  }
+  #timerBox.danger { border-color:#ff6b6b; color:#ff9c9c; animation:pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
+  /* 静音键（右上角） */
+  #muteBtn {
+    position:relative; z-index:30; width:38px; height:38px; border-radius:50%;
+    border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.10);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; flex:0 0 auto;
+  }
+  #muteBtn:active { transform:scale(.92); }
+  #muteBtn svg { width:22px; height:22px; }
+  /* 标签栏 */
+  #labels {
+    position:relative; z-index:20; display:flex; flex-wrap:wrap; gap:6px; padding:4px 12px 8px;
+  }
+  .chip {
+    display:flex; align-items:center; gap:5px; font-size:12px; padding:3px 9px;
+    border-radius:999px; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.15);
+    transition:all .3s;
+  }
+  .chip svg { width:14px; height:14px; }
+  .chip.done { background:rgba(80,220,140,.18); border-color:rgba(80,220,140,.6); color:#8ef0b8; }
+  .chip b { font-weight:700; }
+  /* 场景板 */
+  #board { position:relative; z-index:10; flex:1; margin:0 6px; }
+  .item {
+    position:absolute; width:var(--isz,56px); height:var(--isz,56px);
+    transform:translate(-50%,-50%); cursor:pointer;
+    transition:transform .18s, filter .18s, opacity .35s;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .item svg { width:100%; height:100%; filter:drop-shadow(0 3px 6px rgba(0,0,0,.45)); pointer-events:none; }
+  .item.blocked { filter:brightness(.45) saturate(.5); cursor:default; }
+  .item.blocked::after {
+    content:""; position:absolute; inset:0; border-radius:12px;
+  }
+  .item.shake { animation:shk .3s; }
+  @keyframes shk { 0%,100%{margin-left:0} 25%{margin-left:-5px} 75%{margin-left:5px} }
+  .item.picked { transform:translate(-50%,-50%) scale(1.25); opacity:0; }
+  .item.gone { opacity:0; pointer-events:none; }
+  .occluder { --isz:104px; }
+  .occluder .hint {
+    position:absolute; bottom:-16px; left:50%; transform:translateX(-50%);
+    font-size:11px; color:#ffd76e; white-space:nowrap; text-shadow:0 1px 3px #000; pointer-events:none;
+  }
+  /* 暂存槽 */
+  #slotWrap { position:relative; z-index:20; padding:10px 10px 14px; }
+  #slotTitle { font-size:12px; color:#9aa4cf; margin:0 0 6px 4px; }
+  #slot {
+    display:flex; gap:6px; justify-content:flex-start;
+    background:rgba(10,14,36,.75); border:1px solid rgba(255,255,255,.16);
+    border-radius:14px; padding:8px; min-height:58px;
+  }
+  .slotCell {
+    flex:1; max-width:46px; height:46px; border-radius:9px;
+    background:rgba(255,255,255,.06); border:1px dashed rgba(255,255,255,.18);
+    display:flex; align-items:center; justify-content:center; overflow:hidden;
+  }
+  .slotCell.filled { border-style:solid; border-color:rgba(255,255,255,.3); }
+  .slotCell svg { width:80%; height:80%; animation:drop .22s ease-out; }
+  @keyframes drop { from{transform:translateY(-14px) scale(.6); opacity:0} to{transform:none; opacity:1} }
+  .slotCell.clearing svg { animation:flyaway .4s forwards; }
+  @keyframes flyaway { to { transform:translateY(-30px) scale(.3); opacity:0; } }
+  /* 遮罩层 */
+  .overlay {
+    position:fixed; inset:0; z-index:50; background:rgba(5,8,22,.82);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+    text-align:center; padding:24px;
+  }
+  .overlay.hidden { display:none; }
+  .overlay h2 { font-size:26px; color:#ffd76e; letter-spacing:2px; }
+  .overlay p { font-size:14px; color:#c6cdf2; line-height:1.7; max-width:420px; }
+  .overlay .big { font-size:52px; }
+  .btn {
+    border:none; border-radius:999px; padding:12px 30px; font-size:16px; font-weight:700;
+    background:linear-gradient(135deg,#ffd76e,#ff9f43); color:#3a2500; cursor:pointer;
+    box-shadow:0 4px 14px rgba(255,180,60,.35);
+  }
+  .btn:active { transform:scale(.95); }
+  .btn.ghost { background:rgba(255,255,255,.12); color:#e8ecff; border:1px solid rgba(255,255,255,.3); box-shadow:none; }
+  #toast {
+    position:fixed; left:50%; top:16%; transform:translateX(-50%); z-index:60;
+    background:rgba(255,90,90,.92); color:#fff; font-size:14px; padding:8px 18px;
+    border-radius:999px; opacity:0; transition:opacity .3s; pointer-events:none;
+  }
+  #toast.show { opacity:1; }
+  @media (max-width:480px){ .item{ --isz:52px } .occluder{ --isz:92px } #title{ font-size:15px } }
+</style>
+</head>
+<body>
+<div class="starfield" id="starfield"></div>
+
+<header>
+  <div id="title">🪐 指尖快消·星球版</div>
+  <div id="timerBox">⏱ <span id="timer">60</span>s</div>
+  <div id="muteBtn" title="静音开关" role="button" aria-label="静音开关">
+    <svg id="icoOn" viewBox="0 0 24 24" fill="none" stroke="#ffd76e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="#ffd76e"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+    <svg id="icoOff" viewBox="0 0 24 24" fill="none" stroke="#9aa4cf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="#9aa4cf"/><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/></svg>
+  </div>
+</header>
+
+<div id="labels"></div>
+<div id="board"></div>
+
+<div id="slotWrap">
+  <div id="slotTitle">暂存槽（凑齐 3 个同类即归箱消除）</div>
+  <div id="slot"></div>
+</div>
+
+<div id="toast"></div>
+
+<!-- 开始层 -->
+<div class="overlay" id="ovStart">
+  <div class="big">🪐</div>
+  <h2>指尖快消·星球版</h2>
+  <p>星空房间里散落着星球碎片、陨石和宇航道具。<br>点击物品收进暂存槽，凑齐 3 个同类即归箱消除；<br>盖住的物品先挪开挡路的补给箱和陨石堆。<br>60 秒内清空全部，加油！</p>
+  <button class="btn" id="btnStart">开 始（点按后声音启动）</button>
+</div>
+
+<!-- 胜利层 -->
+<div class="overlay hidden" id="ovWin">
+  <div class="big">🏆</div>
+  <h2>星球整理完成！</h2>
+  <p id="winInfo"></p>
+  <button class="btn" id="btnAgain1">再玩一局</button>
+</div>
+
+<!-- 失败层 -->
+<div class="overlay hidden" id="ovFail">
+  <div class="big">💥</div>
+  <h2 id="failTitle">失误！</h2>
+  <p id="failInfo"></p>
+  <button class="btn" id="btnRevive">看广告·整理一下（+3 格）</button>
+  <button class="btn ghost" id="btnAgain2">重新开始</button>
+</div>
+
+<script>
+/* ================= 素材（全自造 SVG） ================= */
+const ART = {
+  shard: `<svg viewBox="0 0 64 64"><defs><radialGradient id="gs1" cx="35%" cy="30%"><stop offset="0%" stop-color="#c9a6ff"/><stop offset="100%" stop-color="#7b3fe4"/></radialGradient></defs><circle cx="32" cy="32" r="24" fill="url(#gs1)"/><path d="M32 10 L38 28 L26 34 L36 46 L30 54" stroke="#e6d9ff" stroke-width="2.4" fill="none" stroke-linecap="round"/><ellipse cx="24" cy="24" rx="6" ry="4" fill="#ffffff" opacity=".45"/></svg>`,
+  rock: `<svg viewBox="0 0 64 64"><defs><radialGradient id="gr1" cx="38%" cy="32%"><stop offset="0%" stop-color="#b7b3ad"/><stop offset="100%" stop-color="#5f5a54"/></radialGradient></defs><path d="M14 38 L20 18 L38 10 L54 24 L50 44 L30 54 Z" fill="url(#gr1)" stroke="#3d3934" stroke-width="2"/><circle cx="30" cy="28" r="4" fill="#48443f"/><circle cx="42" cy="36" r="3" fill="#48443f"/><circle cx="24" cy="42" r="2.5" fill="#48443f"/></svg>`,
+  helmet: `<svg viewBox="0 0 64 64"><defs><linearGradient id="gh1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f5f9ff"/><stop offset="100%" stop-color="#aebdd6"/></linearGradient></defs><circle cx="32" cy="30" r="22" fill="url(#gh1)" stroke="#6e7f9c" stroke-width="2"/><circle cx="32" cy="30" r="14" fill="#123a6e" stroke="#2c62a8" stroke-width="2"/><ellipse cx="27" cy="25" rx="4.5" ry="3" fill="#7fb2ff" opacity=".8"/><rect x="24" y="50" width="16" height="8" rx="3" fill="#8fa2c0"/></svg>`,
+  wrench: `<svg viewBox="0 0 64 64"><g transform="rotate(40 32 32)"><rect x="28" y="18" width="8" height="34" rx="4" fill="#c8d2e8"/><path d="M32 6 L42 12 L42 22 L36 22 L36 16 L28 16 L28 22 L22 22 L22 12 Z" fill="#e2e9f8" stroke="#9aa8c4" stroke-width="1.5"/><circle cx="32" cy="14" r="4" fill="#1b2a55"/></g></svg>`,
+  fuel: `<svg viewBox="0 0 64 64"><rect x="20" y="14" width="24" height="40" rx="7" fill="#ff8a5c" stroke="#c85a32" stroke-width="2"/><rect x="26" y="6" width="12" height="8" rx="3" fill="#c85a32"/><path d="M32 24 L28 38 L32 36 L30 48 L37 33 L33 35 Z" fill="#ffe27a"/><rect x="24" y="18" width="5" height="26" rx="2.5" fill="#ffffff" opacity=".35"/></svg>`,
+  crate: `<svg viewBox="0 0 64 64"><rect x="8" y="14" width="48" height="40" rx="6" fill="#8a6b3f" stroke="#5c4426" stroke-width="2.5"/><line x1="8" y1="26" x2="56" y2="26" stroke="#5c4426" stroke-width="3"/><line x1="8" y1="40" x2="56" y2="40" stroke="#5c4426" stroke-width="3"/><rect x="26" y="28" width="12" height="10" rx="2" fill="#ffd76e"/></svg>`,
+  rockpile: `<svg viewBox="0 0 64 64"><path d="M8 48 L18 26 L34 20 L48 30 L56 48 Z" fill="#6f695f" stroke="#4a453d" stroke-width="2"/><path d="M14 48 L26 34 L40 38 L50 48 Z" fill="#57524a"/><circle cx="28" cy="30" r="3" fill="#3d3934"/><circle cx="44" cy="42" r="3.4" fill="#3d3934"/><path d="M22 20 L30 8 L40 14" stroke="#4a453d" stroke-width="2" fill="none"/></svg>`
+};
+/* 类别定义 */
+const TYPES = {
+  shard:  { name:"星球碎片", art:"shard" },
+  rock:   { name:"陨石",     art:"rock" },
+  helmet: { name:"宇航头盔", art:"helmet" },
+  wrench: { name:"太空扳手", art:"wrench" },
+  fuel:   { name:"燃料罐",   art:"fuel" }
+};
+
+/* 关卡：x,y 为场景板百分比坐标；covers=被谁挡住 */
+function buildLevel(){
+  const items = [
+    {id:"s1", t:"shard",  x:44, y:18},
+    {id:"s2", t:"shard",  x:53, y:28},
+    {id:"s3", t:"shard",  x:26, y:47, coveredBy:["O1"]},
+    {id:"r1", t:"rock",   x:81, y:20},
+    {id:"r2", t:"rock",   x:87, y:35},
+    {id:"r3", t:"rock",   x:13, y:44, coveredBy:["O1"]},
+    {id:"h1", t:"helmet", x:24, y:67},
+    {id:"h2", t:"helmet", x:33, y:76},
+    {id:"h3", t:"helmet", x:46, y:66},
+    {id:"w1", t:"wrench", x:77, y:76},
+    {id:"w2", t:"wrench", x:54, y:55, coveredBy:["h3"]},
+    {id:"w3", t:"wrench", x:58, y:65, coveredBy:["O2"]},
+    {id:"f1", t:"fuel",   x:66, y:13},
+    {id:"f2", t:"fuel",   x:74, y:24},
+    {id:"f3", t:"fuel",   x:71, y:67, coveredBy:["O2"]}
+  ];
+  const occluders = [
+    {id:"O1", t:"crate",   name:"补给箱", x:19, y:33, slideTo:{x:34, y:46}},
+    {id:"O2", t:"rockpile",name:"陨石堆", x:64, y:51, slideTo:{x:48, y:36}}
+  ];
+  return { items, occluders };
+}
+
+/* ================= 声音引擎（Web Audio 现场合成，首点才响） ================= */
+const SND = {
+  ctx:null, master:null, muted:false, started:false,
+  counts:{ click:0, slot:0, clear:0, fail:0, win:0, bgmNote:0 },
+  _bgmTimer:null, _step:0
+};
+function audioInit(){
+  if (SND.started) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  SND.ctx = new AC();
+  SND.master = SND.ctx.createGain();
+  SND.master.gain.value = SND.muted ? 0 : 1;
+  SND.master.connect(SND.ctx.destination);
+  SND.started = true;
+  startBGM();
+}
+function tone(freq, dur, type, vol, when, slideTo, dest){
+  if (!SND.started) return;
+  const t0 = (when !== undefined ? when : SND.ctx.currentTime);
+  const o = SND.ctx.createOscillator(), g = SND.ctx.createGain();
+  o.type = type || "sine";
+  o.frequency.setValueAtTime(freq, t0);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol || .2, t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(dest || SND.master);
+  o.start(t0); o.stop(t0 + dur + .05);
+}
+const SFX = {
+  click(){ SND.counts.click++; tone(620,.07,"square",.14); },
+  slot(){  SND.counts.slot++;  tone(300,.14,"sine",.22,null,null); tone(520,.1,"sine",.16, SND.started?SND.ctx.currentTime+.06:0); },
+  clear(){ SND.counts.clear++; const t=SND.ctx.currentTime; tone(660,.16,"triangle",.24,t); tone(880,.16,"triangle",.2,t+.09); tone(1320,.22,"triangle",.16,t+.18); },
+  fail(){  SND.counts.fail++;  const t=SND.ctx.currentTime; tone(220,.3,"sawtooth",.22,t,120); tone(180,.3,"sawtooth",.14,t+.06,100); },
+  win(){   SND.counts.win++;   const t=SND.ctx.currentTime; [523,659,784,1046].forEach((f,i)=>tone(f,.22,"triangle",.22,t+i*.13)); tone(1568,.5,"sine",.16,t+.55); }
+};
+function startBGM(){
+  if (SND._bgmTimer) return;
+  const seq = [220,277,330,392,330,277,247,330,277,220,196,247];
+  const step = () => {
+    if (!SND.started) return;
+    const f = seq[SND._step % seq.length];
+    tone(f,.36,"triangle",.10,null,null,SND._bgmDest());
+    if (SND._step % 4 === 0) tone(f/2,.8,"sine",.07,null,null,SND._bgmDest());
+    SND.counts.bgmNote++;
+    SND._step++;
+    SND._bgmTimer = setTimeout(step, 420);
+  };
+  SND._bgmDest = () => {
+    if (!SND._bgmGain){
+      SND._bgmGain = SND.ctx.createGain();
+      SND._bgmGain.gain.value = .8;
+      SND._bgmGain.connect(SND.master);
+    }
+    return SND._bgmGain;
+  };
+  step();
+}
+function toggleMute(){
+  SND.muted = !SND.muted;
+  if (SND.started) SND.master.gain.setTargetAtTime(SND.muted?0:1, SND.ctx.currentTime, .02);
+  document.getElementById("icoOn").style.display  = SND.muted ? "none" : "";
+  document.getElementById("icoOff").style.display = SND.muted ? "" : "none";
+  Game.muted = SND.muted;
+}
+
+/* ================= 游戏主逻辑 ================= */
+const Game = {
+  state:"idle",            // idle | playing | win | fail
+  slot:[], slotMax:7,
+  clearedCount:0, totalTriples:5,
+  typeCleared:{},          // type -> 已归箱组数
+  reviveLeft:3, timeLeft:60, timerId:null,
+  items:[], occluders:[], muted:false
+};
+window.__Game = Game;      // 自测钩子
+window.__SND  = SND;
+
+function $(id){ return document.getElementById(id); }
+function el(html){ const d=document.createElement("div"); d.innerHTML=html.trim(); return d.firstChild; }
+
+/* 星空背景 */
+(function makeStars(){
+  const sf = $("starfield");
+  for (let i=0;i<70;i++){
+    const s = el(`<div class="star"></div>`);
+    const sz = Math.random()*2.2+1;
+    s.style.cssText = `left:${Math.random()*100}%;top:${Math.random()*100}%;width:${sz}px;height:${sz}px;animation-delay:${Math.random()*3}s`;
+    sf.appendChild(s);
+  }
+})();
+
+/* 标签栏 */
+function renderLabels(){
+  const box = $("labels"); box.innerHTML = "";
+  Object.keys(TYPES).forEach(t=>{
+    const done = (Game.typeCleared[t]||0) >= 1;
+    const c = el(`<div class="chip ${done?"done":""}" data-type="${t}">${ART[TYPES[t].art]}<span>${TYPES[t].name}</span><b>${(Game.typeCleared[t]||0)*3}/3</b></div>`);
+    box.appendChild(c);
+  });
+}
+
+/* 渲染场景 */
+function renderBoard(){
+  const board = $("board"); board.innerHTML = "";
+  Game.occluders.forEach(o=>{
+    const d = el(`<div class="item occluder" id="it-${o.id}">${ART[o.t]}<div class="hint">${o.name}·点我挪开</div></div>`);
+    d.style.left = o.x+"%"; d.style.top = o.y+"%";
+    if (o.moved) d.style.opacity = ".85";
+    d.addEventListener("pointerdown", e=>{ e.stopPropagation(); onTapOccluder(o.id); });
+    board.appendChild(d);
+  });
+  Game.items.forEach(it=>{
+    if (it.removed) return;
+    const blocked = isBlocked(it);
+    const d = el(`<div class="item ${blocked?"blocked":""}" id="it-${it.id}" data-id="${it.id}">${ART[TYPES[it.t].art]}</div>`);
+    d.style.left = it.x+"%"; d.style.top = it.y+"%";
+    d.style.zIndex = blocked ? 5 : 12;
+    d.addEventListener("pointerdown", e=>{ e.stopPropagation(); onTapItem(it.id); });
+    board.appendChild(d);
+  });
+}
+function isBlocked(it){
+  if (it.removed) return false;
+  return (it.coveredBy||[]).some(cid=>{
+    const c = Game.occluders.find(o=>o.id===cid);
+    if (c) return !c.moved;
+    const ci = Game.items.find(x=>x.id===cid);
+    return ci ? !ci.removed : false;
+  });
+}
+function toast(msg){
+  const t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(t._tid); t._tid=setTimeout(()=>t.classList.remove("show"),1200);
+}
+
+/* 点击物品 */
+function onTapItem(id){
+  if (Game.state !== "playing") return;
+  audioInit();
+  const it = Game.items.find(x=>x.id===id);
+  if (!it || it.removed) return;
+  SFX.click();
+  if (isBlocked(it)){
+    const d = $("it-"+id);
+    d.classList.remove("shake"); void d.offsetWidth; d.classList.add("shake");
+    toast("被挡住了，先挪开上面的东西");
+    return;
+  }
+  it.removed = true;
+  const dom = $("it-"+id);
+  dom.classList.add("picked");
+  setTimeout(()=>dom.remove(), 200);
+  Game.slot.push(it.t);
+  SFX.slot();
+  renderSlot();
+  checkTriple();
+  renderBoard();
+}
+/* 挪开遮挡物 */
+function onTapOccluder(id){
+  if (Game.state !== "playing") return;
+  audioInit();
+  const o = Game.occluders.find(x=>x.id===id);
+  if (!o || o.moved) return;
+  SFX.click();
+  o.moved = true;
+  const d = $("it-"+id);
+  d.style.left = o.slideTo.x+"%"; d.style.top = o.slideTo.y+"%";
+  d.style.opacity = ".85";
+  d.querySelector(".hint").textContent = o.name+"（已挪开）";
+  renderBoard();
+  toast(o.name+"挪开了");
+}
+/* 暂存槽 */
+function renderSlot(){
+  const slot = $("slot"); slot.innerHTML = "";
+  for (let i=0;i<Game.slotMax;i++){
+    const c = el(`<div class="slotCell ${i<Game.slot.length?"filled":""}">${i<Game.slot.length?ART[TYPES[Game.slot[i]].art]:""}</div>`);
+    slot.appendChild(c);
+  }
+}
+/* 三连消除 */
+function checkTriple(){
+  const counts = {};
+  Game.slot.forEach(t=>counts[t]=(counts[t]||0)+1);
+  let cleared = false;
+  Object.keys(counts).forEach(t=>{
+    if (counts[t] >= 3){
+      cleared = true;
+      let n = 3;
+      Game.slot = Game.slot.filter(s=>{ if (s===t && n>0){ n--; return false; } return true; });
+      Game.typeCleared[t] = (Game.typeCleared[t]||0)+1;
+      Game.clearedCount++;
+    }
+  });
+  if (cleared){
+    SFX.clear();
+    renderSlot();
+    renderLabels();
+    if (Game.clearedCount >= Game.totalTriples){ winGame(); return; }
+  }
+  /* 槽满判负（本步没有消除才算） */
+  if (!cleared && Game.slot.length >= Game.slotMax){
+    failGame("暂存槽满了，同类凑不齐 3 个");
+  }
+}
+/* 计时 */
+function startTimer(){
+  clearInterval(Game.timerId);
+  Game.timerId = setInterval(()=>{
+    Game.timeLeft--;
+    $("timer").textContent = Game.timeLeft;
+    $("timerBox").classList.toggle("danger", Game.timeLeft<=10);
+    if (Game.timeLeft <= 0){ failGame("时间到了，还差 "+(Game.totalTriples-Game.clearedCount)+" 组没归箱"); }
+  },1000);
+}
+function winGame(){
+  Game.state="win"; clearInterval(Game.timerId);
+  SFX.win();
+  $("winInfo").textContent = `用时 ${60-Game.timeLeft} 秒清空全部 ${Game.totalTriples} 组，太厉害了！`;
+  $("ovWin").classList.remove("hidden");
+}
+function failGame(reason){
+  if (Game.state!=="playing") return;
+  Game.state="fail"; clearInterval(Game.timerId);
+  SFX.fail();
+  $("failTitle").textContent = reason.includes("时间") ? "时间到！" : "失误！";
+  $("failInfo").textContent = reason + "。可以主动看广告整理出 3 个格子继续，或重新开始。";
+  $("btnRevive").style.display = Game.reviveLeft>0 ? "" : "none";
+  if (Game.reviveLeft>0) $("btnRevive").textContent = `看广告·整理一下（+3 格，剩 ${Game.reviveLeft} 次）`;
+  $("ovFail").classList.remove("hidden");
+}
+/* 复活：主动看广告，+3 格，每局 ≤3 次 */
+function revive(){
+  if (Game.state!=="fail" || Game.reviveLeft<=0) return;
+  Game.reviveLeft--;
+  Game.slotMax += 3;
+  Game.state="playing";
+  $("ovFail").classList.add("hidden");
+  startTimer();
+  renderSlot();
+  toast("整理完毕，格子 +3，继续！");
+}
+/* 开局 / 重开 */
+function newGame(){
+  const lv = buildLevel();
+  Game.items = lv.items.map(x=>Object.assign({},x));
+  Game.occluders = lv.occluders.map(x=>Object.assign({},x));
+  Game.slot=[]; Game.slotMax=7; Game.clearedCount=0;
+  Game.typeCleared={}; Game.reviveLeft=3; Game.timeLeft=60;
+  Game.state="playing";
+  $("ovStart").classList.add("hidden");
+  $("ovWin").classList.add("hidden");
+  $("ovFail").classList.add("hidden");
+  $("timer").textContent = "60";
+  $("timerBox").classList.remove("danger");
+  renderLabels(); renderBoard(); renderSlot();
+  startTimer();
+}
+
+/* 事件绑定 */
+$("btnStart").addEventListener("pointerdown", ()=>{ audioInit(); newGame(); });
+$("btnAgain1").addEventListener("pointerdown", ()=>{ audioInit(); newGame(); });
+$("btnAgain2").addEventListener("pointerdown", ()=>{ audioInit(); newGame(); });
+$("btnRevive").addEventListener("pointerdown", revive);
+$("muteBtn").addEventListener("pointerdown", e=>{ e.stopPropagation(); audioInit(); toggleMute(); });
+/* 任意首点都拉起音频上下文（浏览器自动播放策略） */
+document.addEventListener("pointerdown", function firstTouch(){
+  audioInit();
+  if (SND.ctx && SND.ctx.state === "suspended") SND.ctx.resume();
+}, {once:false});
+</script>
+</body>
+</html>
