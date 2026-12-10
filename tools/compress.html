@@ -244,13 +244,14 @@
       }
       toOrig+=r.orig; toComp+=r.comp; okCount++;
       var pct=r.orig>0?Math.round((1-r.comp/r.orig)*100):0;
+      var same=r.comp>=r.orig;
       var it=document.createElement('div'); it.className='item';
       var url=URL.createObjectURL(r.blob);
       it.innerHTML=
         '<img src="'+url+'">'+
         '<div class="info"><div class="name">'+r.name+'</div>'+
         '<div class="sizes"><span class="before">'+fmt(r.orig)+'</span><span class="after">'+fmt(r.comp)+'</span>'+
-        (r.kept?'<span class="save none">已是最优，保留原图</span>':'<span class="save">省 '+Math.max(pct,0)+'%</span>')+
+        (same?'<span class="save none">已是最优，保留原图</span>':'<span class="save">省 '+Math.max(pct,0)+'%</span>')+
         '</div></div>';
       var ops=document.createElement('div'); ops.className='ops';
       var b=document.createElement('button'); b.className='dl'; b.textContent='下载';
