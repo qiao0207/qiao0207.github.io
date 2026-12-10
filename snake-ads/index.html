@@ -13,7 +13,7 @@
   #wrap { position:relative; }
   canvas { background:#000; border:2px solid #444; display:block; }
   #over { position:absolute; left:0; top:0; width:320px; height:320px;
-          background:rgba(0,0,0,.82); display:none;
+          background:rgba(0,0,0,.82); display:flex;
           flex-direction:column; align-items:center; justify-content:center; }
   #over p { margin:6px 0; font-size:16px; }
   #over .ad { color:#ffd24d; font-size:14px; border:1px dashed #ffd24d;
@@ -31,8 +31,8 @@
 <div id="wrap">
   <canvas id="cv" width="320" height="320"></canvas>
   <div id="over">
-    <p id="overText">游戏结束，得分 0</p>
-    <p class="ad" id="adMsg">广告位在此处弹出</p>
+    <p id="overText">点击下方按钮开始游戏</p>
+    <p class="ad" id="adMsg" style="display:none">广告位在此处弹出</p>
     <button id="btn">开始 / 重开</button>
   </div>
 </div>
@@ -42,6 +42,7 @@
   var N = 16, S = 20;                      // 16 格 x 20px = 320
   var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
   var over = document.getElementById('over'), btn = document.getElementById('btn');
+  var adMsg = document.getElementById('adMsg');
   var scoreEl = document.getElementById('score'), bestEl = document.getElementById('best');
   var best = parseInt(localStorage.getItem('snake_best') || '0', 10);
   bestEl.textContent = best;
@@ -78,7 +79,8 @@
       if (score > best) { best = score; localStorage.setItem('snake_best', best);
                           bestEl.textContent = best; }
       document.getElementById('overText').textContent = '游戏结束，得分 ' + score;
-      over.style.display = 'flex';          // 广告在结算页展示：data-slot 填真广告位 id
+      adMsg.style.display = '';             // 广告在结算页展示：data-slot 填真广告位 id
+      over.style.display = 'flex';
       return;
     }
     snake.unshift(h);
@@ -88,6 +90,7 @@
   }
   function start() {                        // 重开：隐藏结算层，重置后开跑
     over.style.display = 'none';
+    adMsg.style.display = 'none';
     reset();
     clearInterval(timer);
     timer = setInterval(step, 150);
@@ -107,7 +110,7 @@
     else dir = dy > 0 ? { x: 0, y: 1 } : { x: 0, y: -1 };
   });
   btn.addEventListener('click', start);
-  reset();                                  // 加载即画出蛇和食物
+  reset();                                  // 加载即画出蛇和食物，结算层显示开始按钮
 })();
 </script>
 </body>
