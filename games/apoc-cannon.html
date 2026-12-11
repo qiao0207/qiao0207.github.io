@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>末世小炮手</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{width:100%;height:100%;background:#0a0c10;overflow:hidden;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;}
+#stage{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;}
+#cvBox{position:relative;height:100vh;height:100dvh;aspect-ratio:420/720;max-width:100vw;}
+canvas{display:block;width:100%;height:100%;border-radius:0;touch-action:none;}
+#hud{position:absolute;top:0;left:0;right:0;padding:10px 12px;pointer-events:none;color:#dfe6ee;font-size:12px;z-index:5;}
+#hpWrap{width:46%;max-width:180px;}
+#hpBar{height:12px;background:#26221c;border:1px solid #000;border-radius:6px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.6);}
+#hpFill{height:100%;width:100%;background:linear-gradient(90deg,#e5533d,#f2a33c);transition:width .15s;}
+#hpText{margin-top:2px;text-shadow:0 1px 2px #000;}
+#infoRow{margin-top:4px;text-shadow:0 1px 2px #000;line-height:1.5;}
+#waveProgWrap{margin-top:3px;width:60%;max-width:230px;height:7px;background:#1a1f27;border:1px solid #000;border-radius:4px;overflow:hidden;}
+#waveProg{height:100%;width:0;background:#39c2ff;}
+#muteBtn{position:absolute;top:10px;right:10px;z-index:30;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(10,14,20,.72);color:#fff;font-size:18px;line-height:1;cursor:pointer;pointer-events:auto;}
+#overlay{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(5,8,12,.78);pointer-events:auto;}
+#overlay.show{display:flex;}
+.panel{width:88%;max-width:360px;max-height:92%;overflow-y:auto;background:linear-gradient(180deg,#151b24,#0e1218);border:1px solid #2c3846;border-radius:14px;padding:18px 16px;color:#dfe6ee;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.7);}
+.panel h1{font-size:30px;letter-spacing:4px;color:#f2b03c;text-shadow:0 0 14px rgba(242,176,60,.35);margin-bottom:4px;}
+.panel h2{font-size:20px;margin-bottom:10px;color:#f2b03c;}
+.panel .sub{font-size:12px;color:#8fa0b3;margin-bottom:14px;}
+.panel p{font-size:13px;line-height:1.6;margin:6px 0;}
+.bigNum{font-size:34px;font-weight:700;color:#f2b03c;margin:4px 0;}
+.btn{display:inline-block;margin:6px 4px;padding:10px 22px;border-radius:10px;border:none;font-size:15px;cursor:pointer;color:#10151c;background:linear-gradient(180deg,#ffd36e,#f2a33c);font-weight:700;}
+.btn.dim{background:#2a3442;color:#aebccb;}
+.btn.blue{background:linear-gradient(180deg,#5fb6ff,#2f7fd6);color:#0b1a28;}
+.btn.ad{background:linear-gradient(180deg,#ff8a5c,#e5533d);color:#fff;}
+.btn:active{transform:scale(.97);}
+.upRow{display:flex;align-items:center;justify-content:space-between;background:#1a222d;border:1px solid #2c3846;border-radius:10px;padding:8px 10px;margin:6px 0;text-align:left;}
+.upRow .nm{font-size:13px;font-weight:700;}
+.upRow .ds{font-size:11px;color:#8fa0b3;}
+.upRow .lv{font-size:12px;color:#39c2ff;}
+.upBtn{padding:7px 12px;border-radius:8px;border:none;font-size:12px;cursor:pointer;background:linear-gradient(180deg,#ffd36e,#f2a33c);color:#10151c;font-weight:700;white-space:nowrap;}
+.upBtn.off{background:#2a3442;color:#71808f;}
+.skCard{display:block;width:100%;margin:8px 0;padding:12px;border-radius:12px;border:1px solid #3a4a5c;background:#1a222d;color:#dfe6ee;cursor:pointer;text-align:left;}
+.skCard .t{font-size:15px;font-weight:700;color:#7fe08a;}
+.skCard .d{font-size:12px;color:#9fb0c0;margin-top:3px;line-height:1.5;}
+.skCard .cur{font-size:11px;color:#39c2ff;}
+.skCard:active{background:#243044;}
+.banner{position:absolute;left:0;right:0;top:34%;z-index:15;text-align:center;pointer-events:none;display:none;}
+.banner .b1{font-size:30px;font-weight:800;color:#ff5b4a;text-shadow:0 0 18px rgba(255,91,74,.8);letter-spacing:6px;}
+.banner .b2{font-size:15px;color:#ffd36e;margin-top:6px;text-shadow:0 1px 3px #000;}
+.toast{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);z-index:25;background:rgba(10,14,20,.9);border:1px solid #2c3846;color:#ffd36e;font-size:13px;padding:8px 16px;border-radius:10px;display:none;pointer-events:none;white-space:nowrap;}
+.adCount{font-size:40px;font-weight:800;color:#fff;margin:10px 0;}
+.adNote{font-size:11px;color:#71808f;}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="cvBox">
+    <canvas id="cv" width="420" height="720"></canvas>
+    <div id="hud">
+      <div id="hpWrap"><div id="hpBar"><div id="hpFill"></div></div><div id="hpText">血量 100/100</div></div>
+      <div id="infoRow">第1/15波 · 金币 0 · 击杀 0</div>
+      <div id="waveProgWrap"><div id="waveProg"></div></div>
+    </div>
+    <button id="muteBtn" aria-label="静音">🔊</button>
+    <div class="banner" id="banner"><div class="b1">⚠ BOSS 来袭</div><div class="b2">守住这波！</div></div>
+    <div class="toast" id="toast"></div>
+    <div id="overlay"></div>
+  </div>
+</div>
+<script>
+'use strict';
+/* 末世小炮手 v1.0 —— 竖版弹幕割草（按立项卡#2开发） */
+var $=function(s){return document.querySelector(s);};
+var clamp=function(v,a,b){return Math.max(a,Math.min(b,v));};
+var rand=function(a,b){return a+Math.random()*(b-a);};
+var ri=function(a,b){return Math.floor(rand(a,b+1));};
+</script>
+<script src="app.js"></script>
+</body>
+</html>
