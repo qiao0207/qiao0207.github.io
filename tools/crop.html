@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>图片裁剪工具</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect x=%272%27 y=%275%27 width=%2720%27 height=%2714%27 rx=%272%27 fill=%27none%27 stroke=%27%233370ff%27 stroke-width=%272%27/%3E%3Cpath d=%27M2 13l5-4 4 3 5-5 6 6%27 fill=%27none%27 stroke=%27%233370ff%27 stroke-width=%272%27/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f0f2f5; color: #1f2329; min-height: 100vh;
+    display: flex; flex-direction: column;
+  }
+  header {
+    background: #fff; padding: 14px 24px; border-bottom: 1px solid #e5e6eb;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  header h1 { font-size: 18px; font-weight: 600; }
+  header .tip { font-size: 12px; color: #86909c; }
+  main { flex: 1; display: flex; gap: 16px; padding: 16px 24px; overflow: hidden; }
+
+  /* 左侧：上传与裁剪区 */
+  .left { flex: 1.6; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .card { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  .upload-zone {
+    border: 2px dashed #c9cdd4; border-radius: 8px; padding: 18px;
+    text-align: center; color: #86909c; cursor: pointer; transition: border-color .2s, background .2s;
+    font-size: 14px;
+  }
+  .upload-zone:hover, .upload-zone.dragover { border-color: #3370ff; background: #f0f6ff; color: #3370ff; }
+  .upload-zone input { display: none; }
+
+  .stage-wrap { position: relative; display: flex; justify-content: center; align-items: center;
+    min-height: 320px; background: repeating-conic-gradient(#fafafa 0 25%, #f3f3f3 0 50%) 0 0/20px 20px;
+    border-radius: 6px; overflow: hidden; }
+  #stage { display: block; max-width: 100%; max-height: 56vh; }
+  .stage-empty { position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; color: #b0b6bf; font-size: 14px; gap: 8px; }
+  .stage-empty .icon { font-size: 40px; }
+
+  /* 裁剪框 */
+  #cropBox {
+    position: absolute; border: 2px solid #3370ff; cursor: move;
+    box-shadow: 0 0 0 9999px rgba(0,0,0,.45); display: none; touch-action: none;
+  }
+  #cropBox .grid-v, #cropBox .grid-h { position: absolute; background: rgba(255,255,255,.55); }
+  #cropBox .grid-v { width: 1px; top: 0; bottom: 0; }
+  #cropBox .grid-h { height: 1px; left: 0; right: 0; }
+  .handle { position: absolute; width: 12px; height: 12px; background: #fff;
+    border: 2px solid #3370ff; border-radius: 2px; }
+  .h-nw { left: -7px; top: -7px; cursor: nwse-resize; }
+  .h-n  { left: calc(50% - 6px); top: -7px; cursor: ns-resize; }
+  .h-ne { right: -7px; top: -7px; cursor: nesw-resize; }
+  .h-e  { right: -7px; top: calc(50% - 6px); cursor: ew-resize; }
+  .h-se { right: -7px; bottom: -7px; cursor: nwse-resize; }
+  .h-s  { left: calc(50% - 6px); bottom: -7px; cursor: ns-resize; }
+  .h-sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
+  .h-w  { left: -7px; top: calc(50% - 6px); cursor: ew-resize; }
+  .size-tag {
+    position: absolute; left: 0; top: -26px; background: #3370ff; color: #fff;
+    font-size: 12px; padding: 2px 8px; border-radius: 3px; white-space: nowrap; pointer-events: none;
+  }
+
+  /* 右侧：控制与预览 */
+  .right { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 240px; max-width: 320px; }
+  .card h2 { font-size: 14px; font-weight: 600; margin-bottom: 10px; color: #4e5969; }
+  .ratio-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ratio-btn {
+    padding: 7px 14px; border: 1px solid #c9cdd4; background: #fff; border-radius: 6px;
+    cursor: pointer; font-size: 13px; color: #4e5969; transition: all .15s;
+  }
+  .ratio-btn:hover { border-color: #3370ff; color: #3370ff; }
+  .ratio-btn.active { background: #3370ff; border-color: #3370ff; color: #fff; }
+  .ratio-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  .preview-wrap { display: flex; justify-content: center; align-items: center;
+    min-height: 180px; background: repeating-conic-gradient(#fafafa 0 25%, #f3f3f3 0 50%) 0 0/14px 14px;
+    border-radius: 6px; overflow: hidden; color: #b0b6bf; font-size: 13px; }
+  #preview { display: block; max-width: 100%; max-height: 240px; }
+
+  .fmt-row { display: flex; gap: 12px; align-items: center; font-size: 13px; color: #4e5969; }
+  .fmt-row select { padding: 5px 8px; border: 1px solid #c9cdd4; border-radius: 5px; font-size: 13px; }
+
+  .btn {
+    width: 100%; padding: 10px; border: none; border-radius: 6px; font-size: 14px;
+    cursor: pointer; transition: opacity .15s;
+  }
+  .btn-primary { background: #3370ff; color: #fff; font-weight: 500; }
+  .btn-primary:hover { opacity: .88; }
+  .btn-primary:disabled { background: #b8cdfd; cursor: not-allowed; }
+  .btn-ghost { background: #fff; color: #4e5969; border: 1px solid #c9cdd4; margin-top: 8px; }
+  .btn-ghost:hover { color: #3370ff; border-color: #3370ff; }
+  footer { text-align: center; font-size: 12px; color: #a9aeb8; padding: 10px; }
+  @media (max-width: 760px) {
+    main { flex-direction: column; }
+    .right { max-width: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>图片裁剪工具</h1>
+  <span class="tip">全程本地处理，图片不会上传服务器</span>
+</header>
+<main>
+  <div class="left">
+    <div class="card">
+      <div class="upload-zone" id="dropZone">
+        点击选择图片，或把图片拖到这里（也可直接 Ctrl+V 粘贴截图）
+        <input type="file" id="fileInput" accept="image/*">
+      </div>
+    </div>
+    <div class="card" style="flex:1; display:flex; flex-direction:column;">
+      <div class="stage-wrap" id="stageWrap">
+        <div class="stage-empty" id="stageEmpty">
+          <div class="icon">🖼️</div>
+          <div>先选择一张图片</div>
+        </div>
+        <canvas id="stage"></canvas>
+        <div id="cropBox">
+          <div class="grid-v" style="left:33.33%"></div>
+          <div class="grid-v" style="left:66.66%"></div>
+          <div class="grid-h" style="top:33.33%"></div>
+          <div class="grid-h" style="top:66.66%"></div>
+          <div class="size-tag" id="sizeTag"></div>
+          <div class="handle h-nw" data-h="nw"></div>
+          <div class="handle h-n"  data-h="n"></div>
+          <div class="handle h-ne" data-h="ne"></div>
+          <div class="handle h-e"  data-h="e"></div>
+          <div class="handle h-se" data-h="se"></div>
+          <div class="handle h-s"  data-h="s"></div>
+          <div class="handle h-sw" data-h="sw"></div>
+          <div class="handle h-w"  data-h="w"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="right">
+    <div class="card">
+      <h2>裁剪比例</h2>
+      <div class="ratio-row">
+        <button class="ratio-btn active" data-ratio="free" id="btnFree">自由</button>
+        <button class="ratio-btn" data-ratio="1">1:1</button>
+        <button class="ratio-btn" data-ratio="1.3333">4:3</button>
+        <button class="ratio-btn" data-ratio="0.5625">9:16</button>
+      </div>
+    </div>
+    <div class="card" style="flex:1">
+      <h2>实时预览</h2>
+      <div class="preview-wrap">
+        <span id="previewEmpty">暂无预览</span>
+        <canvas id="preview" style="display:none"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="fmt-row">
+        <label>导出格式</label>
+        <select id="fmtSel">
+          <option value="png">PNG</option>
+          <option value="jpeg">JPG</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" id="btnDownload" disabled>下载裁剪图</button>
+      <button class="btn btn-ghost" id="btnReset" disabled>重新选图</button>
+    </div>
+  </div>
+</main>
+<footer>图片裁剪工具 v1 · 纯前端本地处理</footer>
+
+<script>
+/* ---------- 纯几何逻辑（可独立测试） ---------- */
+var CM = {
+  clamp: function (v, lo, hi) { return Math.min(hi, Math.max(lo, v)); },
+
+  /* 把矩形夹回画布范围内，最小尺寸 minSize */
+  clampRect: function (r, maxW, maxH, minSize) {
+    minSize = minSize || 8;
+    var w = Math.max(minSize, Math.min(r.w, maxW));
+    var h = Math.max(minSize, Math.min(r.h, maxH));
+    return {
+      x: CM.clamp(r.x, 0, maxW - w),
+      y: CM.clamp(r.y, 0, maxH - h),
+      w: w, h: h
+    };
+  },
+
+  /* 以锚点(anchor: 'center' 或 {x,y} 0~1)生成符合宽高比的最大矩形 */
+  aspectRect: function (aspect, maxW, maxH, anchor) {
+    var w, h;
+    if (maxW / maxH > aspect) { h = maxH; w = maxH * aspect; }
+    else { w = maxW; h = maxW / aspect; }
+    var ax, ay;
+    if (!anchor || anchor === 'center') { ax = 0.5; ay = 0.5; } else { ax = anchor.x; ay = anchor.y; }
+    var x = CM.clamp((maxW - w) * ax, 0, maxW - w);
+    var y = CM.clamp((maxH - h) * ay, 0, maxH - h);
+    return { x: x, y: y, w: w, h: h };
+  },
+
+  /* 拖动手柄时按 handle 方向调整矩形；aspect 为 null 表示自由 */
+  resizeByHandle: function (handle, r, dx, dy, aspect, maxW, maxH) {
+    var minSize = 16, out;
+
+    if (aspect == null) {
+      var left = r.x, top = r.y, right = r.x + r.w, bottom = r.y + r.h;
+      if (handle.indexOf('e') >= 0) right = r.x + r.w + dx;
+      if (handle.indexOf('s') >= 0) bottom = r.y + r.h + dy;
+      if (handle.indexOf('w') >= 0) left = r.x + dx;
+      if (handle.indexOf('n') >= 0) top = r.y + dy;
+      left = CM.clamp(left, 0, right - minSize);
+      top = CM.clamp(top, 0, bottom - minSize);
+      right = CM.clamp(right, left + minSize, maxW);
+      bottom = CM.clamp(bottom, top + minSize, maxH);
+      out = { x: Math.min(left, right), y: Math.min(top, bottom),
+        w: Math.abs(right - left), h: Math.abs(bottom - top) };
+      return CM.clampRect(out, maxW, maxH, minSize);
+    }
+
+    /* 锁比例：始终以原始矩形为基准，对边/对角为固定锚点 */
+    var oL = r.x, oT = r.y, oR = r.x + r.w, oB = r.y + r.h;
+    var ax, ay;
+    if (handle === 'se') { ax = oL; ay = oT; }
+    else if (handle === 'nw') { ax = oR; ay = oB; }
+    else if (handle === 'ne') { ax = oL; ay = oB; }
+    else if (handle === 'sw') { ax = oR; ay = oT; }
+    else if (handle === 'e') { ax = oL; ay = (oT + oB) / 2; }
+    else if (handle === 'w') { ax = oR; ay = (oT + oB) / 2; }
+    else if (handle === 's') { ax = (oL + oR) / 2; ay = oT; }
+    else { ax = (oL + oR) / 2; ay = oB; } /* n */
+
+    /* 指向点（原始坐标 + 一次增量） */
+    var px, py;
+    if (handle === 'se') { px = oR + dx; py = oB + dy; }
+    else if (handle === 'nw') { px = oL + dx; py = oT + dy; }
+    else if (handle === 'ne') { px = oR + dx; py = oT + dy; }
+    else if (handle === 'sw') { px = oL + dx; py = oB + dy; }
+    else if (handle === 'e') { px = oR + dx; py = ay; }
+    else if (handle === 'w') { px = oL + dx; py = ay; }
+    else if (handle === 's') { px = ax; py = oB + dy; }
+    else { px = ax; py = oT + dy; }
+
+    var w = Math.abs(px - ax), h = Math.abs(py - ay);
+    var candW = Math.max(w, h * aspect);
+    var candH = candW / aspect;
+
+    /* 锚点可用空间收敛（不出画布） */
+    var availW;
+    if (handle === 'nw' || handle === 'sw' || handle === 'w') availW = ax;
+    else if (handle === 'ne' || handle === 'se' || handle === 'e') availW = maxW - ax;
+    else availW = Math.min(ax, maxW - ax) * 2; /* n / s 居中扩展 */
+    if (candW > availW) { candW = availW; candH = candW / aspect; }
+
+    var availH;
+    if (handle === 'nw' || handle === 'ne' || handle === 'n') availH = ay;
+    else if (handle === 'sw' || handle === 'se' || handle === 's') availH = maxH - ay;
+    else availH = Math.min(ay, maxH - ay) * 2; /* e / w 居中扩展 */
+    if (candH > availH) { candH = availH; candW = candH * aspect; }
+
+    if (candW > availW) { candW = availW; candH = candW / aspect; }
+    candW = Math.max(candW, minSize);
+    candH = candW / aspect;
+    if (candH > availH) { candH = availH; candW = candH * aspect; }
+
+    var nx, ny;
+    if (handle === 'se') { nx = ax; ny = ay; }
+    else if (handle === 'nw') { nx = ax - candW; ny = ay - candH; }
+    else if (handle === 'ne') { nx = ax; ny = ay - candH; }
+    else if (handle === 'sw') { nx = ax - candW; ny = ay; }
+    else if (handle === 'e') { nx = ax; ny = ay - candH / 2; }
+    else if (handle === 'w') { nx = ax - candW; ny = ay - candH / 2; }
+    else if (handle === 's') { nx = ax - candW / 2; ny = ay; }
+    else { nx = ax - candW / 2; ny = ay - candH; }
+
+    out = { x: nx, y: ny, w: candW, h: candH };
+    out.x = CM.clamp(out.x, 0, maxW - out.w);
+    out.y = CM.clamp(out.y, 0, maxH - out.h);
+    return out;
+  },
+
+  /* 显示坐标 → 原图坐标（四舍五入到整数像素） */
+  toNatural: function (r, scale) {
+    return {
+      x: Math.round(r.x / scale), y: Math.round(r.y / scale),
+      w: Math.max(1, Math.round(r.w / scale)), h: Math.max(1, Math.round(r.h / scale))
+    };
+  }
+};
+
+/* ---------- 界面逻辑 ---------- */
+(function () {
+  var stage = document.getElementById('stage');
+  var stageWrap = document.getElementById('stageWrap');
+  var stageEmpty = document.getElementById('stageEmpty');
+  var cropBox = document.getElementById('cropBox');
+  var sizeTag = document.getElementById('sizeTag');
+  var preview = document.getElementById('preview');
+  var previewEmpty = document.getElementById('previewEmpty');
+  var fileInput = document.getElementById('fileInput');
+  var dropZone = document.getElementById('dropZone');
+  var btnDownload = document.getElementById('btnDownload');
+  var btnReset = document.getElementById('btnReset');
+  var fmtSel = document.getElementById('fmtSel');
+  var ratioBtns = Array.prototype.slice.call(document.querySelectorAll('.ratio-btn'));
+
+  var img = null, scale = 1, aspect = null;
+  var rect = { x: 0, y: 0, w: 0, h: 0 };
+  var drag = null;
+
+  function setStatus() {
+    var has = !!img;
+    btnDownload.disabled = !has;
+    btnReset.disabled = !has;
+    ratioBtns.forEach(function (b) { b.disabled = !has; });
+    stageEmpty.style.display = has ? 'none' : 'flex';
+    cropBox.style.display = has ? 'block' : 'none';
+    preview.style.display = has ? 'block' : 'none';
+    previewEmpty.style.display = has ? 'none' : 'block';
+  }
+
+  function fitStage() {
+    if (!img) return;
+    var maxW = stageWrap.clientWidth - 16;
+    var maxH = Math.max(280, window.innerHeight * 0.56);
+    scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight, 1);
+    var dw = Math.max(1, Math.round(img.naturalWidth * scale));
+    var dh = Math.max(1, Math.round(img.naturalHeight * scale));
+    stage.width = dw; stage.height = dh;
+    stage.style.width = dw + 'px'; stage.style.height = dh + 'px';
+    var ctx = stage.getContext('2d');
+    ctx.clearRect(0, 0, dw, dh);
+    ctx.drawImage(img, 0, 0, dw, dh);
+    /* 初始裁剪框：居中 80% */
+    if (aspect) {
+      var r0 = CM.aspectRect(aspect, dw, dh, 'center');
+      var t = r0.w * 0.8;
+      rect = { x: (dw - t) / 2, y: (dh - t / aspect) / 2, w: t, h: t / aspect };
+    } else {
+      rect = { x: dw * 0.1, y: dh * 0.1, w: dw * 0.8, h: dh * 0.8 };
+    }
+    render();
+  }
+
+  function render() {
+    if (!img) return;
+    cropBox.style.left = rect.x + 'px';
+    cropBox.style.top = rect.y + 'px';
+    cropBox.style.width = rect.w + 'px';
+    cropBox.style.height = rect.h + 'px';
+    var nat = CM.toNatural(rect, scale);
+    sizeTag.textContent = nat.w + ' × ' + nat.h + ' px';
+    if (rect.y < 26) { sizeTag.style.top = '2px'; }
+    else { sizeTag.style.top = '-26px'; }
+    drawPreview(nat);
+  }
+
+  function drawPreview(nat) {
+    var maxPW = 260, maxPH = 220;
+    var pAspect = nat.w / nat.h;
+    var pw, ph;
+    if (pAspect > maxPW / maxPH) { pw = maxPW; ph = maxPW / pAspect; }
+    else { ph = maxPH; pw = maxPH * pAspect; }
+    preview.width = Math.round(pw); preview.height = Math.round(ph);
+    var ctx = preview.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.clearRect(0, 0, preview.width, preview.height);
+    ctx.drawImage(img, nat.x, nat.y, nat.w, nat.h, 0, 0, preview.width, preview.height);
+  }
+
+  function loadImage(src) {
+    var image = new Image();
+    image.onload = function () {
+      img = image;
+      setStatus();
+      fitStage();
+    };
+    image.onerror = function () { alert('图片加载失败，请换一张试试'); };
+    image.src = src;
+  }
+
+  function handleFile(file) {
+    if (!file || file.type.indexOf('image') !== 0) { alert('请选择图片文件'); return; }
+    var url = URL.createObjectURL(file);
+    loadImage(url);
+  }
+
+  fileInput.addEventListener('change', function (e) { handleFile(e.target.files[0]); });
+  dropZone.addEventListener('click', function () { fileInput.click(); });
+  dropZone.addEventListener('dragover', function (e) { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', function () { dropZone.classList.remove('dragover'); });
+  dropZone.addEventListener('drop', function (e) {
+    e.preventDefault(); dropZone.classList.remove('dragover');
+    handleFile(e.dataTransfer.files[0]);
+  });
+  document.addEventListener('paste', function (e) {
+    var items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].type.indexOf('image') === 0) { handleFile(items[i].getAsFile()); break; }
+    }
+  });
+
+  /* 拖拽与缩放（pointer 事件统一在 stageWrap 上处理） */
+  stageWrap.addEventListener('pointerdown', function (e) {
+    if (!img) return;
+    var wrap = stageWrap.getBoundingClientRect();
+    var stageRect = stage.getBoundingClientRect();
+    var ox = stageRect.left - wrap.left, oy = stageRect.top - wrap.top;
+    var px = e.clientX - wrap.left - ox;
+    var py = e.clientY - wrap.top - oy;
+    var target = e.target;
+    if (target.classList && target.classList.contains('handle')) {
+      drag = { type: 'resize', handle: target.getAttribute('data-h'),
+        startX: px, startY: py, startRect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h } };
+    } else if (target === cropBox) {
+      drag = { type: 'move', startX: px, startY: py, startRect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h } };
+    } else {
+      /* 点画布空白处：以点击点为中心重建裁剪框 */
+      var dw = stage.width, dh = stage.height;
+      var w, h;
+      if (aspect) {
+        var base = CM.aspectRect(aspect, dw, dh, 'center');
+        w = base.w * 0.6; h = w / aspect;
+      } else {
+        w = dw * 0.5; h = dh * 0.5;
+      }
+      rect = CM.clampRect({ x: px - w / 2, y: py - h / 2, w: w, h: h }, dw, dh, 16);
+      render();
+      return;
+    }
+    try { stageWrap.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+  });
+  stageWrap.addEventListener('pointermove', function (e) {
+    if (!drag || !img) return;
+    var wrap = stageWrap.getBoundingClientRect();
+    var stageRect = stage.getBoundingClientRect();
+    var ox = stageRect.left - wrap.left, oy = stageRect.top - wrap.top;
+    var px = e.clientX - wrap.left - ox;
+    var py = e.clientY - wrap.top - oy;
+    var dw = stage.width, dh = stage.height;
+    if (drag.type === 'move') {
+      rect = CM.clampRect({
+        x: drag.startRect.x + (px - drag.startX),
+        y: drag.startRect.y + (py - drag.startY),
+        w: drag.startRect.w, h: drag.startRect.h
+      }, dw, dh, 8);
+    } else {
+      rect = CM.resizeByHandle(drag.handle, drag.startRect, px - drag.startX, py - drag.startY, aspect, dw, dh);
+    }
+    render();
+  });
+  window.addEventListener('pointerup', function () { drag = null; });
+
+  /* 比例切换 */
+  ratioBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      ratioBtns.forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      var v = btn.getAttribute('data-ratio');
+      aspect = v === 'free' ? null : parseFloat(v);
+      if (!img) return;
+      var dw = stage.width, dh = stage.height;
+      if (aspect) {
+        var r = CM.aspectRect(aspect, dw, dh, 'center');
+        rect = CM.clampRect({ x: r.x + r.w * 0.1, y: r.y + r.h * 0.1, w: r.w * 0.8, h: r.h * 0.8 }, dw, dh, 16);
+      } else {
+        rect = CM.clampRect({ x: rect.x, y: rect.y, w: rect.w, h: rect.h }, dw, dh, 16);
+      }
+      render();
+    });
+  });
+
+  /* 下载 */
+  btnDownload.addEventListener('click', function () {
+    if (!img) return;
+    var nat = CM.toNatural(rect, scale);
+    var out = document.createElement('canvas');
+    out.width = nat.w; out.height = nat.h;
+    var ctx = out.getContext('2d');
+    ctx.drawImage(img, nat.x, nat.y, nat.w, nat.h, 0, 0, nat.w, nat.h);
+    var fmt = fmtSel.value;
+    var mime = fmt === 'jpeg' ? 'image/jpeg' : 'image/png';
+    out.toBlob(function (blob) {
+      if (!blob) { alert('导出失败，请重试'); return; }
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'cropped-' + Date.now() + '.' + (fmt === 'jpeg' ? 'jpg' : 'png');
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+    }, mime, 0.92);
+  });
+
+  /* 重置 */
+  btnReset.addEventListener('click', function () {
+    img = null; drag = null;
+    stage.getContext('2d').clearRect(0, 0, stage.width, stage.height);
+    fileInput.value = '';
+    setStatus();
+    preview.getContext('2d').clearRect(0, 0, preview.width, preview.height);
+  });
+
+  window.addEventListener('resize', function () { if (img) fitStage(); });
+
+  /* 供自动化测试使用 */
+  window.__cropTest = {
+    CM: CM, loadImageFile: handleFile,
+    getState: function () { return { has: !!img, scale: scale, aspect: aspect, rect: rect,
+      stageW: stage.width, stageH: stage.height }; },
+    setRect: function (r) { rect = CM.clampRect(r, stage.width, stage.height, 8); render(); }
+  };
+})();
+</script>
+</body>
+</html>
