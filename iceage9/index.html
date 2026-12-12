@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>冰河点将台 · 三国冰河放置</title>
+<link rel="stylesheet" href="./fonts.css">
+<style>
+/* ===== 美术规范：蜡笔手绘噪点 · 冰雪军帐子型（按立项卡#9锁定，不许自选） ===== */
+:root{
+  --c-bg:#F4F7F6;        /* 雪原米白 */
+  --c-primary:#4A7A96;   /* 冰河蓝：按钮/选中态，白字在其上 */
+  --c-ink:#2C2A26;       /* 炭黑：正文与描边 */
+  --c-ink-soft:#5A6B75;  /* 淡墨灰蓝：仅12px辅助说明 */
+  --c-red:#C4402F;       /* 朱砂红：点将令/印章/远征入口 */
+  --c-gold:#D9A441;      /* 描金黄：宝箱/徽章/称号 */
+  --c-ice:#A9C6D4;       /* 雪青浅：进度条与成功块底 */
+  --c-error:#C0392B;     /* 错误朱：仅失败叉/删除线 */
+  --card:#FFFFFF;
+  --font-title:"Smiley Sans","PingFang SC",sans-serif;
+  --font-body:"Alibaba PuHuiTi 3.0","PingFang SC",sans-serif;
+  --radius-card:16px; --radius-btn:24px; --radius-cell:10px;
+  --dur-page:260ms; --dur-modal:280ms; --dur-press:120ms;
+  --ease-out:cubic-bezier(0.22,1,0.36,1);
+  --ease-pop:cubic-bezier(0.34,1.56,0.64,1);
+  --ease-press:cubic-bezier(0.3,0.7,0.4,1);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;}
+body{
+  font-family:var(--font-body);color:var(--c-ink);background:var(--c-bg);
+  display:flex;justify-content:center;align-items:center;overflow:hidden;
+  touch-action:manipulation;user-select:none;-webkit-user-select:none;
+}
+#app{
+  width:375px;height:812px;max-height:100vh;position:relative;overflow:hidden;
+  background:var(--c-bg);
+}
+/* 雪原噪点纸感 */
+#app::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.5;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.35 0 0 0 0 0.42 0 0 0 0 0.46 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+/* ===== 顶部 88px ===== */
+#topbar{position:absolute;top:0;left:0;right:0;height:88px;padding:44px 16px 0;z-index:30;display:flex;align-items:center;}
+#gametitle{font-family:var(--font-title);font-size:22px;line-height:26px;color:var(--c-ink);letter-spacing:1px;}
+#powwrap{margin-left:auto;text-align:right;margin-right:10px;}
+#powlabel{font-size:12px;line-height:16px;color:var(--c-ink-soft);}
+#powval{font-family:var(--font-title);font-size:28px;line-height:32px;color:var(--c-primary);font-variant-numeric:tabular-nums;}
+#mutebtn{
+  width:40px;height:40px;border-radius:10px;border:2px solid var(--c-ink);
+  background:var(--card);display:flex;align-items:center;justify-content:center;
+  font-size:18px;cursor:pointer;box-shadow:1.5px 2px 0 var(--c-ink);
+}
+#mutebtn:active{transform:scale(0.96);}
+/* ===== 内容区 ===== */
+#content{position:absolute;top:88px;bottom:130px;left:0;right:0;overflow:hidden;z-index:10;}
+.page{position:absolute;inset:0;padding:10px 16px 0;display:none;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;}
+.page.show{display:block;animation:pagein var(--dur-page) var(--ease-out);}
+.page.show::-webkit-scrollbar{display:none;}
+@keyframes pagein{from{transform:translateX(24px);opacity:0;}to{transform:translateX(0);opacity:1;}}
+.card{
+  background:var(--card);border:2px solid var(--c-ink);border-radius:var(--radius-card);
+  box-shadow:2px 3px 0 rgba(44,42,38,.18);margin-bottom:10px;position:relative;
+}
+.card-h{font-family:var(--font-title);font-size:20px;line-height:26px;padding:10px 14px 2px;}
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  border:2px solid var(--c-ink);border-radius:var(--radius-btn);
+  font-family:var(--font-body);font-weight:400;font-size:16px;line-height:20px;
+  cursor:pointer;transition:transform var(--dur-press) var(--ease-press);position:relative;
+}
+.btn:active{transform:scale(0.96);}
+.btn-primary{background:var(--c-primary);color:#fff;box-shadow:2px 3px 0 rgba(44,42,38,.25);}
+.btn-red{background:var(--c-red);color:#fff;box-shadow:2px 3px 0 rgba(44,42,38,.25);}
+.btn-ghost{background:var(--card);color:var(--c-ink);box-shadow:1.5px 2px 0 rgba(44,42,38,.18);}
+.btn-gold{background:var(--c-gold);color:var(--c-ink);box-shadow:2px 3px 0 rgba(44,42,38,.25);}
+.btn:disabled{opacity:.45;cursor:default;}
+/* ===== 底部 130px ===== */
+#bottombar{position:absolute;bottom:0;left:0;right:0;height:130px;padding:10px 16px 24px;z-index:30;display:flex;flex-direction:column;gap:12px;background:linear-gradient(to top,var(--c-bg) 70%,rgba(244,247,246,0));}
+#claimbtn{width:343px;height:50px;margin:0 auto;font-size:18px;}
+#nav{display:flex;gap:8px;}
+.navbtn{
+  flex:1;height:44px;border:2px solid var(--c-ink);border-radius:var(--radius-cell);
+  background:var(--card);color:var(--c-ink);display:flex;align-items:center;justify-content:center;gap:4px;
+  font-size:14px;cursor:pointer;transition:transform var(--dur-press) var(--ease-press);position:relative;
+}
+.navbtn:active{transform:scale(0.96);}
+.navbtn.on{background:var(--c-primary);color:#fff;border-color:var(--c-ink);}
+.navbadge{
+  position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;
+  background:var(--c-red);color:#fff;font-size:12px;line-height:18px;text-align:center;padding:0 4px;
+  border:1.5px solid var(--card);display:none;
+}
+/* ===== 浮字 ===== */
+.floatnum{
+  position:absolute;z-index:60;font-family:var(--font-title);font-size:18px;color:var(--c-gold);
+  pointer-events:none;animation:floatup 900ms var(--ease-out) forwards;text-shadow:0 1px 0 rgba(44,42,38,.2);
+}
+@keyframes floatup{from{transform:translateY(0);opacity:1;}to{transform:translateY(-46px);opacity:0;}}
+/* ===== 弹窗 ===== */
+#modalwrap{position:absolute;inset:0;z-index:80;display:none;}
+#modalwrap.show{display:block;}
+#modalmask{position:absolute;inset:0;background:rgba(44,42,38,.45);}
+.modal{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:320px;background:var(--card);border:2px solid var(--c-ink);border-radius:var(--radius-card);
+  box-shadow:3px 4px 0 rgba(44,42,38,.3);padding:18px 16px 16px;
+  animation:modalin var(--dur-modal) var(--ease-pop);
+}
+.modal.hide{animation:modalout 180ms var(--ease-out) forwards;}
+@keyframes modalin{from{transform:translate(-50%,-50%) scale(0.88);opacity:0;}to{transform:translate(-50%,-50%) scale(1);opacity:1;}}
+@keyframes modalout{from{transform:translate(-50%,-50%) scale(1);opacity:1;}to{transform:translate(-50%,-50%) scale(0.94);opacity:0;}}
+.modal-title{font-family:var(--font-title);font-size:22px;text-align:center;margin-bottom:10px;}
+.modal-sub{font-size:14px;line-height:20px;color:var(--c-ink);text-align:center;}
+.modal-note{font-size:12px;line-height:16px;color:var(--c-ink-soft);text-align:center;}
+.modal .btn{width:100%;height:44px;margin-top:10px;}
+.stamp{
+  position:absolute;right:14px;top:-14px;width:52px;height:52px;
+  background:var(--c-red);color:#fff;border-radius:10px;border:2px solid var(--card);
+  display:flex;align-items:center;justify-content:center;font-family:var(--font-title);font-size:14px;
+  transform:rotate(-6deg);box-shadow:1.5px 2px 0 rgba(44,42,38,.3);
+}
+/* toast */
+#toast{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);z-index:90;
+  background:var(--c-ink);color:#fff;font-size:14px;padding:8px 16px;border-radius:12px;display:none;max-width:340px;text-align:center;}
+#toast.show{display:block;animation:toastin 200ms var(--ease-pop);}
+@keyframes toastin{from{transform:translateX(-50%) scale(0.9);opacity:0;}to{transform:translateX(-50%) scale(1);opacity:1;}}
+/* 广告仿真层 */
+#adlayer{position:absolute;inset:0;z-index:100;display:none;background:#0e2230;}
+#adlayer.show{display:flex;flex-direction:column;}
+#adstage{flex:1;position:relative;overflow:hidden;}
+#adtime{position:absolute;right:14px;top:14px;z-index:6;background:rgba(0,0,0,.55);color:#fff;font-size:13px;padding:3px 10px;border-radius:8px;font-variant-numeric:tabular-nums;}
+#adclose{
+  height:52px;margin:14px 16px 26px;border-radius:var(--radius-btn);border:2px solid var(--c-ink);
+  background:var(--c-gold);color:var(--c-ink);font-size:16px;cursor:pointer;display:none;
+  align-items:center;justify-content:center;
+}
+#adclose.show{display:flex;}
+/* ==================== 动效（美术规范锁定的曲线与时长） ==================== */
+.spark{
+  position:absolute;z-index:6;font-size:16px;color:var(--c-gold);
+  pointer-events:none;animation:sparkfly 850ms var(--ease-out) forwards;
+}
+@keyframes sparkfly{
+  0%{transform:translate(0,0) scale(0.6);opacity:1;}
+  100%{transform:translate(0,-60px) scale(1.15) rotate(30deg);opacity:0;}
+}
+@keyframes quake{
+  0%,100%{transform:translate(0,0);}
+  25%{transform:translate(-3px,1px);}
+  50%{transform:translate(3px,-1px);}
+  75%{transform:translate(-2px,1px);}
+}
+@keyframes meatk{
+  0%{transform:translateX(0) scale(1);}
+  45%{transform:translateX(10px) scale(1.06);}
+  100%{transform:translateX(0) scale(1);}
+}
+@keyframes mobhit{
+  0%,100%{transform:translateX(0);}
+  30%{transform:translateX(-4px);}
+  60%{transform:translateX(4px);}
+}
+@keyframes boxpop{
+  0%{transform:scale(0.5) rotate(-8deg);}
+  60%{transform:scale(1.15) rotate(3deg);}
+  100%{transform:scale(1) rotate(0);}
+}
+@keyframes famjump{
+  0%{transform:translateY(0);}
+  45%{transform:translateY(-14px) scale(1.1);}
+  100%{transform:translateY(0);}
+}
+@keyframes bosshit{
+  0%,100%{transform:translateX(0);}
+  30%{transform:translateX(-5px) rotate(-2deg);}
+  60%{transform:translateX(5px) rotate(2deg);}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- 顶部 -->
+  <div id="topbar">
+    <div>
+      <div id="gametitle">冰河点将台</div>
+    </div>
+    <div id="powwrap">
+      <div id="powlabel">全军战力</div>
+      <div id="powval">120</div>
+    </div>
+    <div id="mutebtn" role="button" aria-label="静音">🔊</div>
+  </div>
+
+  <!-- 内容区：三页 -->
+  <div id="content">
+    <!-- 主城 -->
+    <div class="page show" id="page-home">
+      <div class="card" id="prodcard" style="padding:10px 14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;gap:14px;">
+            <div><span style="font-size:14px;">🌾 粮草 <b id="foodval" style="font-family:var(--font-title);font-variant-numeric:tabular-nums;">0</b></span><div style="font-size:12px;color:var(--c-ink-soft);">待领 <b id="poolfood">0</b></div></div>
+            <div><span style="font-size:14px;">🪙 金币 <b id="goldval" style="font-family:var(--font-title);font-variant-numeric:tabular-nums;">0</b></span><div style="font-size:12px;color:var(--c-ink-soft);">待领 <b id="poolgold">0</b></div></div>
+          </div>
+          <div style="font-size:12px;color:var(--c-ink-soft);text-align:right;">粮 <b id="fpersec">2</b>/秒<br>金 <b id="gpersec">1</b>/秒</div>
+        </div>
+      </div>
+      <!-- 战斗区 -->
+      <div class="card" id="battlecard" style="padding:8px 12px 12px;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;padding:2px 2px 6px;">
+          <div class="card-h" style="padding:0;" id="levelname">第 1 关 · 冰原雪道</div>
+          <div style="font-size:12px;color:var(--c-ink-soft);">自动战斗中 · 零操作</div>
+        </div>
+        <div style="position:relative;height:196px;border-radius:12px;overflow:hidden;background:linear-gradient(180deg,#EAF2F5 0%,#F4F7F6 100%);border:2px solid var(--c-ink);">
+          <div id="battlefield" style="position:absolute;inset:0;"></div>
+        </div>
+        <div style="margin-top:8px;height:14px;border:2px solid var(--c-ink);border-radius:8px;background:#fff;overflow:hidden;">
+          <div id="wavehpbar" style="height:100%;width:100%;background:var(--c-ice);transition:width 300ms var(--ease-out);"></div>
+        </div>
+      </div>
+      <!-- 升级区 -->
+      <div style="display:flex;gap:10px;">
+        <div class="card" style="flex:1;padding:10px 12px;margin-bottom:0;">
+          <div class="card-h" style="padding:0;font-size:17px;">⚔ 点将升级</div>
+          <div style="font-size:12px;color:var(--c-ink-soft);margin:2px 0 6px;">军团 Lv.<b id="herolv">1</b> · 战力 +<span id="heropow">50</span></div>
+          <div class="btn btn-primary" id="uphero" style="height:40px;font-size:14px;border-radius:12px;">🌾 50 升级</div>
+        </div>
+        <div class="card" style="flex:1;padding:10px 12px;margin-bottom:0;">
+          <div class="card-h" style="padding:0;font-size:17px;">🏰 城防升级</div>
+          <div style="font-size:12px;color:var(--c-ink-soft);margin:2px 0 6px;">冰城 Lv.<b id="citylv">1</b> · 产出↑ 战力+</div>
+          <div class="btn btn-primary" id="upcity" style="height:40px;font-size:14px;border-radius:12px;">🪙 80 升级</div>
+        </div>
+      </div>
+      <!-- 出战武将 -->
+      <div class="card" style="padding:8px 12px 10px;margin-top:10px;">
+        <div class="card-h" style="padding:0 0 4px;font-size:16px;">🛡 出战阵容（点将自动上阵）</div>
+        <div id="lineup" style="display:flex;gap:8px;"></div>
+      </div>
+    </div>
+
+    <!-- 图鉴 -->
+    <div class="page" id="page-tujian">
+      <div class="card" style="padding:10px 14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div class="card-h" style="padding:0;">武将图鉴 · 24 格</div>
+          <div style="font-size:12px;color:var(--c-ink-soft);">已点亮 <b id="famsdone">0</b>/6 族 · 每族全军战力 +5%</div>
+        </div>
+      </div>
+      <div id="tujianGrid"></div>
+    </div>
+
+    <!-- 远征 -->
+    <div class="page" id="page-exp">
+      <div class="card" style="padding:12px 14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div class="card-h" style="padding:0;color:var(--c-red);">❄ 冰原远征 · 30 秒速局</div>
+          <div style="font-size:12px;color:var(--c-ink-soft);" id="bossrefresh">下一波 Boss 2:00:00</div>
+        </div>
+        <div style="font-size:12px;color:var(--c-ink-soft);margin-top:2px;">限时 30 秒打伤害，自动进全服伤害榜；打不过一键换阵重开，无惩罚。</div>
+      </div>
+      <div class="card" id="bosscard" style="padding:10px 14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-family:var(--font-title);font-size:18px;" id="bossname">雪怪大王 · 暴风雪之主</div>
+          <div style="font-family:var(--font-title);font-size:24px;color:var(--c-red);" id="exptimer">30.0</div>
+        </div>
+        <div style="position:relative;height:150px;margin-top:6px;border-radius:12px;background:linear-gradient(180deg,#DCE9EE,#F4F7F6);border:2px solid var(--c-ink);overflow:hidden;">
+          <div id="expfield" style="position:absolute;inset:0;"></div>
+        </div>
+        <div style="margin-top:8px;height:14px;border:2px solid var(--c-ink);border-radius:8px;background:#fff;overflow:hidden;">
+          <div id="bosshpbar" style="height:100%;width:100%;background:var(--c-ice);transition:width 200ms linear;"></div>
+        </div>
+        <div style="font-size:12px;color:var(--c-ink-soft);margin-top:6px;">本局伤害 <b id="expdmg" style="font-family:var(--font-title);font-variant-numeric:tabular-nums;">0</b></div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <div class="btn btn-red" id="expstart" style="flex:1;height:44px;">🗡 点将出兵 · 开局</div>
+          <div class="btn btn-gold" id="expad" style="width:118px;height:44px;font-size:13px;">▶ 看+10秒</div>
+        </div>
+      </div>
+      <div class="card" style="padding:10px 14px;">
+        <div class="card-h" style="padding:0 0 4px;">🏆 全服伤害榜（近一波）</div>
+        <div id="leaderboard" style="font-size:13px;line-height:20px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部 -->
+  <div id="bottombar">
+    <div class="btn btn-primary" id="claimbtn">🪙 一键领取（<span id="claimsum">0</span>）</div>
+    <div id="nav">
+      <div class="navbtn on" data-page="home">🏯 主城</div>
+      <div class="navbtn" data-page="tujian">📜 图鉴<span class="navbadge" id="tjbadge">!</span></div>
+      <div class="navbtn" data-page="exp">❄ 远征</div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="modalwrap"><div id="modalmask"></div><div id="modalhost" style="position:absolute;inset:0;"></div></div>
+  <div id="adlayer">
+    <div id="adstage">
+      <span class="adtag">广告 · 模拟激励视频</span>
+      <div id="adtime">3s</div>
+    </div>
+    <div id="adclose">领取奖励</div>
+  </div>
+</div>
+<script src="./game.js"></script>
+</body>
+</html>
