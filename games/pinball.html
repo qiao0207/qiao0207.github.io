@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="icon" href="data:,">
+<title>拔签救球</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:linear-gradient(160deg,#ffd6ec,#ffe9c9 55%,#d3f3ff);display:flex;justify-content:center;min-height:100vh;font-family:system-ui,-apple-system,"PingFang SC",sans-serif;user-select:none}
+#app{position:relative;width:100%;max-width:480px}
+#hud{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#fff8;border-radius:0 0 18px 18px;box-shadow:0 2px 8px #d58ab033}
+#hud b{font-size:18px;color:#b3477d}
+#hud .sp{flex:1}
+.hbtn{border:none;background:#fff;border-radius:12px;padding:7px 11px;font-size:17px;box-shadow:0 2px 6px #d58ab04d;cursor:pointer;color:#b3477d;font-weight:bold}
+.hbtn:active{transform:scale(.93)}
+#cv{display:block;width:100%;height:auto;touch-action:manipulation}
+#tip{text-align:center;color:#8a5a77;font-size:13px;padding:6px 0 12px}
+.modal{position:fixed;inset:0;background:#3a2340cc;display:none;align-items:center;justify-content:center;z-index:50}
+.modal.on{display:flex}
+.box{background:linear-gradient(160deg,#fff,#ffeff7);border-radius:22px;padding:22px 20px;width:82%;max-width:340px;text-align:center;box-shadow:0 10px 30px #00000059}
+.box h2{color:#b3477d;font-size:21px;margin-bottom:8px}
+.box p{color:#7a5870;font-size:14px;line-height:1.6;margin-bottom:12px}
+.bbtn{display:block;width:100%;border:none;border-radius:14px;padding:11px;font-size:16px;font-weight:bold;margin-top:10px;cursor:pointer}
+.bbtn:active{transform:scale(.97)}
+.b1{background:linear-gradient(90deg,#ff8fb5,#ff6a9e);color:#fff}
+.b2{background:#fff;color:#b3477d;border:2px solid #ffb1cc}
+.bdis{background:#ccc!important;color:#888!important;pointer-events:none}
+#mSettle .stars{font-size:40px;letter-spacing:6px;min-height:52px}
+#mSettle .stars i{opacity:0;font-style:normal;display:inline-block;transform:scale(0)}
+#mSettle .stars i.pop{animation:pop .45s forwards}
+@keyframes pop{60%{transform:scale(1.6)}100%{transform:scale(1);opacity:1}}
+#mSettle .num{font-size:34px;color:#ff6a9e;font-weight:bold}
+#mBook .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.bk{background:#fff;border-radius:14px;padding:10px;font-size:13px;color:#7a5870}
+.bk.un{box-shadow:0 0 0 2px #ff9dbd inset}
+.bk .em{font-size:26px}
+.bk.lock{opacity:.45;filter:grayscale(1)}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#3a2340e6;color:#fff;padding:8px 16px;border-radius:12px;font-size:14px;display:none;z-index:60}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <b id="lv">第1关</b><span id="st">⭐0</span>
+    <span class="sp"></span>
+    <button class="hbtn" id="btnHint">💡<i id="hintN">3</i></button>
+    <button class="hbtn" id="btnBook">📖</button>
+    <button class="hbtn" id="btnMute">🔊</button>
+  </div>
+  <canvas id="cv" width="390" height="640"></canvas>
+  <div id="tip">点一下木签就拔出来，把小球全送进篮筐，小心别掉进岩浆！</div>
+</div>
+
+<div class="modal" id="mFail"><div class="box">
+  <h2 id="failT">球全灭啦</h2><p id="failP">这关的球没能救回来。</p>
+  <button class="bbtn b1" id="btnAd">📺 看广告重排本关</button>
+  <button class="bbtn b2" id="btnGive">直接重排</button>
+</div></div>
+
+<div class="modal" id="mChoice"><div class="box">
+  <h2>连败保护</h2><p>连败 3 次了，选一个帮手：</p>
+  <button class="bbtn b1" id="c1">✨ 高亮正确首签</button>
+  <button class="bbtn b1" id="c2">🌋 岩浆延迟 2 秒爆</button>
+  <button class="bbtn b1" id="c3">💡 送免费提示一次</button>
+</div></div>
+
+<div class="modal" id="mSettle"><div class="box">
+  <h2>过关啦！</h2>
+  <div class="stars" id="stars"><i>⭐</i><i>⭐</i><i>⭐</i></div>
+  <div class="num" id="snum">0</div><p id="snext">救回 0 个球</p>
+  <button class="bbtn b1" id="btnNext">下一关 ▶</button>
+</div></div>
+
+<div class="modal" id="mInter"><div class="box">
+  <h2>休息一下</h2><p id="interP">2 秒后继续…</p>
+</div></div>
+
+<div class="modal" id="mBook"><div class="box">
+  <h2>球球图鉴</h2><p>每过 5 关点亮一款新球</p>
+  <div class="grid" id="bookGrid"></div>
+  <button class="bbtn b2" id="btnBookC">关 闭</button>
+</div></div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+// ===== 音频引擎 =====
+const AE=(()=>{let ctx,master,muted=false,bgmTimer=null;
+ function ensure(){if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();master=ctx.createGain();master.gain.value=muted?0:.5;master.connect(ctx.destination);}if(ctx.state==='suspended')ctx.resume();}
+ function tone(f,type,dur,gain,when){ensure();const t=ctx.currentTime+(when||0);const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(gain,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05);}
+ const MEL=[262,330,392,330,349,440,392,330,294,370,440,370,392,494,440,392];
+ function startBGM(){ensure();if(bgmTimer)return;let i=0;bgmTimer=setInterval(()=>{if(!muted){tone(MEL[i%16],'triangle',.3,.07);if(i%4===0)tone(MEL[i%16]/2,'sine',.34,.05);}i++;},340);}
+ function sfx(name){const m={
+  pull:()=>{tone(520,'square',.08,.12);tone(760,'square',.06,.08,.04);},
+  collect:()=>{tone(660,'sine',.12,.14);tone(990,'sine',.14,.1,.06);},
+  lava:()=>{tone(120,'sawtooth',.3,.16);tone(80,'square',.35,.1,.05);},
+  gold:()=>{tone(220,'square',.2,.14);tone(180,'square',.25,.14,.15);tone(140,'square',.3,.14,.3);},
+  star:()=>{tone(880,'sine',.1,.12);tone(1174,'sine',.12,.1,.08);},
+  click:()=>tone(440,'sine',.05,.08),
+  hint:()=>{tone(587,'triangle',.1,.1);tone(784,'triangle',.12,.1,.08);},
+  win:()=>{tone(523,'sine',.12,.12);tone(659,'sine',.12,.12,.1);tone(784,'sine',.18,.12,.2);},
+  fail:()=>{tone(330,'sawtooth',.18,.12);tone(262,'sawtooth',.22,.12,.12);}
+ };if(m[name])m[name]();}
+ function toggleMute(){muted=!muted;if(ctx)master.gain.value=muted?0:.5;return muted;}
+ window.addEventListener('pointerdown',()=>{ensure();startBGM();});
+ return {sfx,toggleMute,isMuted:()=>muted};
+})();
+const SFX_NAMES=['pull','collect','lava','gold','star','click','hint','win','fail'];
+
+// ===== 工具 =====
+function mul32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+
+// ===== 常量 =====
+const W=390,H=640,R=14,DT=1/120,GRAV=1500,WL=6,WR=384;
+const SLANTS=[[56,470,150,588],[334,470,240,588]];   // 漏斗斜坡，把球都导向中央
+const FLOORS=[[6,594,22,601],[98,592,151,601],[239,601,292,592],[368,601,384,594]];
+const POCKET_DEFS=[[60,76],[195,88],[330,76]];       // 左、中、右收集/岩浆口
+const SKINS=[
+ {lv:1, em:'🍒', name:'基础樱桃球', theme:'水果'},
+ {lv:5, em:'🍎', name:'苹果球',     theme:'水果'},
+ {lv:10,em:'🍇', name:'葡萄球',     theme:'水果'},
+ {lv:15,em:'🐱', name:'猫咪球',     theme:'动物'},
+ {lv:20,em:'🐧', name:'企鹅球',     theme:'动物'},
+ {lv:25,em:'💎', name:'红宝石球',   theme:'宝石'},
+ {lv:30,em:'🧿', name:'蓝宝石球',   theme:'宝石'},
+ {lv:35,em:'🌙', name:'月球球',     theme:'星球'},
+ {lv:40,em:'🪐', name:'土星球',     theme:'星球'}
+];
+const THEME_COLORS=['#ff5a76','#ff5a76','#a34fd0','#3fa9f5','#3fa9f5','#20c997','#3fa9f5','#9b8cff','#c9a227'];
+
+// ===== 关卡生成（确定性） =====
+function pinCount(n){return Math.round(3+(n-1)*12/39);}
+function isGoldLevel(n){return n===4||n===8||n===10;}
+function genLevel(n){
+  const rng=mul32(n*1013904223+12345);
+  const cnt=pinCount(n);
+  const stackXs=[140,175,210,245,280];
+  const nSt=Math.min(5,Math.ceil(cnt/4));
+  const per=Math.floor(cnt/nSt),rem=cnt-per*nSt;
+  const pins=[],balls=[];let pid=0,bid=0;
+  for(let s=0;s<nSt;s++){
+    const k=per+(s<rem?1:0);
+    const x=clamp(Math.round(stackXs[s]+(rng()*10-5)),130,305);
+    const y0=160+Math.floor(rng()*30);
+    for(let i=0;i<k;i++)pins.push({id:pid++,x:x,y:y0+i*84,w:36,gold:false,pulled:false,pullT:0});
+  }
+  pins.forEach(p=>{balls.push({id:bid++,pin:p.id,off:-0,dead:false,collected:false,fuse:0,x:0,y:0,vx:0,vy:0,rest:0});});
+  if(n>=5){ // 双球签（难度加料）
+    for(const p of pins){if(balls.filter(b=>b.pin===p.id).length===1&&rng()<0.3){balls.push({id:bid++,pin:p.id,off:1,dead:false,collected:false,fuse:0,x:0,y:0,vx:0,vy:0,rest:0});p.w=64;}}
+  }
+  if(isGoldLevel(n)){const gi=Math.floor(rng()*pins.length);pins[gi].gold=true;}
+  const pockets=POCKET_DEFS.map((d,i)=>({cx:d[0],w:d[1],type:i===1?'col':(n<3?'col':'lava'),count:0}));
+  return {lvl:n,pins,balls,pockets,floats:[],cnt,extra:0};
+}
+
+// ===== 物理 =====
+function segCollide(b,ax,ay,bx,by,pad,rest,fric){
+  const dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy||0.001;
+  let t=((b.x-ax)*dx+(b.y-ay)*dy)/L2;t=t<0?0:t>1?1:t;
+  const cx=ax+t*dx,cy=ay+t*dy;
+  let nx=b.x-cx,ny=b.y-cy,d=Math.hypot(nx,ny);
+  if(d<0.0001){nx=0;ny=-1;d=0.0001;}
+  const rr=R+pad;
+  if(d<rr){
+    nx/=d;ny/=d;
+    b.x=cx+nx*(rr+0.05);b.y=cy+ny*(rr+0.05);
+    const vn=b.vx*nx+b.vy*ny;
+    if(vn<0){b.vx-=vn*nx;b.vy-=vn*ny;}  // 法向全量抵消：落签即稳，斜坡沿切向滑行
+    const tx=-ny,ty=nx,vt=b.vx*tx+b.vy*ty;
+    b.vx-=vt*(1-fric)*tx;b.vy-=vt*(1-fric)*ty;
+    return true;
+  }
+  return false;
+}
+function stepPhysics(st,dt){
+  const bs=st.balls,ps=st.pins,pk=st.pockets,lavaDelay=st.lavaDelay||0;
+  for(const b of bs){
+    if(b.dead||b.collected)continue;
+    if(b.fuse>0){b.fuse-=dt;if(b.fuse<=0){b.dead=true;b.boom=0.5;return;}continue;}
+    b.vy+=GRAV*dt;
+    b.x+=b.vx*dt;b.y+=b.vy*dt;
+    // 墙
+    if(b.x<WL+R){b.x=WL+R;if(b.vx<0)b.vx=-b.vx*.4;}
+    if(b.x>WR-R){b.x=WR-R;if(b.vx>0)b.vx=-b.vx*.4;}
+    // 木签（未拔）
+    for(const p of ps){
+      if(p.pulled)continue;
+      if(segCollide(b,p.x-p.w/2,p.y,p.x+p.w/2,p.y,3,.15,.92))b.onPin=true;
+    }
+    // 漏斗斜坡与底板
+    for(const s of SLANTS)if(segCollide(b,s[0],s[1],s[2],s[3],0,.25,.9))b.onSurf=true;
+    for(const f of FLOORS)if(segCollide(b,f[0],f[1],f[2],f[3],0,.25,.9))b.onSurf=true;
+    // 球-球
+    for(const o of bs){
+      if(o===b||o.dead||o.collected)continue;
+      const dx=o.x-b.x,dy=o.y-b.y,d=Math.hypot(dx,dy)||.001,min=2*R;
+      if(d<min){
+        const nx=dx/d,ny=dy/d,push=(min-d)/2;
+        b.x-=nx*push;b.y-=ny*push;o.x+=nx*push;o.y+=ny*push;
+        const rvx=o.vx-b.vx,rvy=o.vy-b.vy,vn=rvx*nx+rvy*ny;
+        if(vn<0){const j=-vn*.55;b.vx-=j*nx;b.vy-=j*ny;o.vx+=j*nx;o.vy+=j*ny;}
+      }
+    }
+    // 收集/岩浆口
+    if(b.y>594){
+      let done=false;
+      for(const p of pk){
+        if(Math.abs(b.x-p.cx)<p.w/2){
+          if(p.type==='col'){b.collected=true;p.count++;st.floats.push({x:p.cx,y:560,txt:'+10',t:0});}
+          else{if(lavaDelay>0){b.fuse=lavaDelay;}else{b.dead=true;b.boom=0.5;}}
+          done=true;break;
+        }
+      }
+      if(!done&&b.y>618){ // 兜底
+        const p=pk.reduce((a,c)=>Math.abs(b.x-c.cx)<Math.abs(b.x-a.cx)?c:a,pk[0]);
+        if(p.type==='col'){b.collected=true;p.count++;}else{b.dead=true;b.boom=0.5;}
+      }
+    }
+    // 卡住兜底：低速太久且不在木签上才给微小确定性推力（防斜坡缝卡死，不动签上的球）
+    const sp=Math.hypot(b.vx,b.vy);
+    if(sp<20)b.rest+=dt;else b.rest=0;
+    if(b.rest>2.5&&!b.onPin){b.vx+=((b.id%2)?1:-1)*30;b.rest=0;}
+    b.onPin=false;b.onSurf=false;
+  }
+}
+function resolved(st){return st.balls.every(b=>b.dead||b.collected);}
+function settled(st){
+  if(resolved(st))return true;
+  return st.balls.every(b=>b.dead||b.collected||Math.hypot(b.vx,b.vy)<20&&b.rest>0.2);
+}
+// 无头仿真：按给定顺序拔签，签间等球停稳；返回 {collected,dead}
+function runHeadless(level,order){
+  const st={pins:level.pins.map(p=>({...p})),balls:level.balls.map(b=>({...b})),pockets:level.pockets.map(p=>({...p})),floats:[],lavaDelay:0};
+  placeBalls(st);
+  let oi=0,quiet=0,steps=0;
+  while(steps<30000){
+    stepPhysics(st,DT);steps++;
+    if(oi<order.length&&settled(st)){
+      const pin=st.pins.find(p=>p.id===order[oi]&&!p.pulled);
+      if(pin){pin.pulled=true;}
+      oi++;quiet=0;
+    }
+    if(oi>=order.length&&resolved(st))break;
+    quiet=resolved(st)?quiet+1:0;
+    if(quiet>2400)break;
+  }
+  return {collected:st.balls.filter(b=>b.collected).length,dead:st.balls.filter(b=>b.dead).length,steps};
+}
+function bottomFirst(level){return level.pins.slice().sort((a,b)=>b.y-a.y||a.id-b.id).map(p=>p.id);}
+function placeBalls(st){
+  const map={};st.pins.forEach(p=>map[p.id]=p);
+  const byPin={};
+  st.balls.forEach(b=>{if(!byPin[b.pin])byPin[b.pin]=[];byPin[b.pin].push(b);});
+  for(const k in byPin){
+    const arr=byPin[k],p=map[k];
+    arr.sort((a,b)=>a.off-b.off);
+    arr.forEach((b,i)=>{const slot=(i-(arr.length-1)/2)*(R*2+4);b.x=p.x+slot;b.y=p.y-R-3;b.vx=0;b.vy=0;b.rest=0;b.boom=0;});
+  }
+}
+// 生成并自校验：全拔顺序仿真若死球则逐级降难度，保证每关有解
+function makeLevel(n){
+  let lv=genLevel(n);
+  for(let a=0;a<14;a++){
+    const r=runHeadless(lv,bottomFirst(lv));
+    if(r.dead===0)return lv;
+    const extras=lv.balls.filter(b=>b.off===1);
+    if(extras.length){const t=extras[extras.length-1];lv.balls=lv.balls.filter(b=>b!==t);const p=lv.pins.find(p=>p.id===t.pin);if(!lv.balls.some(b=>b.pin===p.id||b.off===1))p.w=36;continue;}
+    lv=genLevel(n); // 重摇种子（种子固定则此路径极少触发）
+  }
+  return lv;
+}
+
+// ===== 全局状态与存档 =====
+const SAVE_KEY='pinball_save_v1';
+const S={lvObj:null,floats:[],boomFx:[],hintPinId:-1,hintT:0,buff:null,lavaDelay:0,
+  lvl:1,maxLvl:1,stars:{},hintDate:'',hintFree:3,hintAd:0,failStreak:0,adRetryUsed:false,
+  lastSettle:null,mode:'play',fps:0};
+function todayStr(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+function saveGame(){
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify({lvl:S.lvl,maxLvl:S.maxLvl,stars:S.stars,
+    hintDate:S.hintDate,hintFree:S.hintFree,hintAd:S.hintAd,failStreak:S.failStreak,muted:AE.isMuted()}));}catch(e){}
+}
+function loadGame(){
+  let d=null;try{d=JSON.parse(localStorage.getItem(SAVE_KEY));}catch(e){}
+  if(d){S.lvl=d.lvl||1;S.maxLvl=d.maxLvl||1;S.stars=d.stars||{};S.hintDate=d.hintDate||'';
+    S.hintFree=typeof d.hintFree==='number'?d.hintFree:3;S.hintAd=d.hintAd||0;S.failStreak=d.failStreak||0;
+    if(d.muted&&!AE.isMuted())AE.toggleMute();}
+  if(S.hintDate!==todayStr()){S.hintDate=todayStr();S.hintFree=3;S.hintAd=0;}
+}
+function curSkin(){let s=SKINS[0];for(const k of SKINS)if(S.maxLvl>=k.lv)s=k;return s;}
+
+// ===== 关卡装载 =====
+function loadLevel(n){
+  S.lvl=n;S.maxLvl=Math.max(S.maxLvl,n);S.adRetryUsed=false;S.buff=null;S.lavaDelay=0;
+  S.lvObj=makeLevel(n);S.floats=[];S.boomFx=[];S.hintPinId=-1;S.mode='play';
+  placeBalls(S.lvObj);
+  if(S.buff==='highlight'){S.hintPinId=nextHintPin();S.hintT=5;}
+  syncHud();
+}
+function nextHintPin(){
+  const order=bottomFirst(S.lvObj).filter(id=>{const p=S.lvObj.pins.find(p=>p.id===id);return p&&!p.pulled;});
+  return order.length?order[0]:-1;
+}
+
+// ===== 拔签 =====
+function doPull(pin){
+  if(!pin||pin.pulled||S.mode!=='play')return false;
+  const remain=S.lvObj.pins.filter(p=>!p.pulled&&p.id!==pin.id).length;
+  if(pin.gold&&remain>0){ // 金签拔早：全盘皆输
+    AE.sfx('gold');
+    for(const b of S.lvObj.balls)if(!b.dead&&!b.collected){b.dead=true;b.boom=0.5;S.boomFx.push({x:b.x,y:b.y,t:0.5});}
+    S.mode='over';showFail('金签拔早，全盘皆输','金签要留到最后拔，这一关的球全报销了。');
+    return true;
+  }
+  pin.pulled=true;pin.pullT=0.18;AE.sfx('pull');
+  return true;
+}
+
+// ===== 结算 / 失败 =====
+function checkEnd(){
+  if(S.mode!=='play'||!resolved(S.lvObj))return;
+  const got=S.lvObj.balls.filter(b=>b.collected).length;
+  const dead=S.lvObj.balls.filter(b=>b.dead).length;
+  if(got===0){S.mode='over';showFail('球全灭啦','一个都没救回来，试试换个顺序拔签。');return;}
+  S.mode='over';AE.sfx('win');
+  const st=dead===0?3:dead===1?2:1;
+  S.lastSettle={got,dead,stars:st,lvl:S.lvl};
+  showSettle(S.lastSettle);
+}
+function showFail(t,p){
+  AE.sfx('fail');
+  document.getElementById('failT').textContent=t;
+  document.getElementById('failP').textContent=p;
+  const ad=document.getElementById('btnAd');
+  ad.classList.toggle('bdis',S.adRetryUsed);
+  document.getElementById('mFail').classList.add('on');
+}
+function doAdRetry(){ // 看广告重排本关：每关1次，第二次禁用
+  if(S.adRetryUsed)return false;
+  S.adRetryUsed=true;
+  document.getElementById('mFail').classList.remove('on');
+  playAd(()=>{resetLevel();});
+  return true;
+}
+function doGiveUp(){
+  document.getElementById('mFail').classList.remove('on');
+  S.failStreak++;
+  if(S.failStreak>=3){showChoice();return;}
+  resetLevel();
+}
+function showChoice(){document.getElementById('mChoice').classList.add('on');}
+function pickStreak(i){
+  document.getElementById('mChoice').classList.remove('on');
+  if(i===1)S.buff='highlight';
+  else if(i===2)S.lavaDelay=2;
+  else{S.hintFree++;syncHud();}
+  S.failStreak=0;
+  resetLevel();
+}
+function resetLevel(){
+  S.mode='play';S.lvObj=makeLevel(S.lvl);S.floats=[];S.boomFx=[];S.hintPinId=-1;
+  placeBalls(S.lvObj);
+  if(S.buff==='highlight'){S.hintPinId=nextHintPin();S.hintT=5;}
+  syncHud();
+}
+
+// ===== 广告插播（复用：失败重排 / 提示续量 / 关间插屏） =====
+function playAd(cb){
+  const m=document.getElementById('mInter'),p=document.getElementById('interP');
+  m.classList.add('on');let s=2;p.textContent=s+' 秒后继续…';
+  const t=setInterval(()=>{s--;if(s<=0){clearInterval(t);m.classList.remove('on');cb&&cb();}else p.textContent=s+' 秒后继续…';},1000);
+}
+function showSettle(r){
+  const m=document.getElementById('mSettle'),num=document.getElementById('snum'),
+        sEl=document.getElementById('stars'),nxt=document.getElementById('snext');
+  nxt.textContent='救回 '+r.got+' 个球'+(r.dead?'，丢了 '+r.dead+' 个':'，一个没丢！');
+  num.textContent='0';
+  sEl.querySelectorAll('i').forEach(i=>i.classList.remove('pop','dim'));
+  for(let i=r.stars;i<3;i++)sEl.querySelectorAll('i')[i].classList.add('dim');
+  m.classList.add('on');
+  const t0=performance.now(),dur=1600;
+  const tick=t=>{const k=Math.min(1,(t-t0)/dur);num.textContent=Math.round(r.got*10*k);
+    if(k<1)requestAnimationFrame(tick);};
+  requestAnimationFrame(tick);
+  const iss=sEl.querySelectorAll('i');
+  setTimeout(()=>{if(r.stars>=1){iss[0].classList.add('pop');AE.sfx('star');}},900);
+  setTimeout(()=>{if(r.stars>=2){iss[1].classList.add('pop');AE.sfx('star');}},1200);
+  setTimeout(()=>{if(r.stars>=3){iss[2].classList.add('pop');AE.sfx('star');}},1500);
+}
+function goNext(){
+  document.getElementById('mSettle').classList.remove('on');
+  S.stars[S.lvl]=Math.max(S.stars[S.lvl]||0,S.lastSettle.stars);
+  S.failStreak=0;saveGame();
+  const n=S.lvl+1;
+  const after=()=>loadLevel(n);
+  if(S.lvl%2===0){playAd(after);}else after(); // 关间插屏：每2关至多1次
+}
+
+// ===== 提示（每日3次+广告续3次，0点重置） =====
+function syncHud(){
+  document.getElementById('lv').textContent='第'+S.lvl+'关';
+  let tot=0;for(const k in S.stars)tot+=S.stars[k];
+  document.getElementById('st').textContent='⭐'+tot;
+  document.getElementById('hintN').textContent=S.hintFree;
+  document.getElementById('btnMute').textContent=AE.isMuted()?'🔇':'🔊';
+}
+function useHint(){
+  if(S.hintFree<=0)return 'no_hint';
+  S.hintFree--;AE.sfx('hint');
+  S.hintPinId=nextHintPin();S.hintT=3;syncHud();
+  return S.hintPinId;
+}
+function adHint(){ // 广告续3次（每日最多续3回）
+  if(S.hintAd>=3)return 'ad_max';
+  S.hintAd++;
+  playAd(()=>{S.hintFree+=3;syncHud();});
+  return 'ad_ok';
+}
+
+// ===== 图鉴 =====
+function renderBook(){
+  const g=document.getElementById('bookGrid');g.innerHTML='';
+  SKINS.forEach(k=>{
+    const un=S.maxLvl>=k.lv;
+    const d=document.createElement('div');
+    d.className='bk'+(un?' un':' lock');
+    d.innerHTML='<div class="em">'+(un?k.em:'🔒')+'</div>'+k.name+'<br><small>'+(un?k.theme+'球系':'第'+k.lv+'关点亮')+'</small>';
+    g.appendChild(d);
+  });
+}
+
+// ===== 渲染 =====
+const cv=document.getElementById('cv'),cx2=cv.getContext('2d');
+function draw(t){
+  const st=S.lvObj;if(!st)return;
+  cx2.clearRect(0,0,W,H);
+  // 背景
+  const bg=cx2.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#ffe3f1');bg.addColorStop(1,'#e0f7ff');
+  cx2.fillStyle=bg;cx2.fillRect(0,0,W,H);
+  // 岩浆池与篮筐
+  for(const p of st.pockets){
+    const x0=p.cx-p.w/2,x1=p.cx+p.w/2;
+    if(p.type==='lava'){
+      cx2.fillStyle='#ff5722';cx2.fillRect(x0,596,p.w,44);
+      cx2.fillStyle='#ffab40';
+      for(let i=0;i<4;i++){const bx=x0+10+i*((p.w-20)/3),by=600+6*Math.sin(t/300+i*2);cx2.beginPath();cx2.arc(bx,by,5,0,7);cx2.fill();}
+      cx2.fillStyle='#7a2e0e';cx2.font='bold 13px sans-serif';cx2.textAlign='center';cx2.fillText('岩浆',p.cx,628);
+    }else{
+      cx2.fillStyle='#4caf50';cx2.fillRect(x0,596,p.w,44);
+      cx2.strokeStyle='#2e7d32';cx2.lineWidth=3;cx2.strokeRect(x0+3,599,p.w-6,38);
+      cx2.fillStyle='#1b5e20';cx2.font='bold 14px sans-serif';cx2.textAlign='center';
+      cx2.fillText('🧺 '+p.count,p.cx,625);
+    }
+  }
+  // 斜坡
+  cx2.strokeStyle='#f48fb1';cx2.lineWidth=10;cx2.lineCap='round';
+  for(const s of SLANTS){cx2.beginPath();cx2.moveTo(s[0],s[1]);cx2.lineTo(s[2],s[3]);cx2.stroke();}
+  cx2.strokeStyle='#ce93d8';cx2.lineWidth=8;
+  for(const f of FLOORS){cx2.beginPath();cx2.moveTo(f[0],f[1]);cx2.lineTo(f[2],f[3]);cx2.stroke();}
+  // 木签
+  for(const p of st.pins){
+    if(p.pulled&&p.pullT<=0)continue;
+    let w=p.w,a=1;
+    if(p.pulled){p.pullT-=1/60;const k=Math.max(0,p.pullT/0.18);w=p.w*k;a=k;}
+    cx2.globalAlpha=a;
+    cx2.fillStyle=p.gold?'#ffca28':'#a1887f';
+    roundRect(p.x-w/2,p.y-4,w,8,4);cx2.fill();
+    if(p.gold){cx2.strokeStyle='#ff8f00';cx2.lineWidth=2;roundRect(p.x-w/2,p.y-4,w,8,4);cx2.stroke();}
+    cx2.globalAlpha=1;
+    if(S.hintT>0&&p.id===S.hintPinId&&!p.pulled){
+      cx2.strokeStyle='#00e5ff';cx2.lineWidth=3;cx2.setLineDash([6,5]);
+      cx2.strokeRect(p.x-w/2-10,p.y-16,w+20,30);cx2.setLineDash([]);
+    }
+  }
+  // 球
+  const sk=curSkin();
+  for(const b of st.balls){
+    if(b.collected)continue;
+    if(b.dead){if(b.boom>0){b.boom-=1/60;
+      const r=(0.5-b.boom)*46;
+      cx2.fillStyle='rgba(255,87,34,'+Math.max(0,b.boom*2)+')';
+      cx2.beginPath();cx2.arc(b.x,b.y,r,0,7);cx2.fill();}
+      continue;}
+    cx2.fillStyle=b.fuse>0?'#ff7043':THEME_COLORS[SKINS.indexOf(sk)]||'#ff5a76';
+    cx2.beginPath();cx2.arc(b.x,b.y,R,0,7);cx2.fill();
+    cx2.fillStyle='#fff';cx2.beginPath();cx2.arc(b.x-4,b.y-5,4,0,7);cx2.fill();
+    cx2.font='16px sans-serif';cx2.textAlign='center';cx2.fillText(sk.em,b.x,b.y+6);
+    if(b.fuse>0){cx2.fillStyle='#fff';cx2.font='bold 12px sans-serif';cx2.fillText(Math.ceil(b.fuse)+'s',b.x,b.y-R-6);}
+  }
+  // 飘分
+  cx2.textAlign='center';cx2.font='bold 16px sans-serif';
+  for(let i=S.floats.length-1;i>=0;i--){const f=S.floats[i];f.t+=1/60;
+    if(f.t>0.9){S.floats.splice(i,1);continue;}
+    cx2.fillStyle='rgba(46,125,50,'+(1-f.t)+')';cx2.fillText(f.txt,f.x,560-f.t*40);}
+}
+function roundRect(x,y,w,h,r){cx2.beginPath();cx2.moveTo(x+r,y);cx2.arcTo(x+w,y,x+w,y+h,r);cx2.arcTo(x+w,y+h,x,y+h,r);cx2.arcTo(x,y+h,x,y,r);cx2.arcTo(x,y,x+w,y,r);cx2.closePath();}
+
+// ===== 主循环（固定步长，确定性物理） =====
+let last=0,acc=0,frames=0,fpsT=0;
+function loop(t){
+  requestAnimationFrame(loop);
+  if(!last)last=t;let d=(t-last)/1000;last=t;if(d>0.1)d=0.1;
+  acc+=d;
+  while(acc>=DT){if(S.mode==='play')stepPhysics(S.lvObj,DT);acc-=DT;}
+  if(S.mode==='play'){checkEnd();if(S.hintT>0)S.hintT-=d;}
+  if(S.hintT<=0)S.hintPinId=-1;
+  draw(t);
+  frames++;fpsT+=d;
+  if(fpsT>=1){S.fps=frames;frames=0;fpsT=0;}
+}
+
+// ===== 输入 =====
+function hitPin(px,py){
+  let best=null,bd=30;
+  for(const p of S.lvObj.pins){
+    if(p.pulled)continue;
+    const dx=Math.abs(px-p.x),dy=Math.abs(py-p.y);
+    if(dx<p.w/2+12&&dy<20){const d=dx+dy;if(d<bd){bd=d;best=p;}}
+  }
+  return best;
+}
+cv.addEventListener('pointerdown',e=>{
+  const r=cv.getBoundingClientRect();
+  const px=(e.clientX-r.left)*(W/r.width),py=(e.clientY-r.top)*(H/r.height);
+  const p=hitPin(px,py);
+  if(p){doPull(p);S.lastPullAt=performance.now();}
+});
+
+// ===== 按钮 =====
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',1800);}
+document.getElementById('btnMute').onclick=()=>{AE.toggleMute();syncHud();saveGame();};
+document.getElementById('btnHint').onclick=()=>{
+  if(S.hintFree>0){useHint();}
+  else if(S.hintAd<3){adHint();}
+  else toast('今日提示已用完，明天再来');
+};
+document.getElementById('btnBook').onclick=()=>{renderBook();document.getElementById('mBook').classList.add('on');};
+document.getElementById('btnBookC').onclick=()=>document.getElementById('mBook').classList.remove('on');
+document.getElementById('btnAd').onclick=()=>doAdRetry();
+document.getElementById('btnGive').onclick=()=>doGiveUp();
+document.getElementById('c1').onclick=()=>pickStreak(1);
+document.getElementById('c2').onclick=()=>pickStreak(2);
+document.getElementById('c3').onclick=()=>pickStreak(3);
+document.getElementById('btnNext').onclick=()=>goNext();
+window.addEventListener('pagehide',saveGame);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveGame();});
+
+// ===== 启动 =====
+loadGame();
+loadLevel(S.lvl);
+syncHud();
+requestAnimationFrame(loop);
+
+// ===== 测试钩子 =====
+window.G={
+  get lvl(){return S.lvl;},get mode(){return S.mode;},get fps(){return S.fps;},
+  get pins(){return S.lvObj?S.lvObj.pins.map(p=>({id:p.id,x:p.x,y:p.y,w:p.w,gold:p.gold,pulled:p.pulled})):[];},
+  get balls(){return S.lvObj?S.lvObj.balls.map(b=>({id:b.id,pin:b.pin,x:Math.round(b.x),y:Math.round(b.y),dead:b.dead,collected:b.collected,fuse:Math.round(b.fuse*100)/100})):[];},
+  get pockets(){return S.lvObj?S.lvObj.pockets.map(p=>({cx:p.cx,w:p.w,type:p.type,count:p.count})):[];},
+  get settle(){return S.lastSettle;},get failStreak(){return S.failStreak;},
+  get buff(){return S.buff;},get lavaDelay(){return S.lavaDelay;},
+  get hints(){return {free:S.hintFree,ad:S.hintAd,date:S.hintDate};},
+  get adRetryUsed(){return S.adRetryUsed;},
+  cfg:n=>({pinCount:pinCount(n),gold:isGoldLevel(n),pocketTypes:POCKET_DEFS.map((d,i)=>i===1?'col':(n<3?'col':'lava'))}),
+  gen:n=>makeLevel(n),
+  headless:(n,order)=>{const lv=typeof n==='number'?makeLevel(n):n;return runHeadless(lv,order||bottomFirst(lv));},
+  pull:id=>doPull(S.lvObj.pins.find(p=>p.id===id&&!p.pulled)),
+  pullBottom:()=>{const id=nextHintPin();return id<0?false:doPull(S.lvObj.pins.find(p=>p.id===id));},
+  hint:useHint,adHint:adHint,
+  adRetry:doAdRetry,giveUp:doGiveUp,pick:pickStreak,
+  settleSave:()=>{S.stars[S.lvl]=Math.max(S.stars[S.lvl]||0,S.lastSettle.stars);S.failStreak=0;},
+  reset:n=>loadLevel(n),fresh:()=>resetLevel(),save:saveGame,
+  skins:SKINS,curSkin:()=>curSkin().em,sfxNames:SFX_NAMES,
+  playAdDirect:cb=>playAd(cb),
+  debug:{
+    dropBallLava:()=>{const b=S.lvObj.balls.find(b=>!b.dead&&!b.collected);if(b){b.x=60;b.y=590;b.vx=0;b.vy=0;}return !!b;},
+    dropBallCol:()=>{const b=S.lvObj.balls.find(b=>!b.dead&&!b.collected);if(b){b.x=195;b.y=590;b.vx=0;b.vy=0;}return !!b;},
+    killAllBut:(keep)=>{let i=0;for(const b of S.lvObj.balls)if(!b.dead&&!b.collected){if(i++!==keep){b.dead=true;b.boom=0.5;}}},
+    forceFail:()=>{S.mode='over';showFail('球全灭啦','测试触发。');},
+    goldEarly:()=>{const g=S.lvObj.pins.find(p=>p.gold&&!p.pulled);const other=S.lvObj.pins.find(p=>!p.pulled&&!p.gold);return g&&other?doPull(g):'no_gold';},
+    hintPin:()=>nextHintPin(),settleTime:dur=>dur
+  }
+};
+
+</script>
+</body>
+</html>
