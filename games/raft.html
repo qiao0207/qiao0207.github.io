@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>漂流筏拾荒记</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+html,body{width:100%;height:100%;overflow:hidden;background:#0a3d5c;touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%}
+#ui{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column}
+.hud{display:flex;justify-content:space-between;align-items:flex-start;padding:calc(6px + env(safe-area-inset-top)) 10px 0}
+.bar-wrap{background:rgba(0,0,0,.45);border-radius:10px;padding:6px 9px;color:#fff;font-size:12px;line-height:1.6;pointer-events:none}
+.bar{width:120px;height:8px;background:#123;border-radius:4px;overflow:hidden;margin-top:2px}
+.bar>i{display:block;height:100%;width:100%;border-radius:4px;transition:width .3s}
+#hungerBar>i{background:#ffb347}#hullBar>i{background:#7ec8ff}
+#muteBtn{pointer-events:auto;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(0,0,0,.5);color:#fff;font-size:20px;line-height:1;cursor:pointer}
+#topRight{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+#dayLabel{background:rgba(0,0,0,.45);color:#fff;border-radius:8px;padding:4px 8px;font-size:12px}
+#resRow{display:flex;gap:6px;justify-content:center;margin-top:4px;pointer-events:none}
+.res{background:rgba(0,0,0,.45);color:#fff;border-radius:8px;padding:3px 8px;font-size:12px}
+#bottom{margin-top:auto;background:linear-gradient(180deg,rgba(6,40,60,.2),rgba(4,30,48,.92));padding:8px 8px calc(8px + env(safe-area-inset-bottom));pointer-events:auto}
+#invLabel{color:#cfe9ff;font-size:11px;margin:0 2px 4px;display:flex;justify-content:space-between;align-items:center}
+#invLabel button{pointer-events:auto;background:#1d6fa5;border:none;color:#fff;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer}
+#inv{display:flex;flex-wrap:wrap;gap:5px;min-height:64px;max-height:120px;overflow-y:auto;align-content:flex-start}
+.chip{background:linear-gradient(160deg,#2c86c9,#185a8c);border:1px solid #7ec8ff;color:#fff;border-radius:8px;padding:5px 8px;font-size:12px;cursor:grab;pointer-events:auto;position:relative;touch-action:none}
+.chip .n{position:absolute;top:-6px;right:-6px;background:#ff9d3c;border-radius:8px;font-size:10px;padding:1px 5px;color:#402000}
+.chip.drag{opacity:.85;transform:scale(1.15);z-index:99}
+.chip.mergeHot{outline:2px solid #ffd54f;box-shadow:0 0 12px #ffd54f}
+#actRow{display:flex;gap:6px;margin-top:7px}
+.act{flex:1;pointer-events:auto;background:#e8833a;border:none;border-radius:8px;color:#fff;font-size:12px;padding:8px 2px;cursor:pointer}
+.act.alt{background:#2e9e5b}.act.blue{background:#2b6cb0}
+.act:disabled{background:#555;color:#aaa}
+#buildRow{display:none;gap:6px;margin-top:7px;flex-wrap:wrap}
+#buildRow.show{display:flex}
+.bbtn{flex:1;min-width:70px;pointer-events:auto;background:#7b52c9;border:none;border-radius:8px;color:#fff;font-size:11px;padding:7px 4px;cursor:pointer;line-height:1.5}
+.bbtn small{display:block;font-size:10px;color:#e6d9ff}
+.modal{position:fixed;inset:0;background:rgba(0,10,20,.72);display:none;align-items:center;justify-content:center;z-index:200;pointer-events:auto}
+.modal.show{display:flex}
+.mbox{background:#0d3350;border:2px solid #4aa3d8;border-radius:14px;padding:18px;max-width:86vw;max-height:82vh;overflow-y:auto;color:#eaf6ff;font-size:13px;text-align:center;min-width:260px}
+.mbox h3{margin-bottom:10px;font-size:16px}
+.mbox .desc{line-height:1.7;text-align:left;margin-bottom:12px}
+.mbox button{margin:5px 4px;padding:9px 16px;border:none;border-radius:8px;font-size:13px;cursor:pointer;color:#fff}
+.btnAd{background:#c0392b}.btnOk{background:#2e9e5b}.btnNo{background:#557}
+#codexList{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:left}
+.cdx{background:rgba(255,255,255,.08);border-radius:8px;padding:6px;font-size:11px}
+.cdx.dim{opacity:.35;filter:grayscale(1)}
+#floatLayer{position:fixed;inset:0;pointer-events:none;z-index:150}
+.ft{position:absolute;color:#ffe082;font-weight:bold;font-size:14px;text-shadow:0 1px 3px #000;animation:ftUp 1s forwards;white-space:nowrap}
+@keyframes ftUp{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-34px)}}
+#toast{position:fixed;top:24%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);color:#fff;padding:8px 16px;border-radius:10px;font-size:13px;display:none;z-index:180}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="ui">
+  <div class="hud">
+    <div class="bar-wrap">
+      饥饿 <span id="hungerNum">100</span><div class="bar" id="hungerBar"><i></i></div>
+      船体 <span id="hullNum">100</span><div class="bar" id="hullBar"><i></i></div>
+    </div>
+    <div id="topRight">
+      <div style="display:flex;gap:6px">
+        <div id="dayLabel">第 1 天</div>
+        <button id="muteBtn" title="静音">🔊</button>
+      </div>
+      <button id="codexBtn" class="act" style="pointer-events:auto;background:#1d6fa5;padding:5px 10px;font-size:12px">图鉴</button>
+    </div>
+  </div>
+  <div id="resRow">
+    <div class="res">🐟 鱼 <b id="rFish">0</b></div>
+    <div class="res">💧 水 <b id="rWater">0</b></div>
+    <div class="res">🧂 盐 <b id="rSalt">0</b></div>
+  </div>
+  <div id="bottom">
+    <div id="invLabel"><span>背包（拖两个同类废料合成）</span><button id="buildToggle">建造/扩建</button></div>
+    <div id="inv"></div>
+    <div id="buildRow">
+      <button class="bbtn" data-b="board">🪵 扩建筏板<small id="costBoard"></small></button>
+      <button class="bbtn" data-b="net">🕸 渔网<small id="costNet"></small></button>
+      <button class="bbtn" data-b="rain">🌧 雨收集器<small id="costRain"></small></button>
+      <button class="bbtn" data-b="dry">☀ 晒架<small id="costDry"></small></button>
+      <button class="bbtn" data-b="move">↔ 拖动板块<small>点此后拖板块换位</small></button>
+    </div>
+    <div id="actRow">
+      <button class="act alt" id="eatBtn">吃鱼 🐟</button>
+      <button class="act blue" id="fixBtn">修船 🪵</button>
+    </div>
+  </div>
+</div>
+<div id="floatLayer"></div>
+<div id="toast"></div>
+<div class="modal" id="eventModal"><div class="mbox">
+  <h3 id="evTitle"></h3><div class="desc" id="evDesc"></div>
+  <div id="evBtns"></div>
+</div></div>
+<div class="modal" id="failModal"><div class="mbox">
+  <h3 id="failTitle">筏子失守！</h3><div class="desc" id="failDesc"></div>
+  <div><button class="btnAd" id="adBtn">📺 看广告续航</button><button class="btnNo" id="giveUpBtn">重新出发</button></div>
+</div></div>
+<div class="modal" id="adModal"><div class="mbox">
+  <h3>广告播放中…</h3><div class="desc" style="text-align:center">模拟激励视频，<b id="adCount">3</b> 秒后发放奖励</div>
+</div></div>
+<div class="modal" id="codexModal"><div class="mbox">
+  <h3>合成图鉴（<span id="codexN">0</span>/15）</h3>
+  <div id="codexList"></div>
+  <div style="margin-top:12px"><button class="btnOk" id="codexClose">关闭</button></div>
+</div></div>
+<div class="modal" id="offlineModal"><div class="mbox">
+  <h3>出海归来</h3><div class="desc" id="offDesc"></div>
+  <div><button class="btnOk" id="offClaim">一键领取</button></div>
+</div></div>
+<script>
+/* ============ 音频引擎：循环BGM + 5类音效 + 首点解锁 + 右上静音 ============ */
+const AudioEngine=(()=>{
+  let ctx=null,master=null,bgmTimer=null,muted=false,started=false;
+  function ensure(){
+    if(started)return; started=true;
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    master=ctx.createGain(); master.gain.value=.9; master.connect(ctx.destination);
+    startBGM();
+  }
+  function note(f,t,dur,type,vol){const o=ctx.createOscillator(),g=ctx.createGain();o.type=type||'sine';o.frequency.value=f;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||.2,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05);}
+  function startBGM(){ // 循环 BGM：海上六音旋律 + 低音铺底
+    if(bgmTimer)clearInterval(bgmTimer);
+    const mel=[262,330,392,330,349,392,440,392,262,330,440,523,392,330,294,220];
+    let i=0; const play=()=>{ if(!ctx||muted)return; const t=ctx.currentTime;
+      note(mel[i%16],t,.34,'triangle',.10); if(i%4===0)note(mel[i%16]/2,t,.8,'sine',.07); i++; };
+    play(); bgmTimer=setInterval(play,340);
+  }
+  const SFX={
+    pickup(){const t=ctx.currentTime;note(880,t,.1,'square',.18);note(1320,t+.06,.12,'square',.15);},        // 拾荒叮当
+    merge(){const t=ctx.currentTime;[523,659,784,1047].forEach((f,k)=>note(f,t+k*.07,.18,'triangle',.2));},   // 合成升阶
+    build(){const t=ctx.currentTime;note(180,t,.25,'sawtooth',.2);note(320,t+.12,.2,'triangle',.18);},        // 板块落水
+    event(){const t=ctx.currentTime;note(660,t,.15,'sine',.2);note(550,t+.16,.2,'sine',.2);},                 // 事件登场
+    fail(){const t=ctx.currentTime;[400,320,240,160].forEach((f,k)=>note(f,t+k*.16,.3,'sawtooth',.22));}      // 失败警报
+  };
+  function play(name){ if(!started||muted)return; try{SFX[name]();}catch(e){} }
+  function toggleMute(){muted=!muted;if(master)master.gain.value=muted?0:.9;return muted;}
+  return {ensure,play,toggleMute,isMuted:()=>muted,isStarted:()=>started};
+})();
+const muteBtn=document.getElementById('muteBtn');
+function setMuteIcon(){muteBtn.textContent=AudioEngine.isMuted()?'🔇':'🔊';}
+muteBtn.addEventListener('click',e=>{AudioEngine.ensure();AudioEngine.toggleMute();setMuteIcon();e.stopPropagation();});
+const firstWake=()=>{AudioEngine.ensure();};
+window.addEventListener('pointerdown',firstWake,{once:true});
+
+/* ============ 数据定义 ============ */
+const LINES={ // 三条合成线 × 5 阶 = 15 种
+  wood:{name:'木',items:['木枝','木板','木箱','木家具','木雕']},
+  metal:{name:'铁',items:['铁片','铁锭','铁桶','铁锚','铁像']},
+  cloth:{name:'布',items:['破布','布卷','帆布','船帆','锦旗']}
+};
+const ALL_KINDS=[]; for(const l in LINES)LINES[l].items.forEach((n,i)=>ALL_KINDS.push({line:l,tier:i,name:n}));
+const KIND_INDEX={}; ALL_KINDS.forEach((k,i)=>KIND_INDEX[k.line+k.tier]=i);
+const PRODUCERS={
+  board:{name:'筏板',cost:{wood:4},desc:'扩建筏子'},
+  net:{name:'渔网',cost:{wood:3,cloth:2},rate:{res:'fish',per:20,amt:1},desc:'产鱼'},
+  rain:{name:'雨收集器',cost:{metal:3,wood:1},rate:{res:'water',per:30,amt:1},desc:'产水'},
+  dry:{name:'晒架',cost:{wood:2,metal:2},rate:{res:'salt',per:40,amt:1},desc:'产盐'}
+};
+const MAX_BOARDS=20, DAY_LEN=120; // 一天=120秒
+const ZONES=[
+  {sky:['#7fd8ff','#2f9fd8'],sea:['#1a6fa8','#0a3d5c'],debris:['#d9c08a','#b98a4e','#8fb3c9']},
+  {sky:['#ffe9b8','#f0a860'],sea:['#c96f2f','#7a3a12'],debris:['#e8d0a0','#c98a3e','#d8b37a']},
+  {sky:['#c9f0e2','#5fbfa0'],sea:['#1f8f78','#0d5548'],debris:['#a0d8c0','#6fbf9f','#cfe8d8']},
+  {sky:['#d8c9f0','#8f6fbf'],sea:['#5f3f9f','#2f1f6a'],debris:['#c9b8e8','#9f8fd0','#e0d0f0']},
+  {sky:['#ffd0d8','#e87f9f'],sea:['#c93f6f','#7a1f42'],debris:['#f0c0d0','#d89fb8','#f8d8e4']}
+];
+/* ============ 状态 ============ */
+let S=null;
+const SAVE_KEY='raft_scavenge_v1';
+function freshState(){return{
+  day:1,dayT:0,hunger:100,hull:100,res:{fish:2,water:1,salt:0},water:1,
+  inv:{},codex:{},boards:[{t:'base'},{t:'base'},{t:'base'}],
+  evTimer:300,adUsed:false,failN:0,eventShownAt:-1,zoneEvents:[],lastSeen:Date.now(),plays:1
+};}
+function save(){try{S.lastSeen=Date.now();localStorage.setItem(SAVE_KEY,JSON.stringify(S));}catch(e){}}
+function load(){try{const r=localStorage.getItem(SAVE_KEY);if(r){const s=JSON.parse(r);if(s&&s.boards)return s;}}catch(e){}return null;}
+/* ============ 画布 ============ */
+const cv=document.getElementById('cv'),g=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=window.innerWidth;H=window.innerHeight;cv.width=W*DPR;cv.height=H*DPR;g.setTransform(DPR,0,0,DPR,0,0);layoutRaft();}
+window.addEventListener('resize',resize);
+const raft={x:0,y:0,w:0,h:0,cell:0,cols:5};
+function layoutRaft(){const availW=W-16,availH=H-230;cell=Math.floor(Math.min(availW/5,availH/4,74));raft.w=raft.cols*cell;raft.h=4*cell;raft.x=(W-raft.w)/2;raft.y=H*0.30;}
+let debris=[];
+function zone(){return ZONES[Math.floor(S.day/5)%5];} // 第1-4天海域0、第5天起换色，第10天再换
+function invCount(line,tier){return S.inv[line+tier]|0;}
+function addItem(line,tier,n){const k=line+tier;S.inv[k]=(S.inv[k]|0)+n;if(tier>0&&!S.codex[k]){S.codex[k]=1;toast('图鉴点亮：'+LINES[line].items[tier]);}renderInv();}
+function costText(c){return Object.entries(c).map(([k,v])=>{const L=LINES[k];return v+'×'+L.items[v>=4?1:0];}).join('＋');}
+function payable(c){const tmp={...S.inv};
+  for(const key in c){let need=c[key];for(const t of [0,1,2]){const k=key+t;while(need>0&&(tmp[k]|0)>0){tmp[k]--;need--;}}if(need>0)return false;}
+  return true;
+}
+/* 造价展示 */
+function payCost(c){const tmp={...S.inv};
+  for(const key in c){let need=c[key];for(const t of [0,1,2]){const k=key+t;while(need>0&&(tmp[k]|0)>0){tmp[k]--;need--;}}}
+  S.inv=tmp;renderInv();return true;
+}
+/* ============ 渲染 ============ */
+let waveT=0;
+function draw(){const z=zone();const t=performance.now()/1000;
+  const grd=g.createLinearGradient(0,0,0,H);grd.addColorStop(0,z.sky[0]);grd.addColorStop(1,z.sea[0]);
+  g.fillStyle=grd;g.fillRect(0,0,W,H);
+  // 波浪
+  g.strokeStyle='rgba(255,255,255,.18)';g.lineWidth=2;
+  for(let r=0;r<7;r++){const yy=H*0.16+r*H*0.11+Math.sin(t*1.4+r*1.7)*6;g.beginPath();
+    for(let x=0;x<=W;x+=24)g.lineTo(x,yy+Math.sin((x+t*40+r*60)/60)*5);g.stroke();}
+  // 漂浮物
+  for(const d of debris){g.save();g.translate(d.x,d.y);g.rotate(Math.sin(t*1.5+d.ph)*.3);
+    g.fillStyle=d.color;g.strokeStyle='rgba(255,255,255,.5)';
+    if(d.shape===0){g.beginPath();g.arc(0,0,d.r,0,7);g.fill();g.stroke();}
+    else if(d.shape===1){g.fillRect(-d.r,-d.r*.7,d.r*2,d.r*1.4);g.strokeRect(-d.r,-d.r*.7,d.r*2,d.r*1.4);}
+    else{g.beginPath();g.moveTo(0,-d.r);g.lineTo(d.r,d.r);g.lineTo(-d.r,d.r);g.closePath();g.fill();g.stroke();}
+    g.restore();}
+  // 筏子板块
+  for(let i=0;i<S.boards.length;i++){const b=S.boards[i];const cx=raft.x+(i%raft.cols)*cell,cy=raft.y+Math.floor(i/raft.cols)*cell;
+    g.fillStyle=b.t==='base'?'#a8763e':(b.t==='net'?'#3e9e6e':b.t==='rain'?'#3e7ec9':'#c9a23e');
+    g.strokeStyle='#5e3f1e';g.lineWidth=2;g.fillRect(cx+2,cy+2,cell-4,cell-4);g.strokeRect(cx+2,cy+2,cell-4,cell-4);
+    g.strokeStyle='rgba(0,0,0,.25)';g.beginPath();g.moveTo(cx+2,cy+2);g.lineTo(cx+cell-4,cy+cell-4);g.stroke();
+    const ic=b.t==='net'?'🕸':b.t==='rain'?'🌧':b.t==='dry'?'☀':'';
+    if(ic){g.font=Math.floor(cell*.5)+'px serif';g.textAlign='center';g.textBaseline='middle';g.fillText(ic,cx+cell/2,cy+cell/2);}
+    if(S.buildMode==='move'){g.strokeStyle='#ffd54f';g.setLineDash([4,3]);g.strokeRect(cx+2,cy+2,cell-4,cell-4);g.setLineDash([]);}
+  }
+  // 浮字由 DOM 处理
+  requestAnimationFrame(draw);
+}
+/* ============ 拾荒 ============ */
+function spawnDebris(){
+  if(debris.length>=14)return;
+  const z=zone();const side=Math.random();
+  const x=raft.x-90+Math.random()*(raft.w+180),y=raft.y-110+Math.random()*(raft.h+220);
+  debris.push({x:Math.max(14,Math.min(W-14,x)),y:Math.max(90,Math.min(H-190,y)),
+    r:11+Math.random()*7,shape:Math.floor(Math.random()*3),color:z.debris[Math.floor(Math.random()*3)],ph:Math.random()*7,vx:(Math.random()-.5)*.12,vy:(Math.random()-.5)*.12});
+}
+function collectTick(){
+  for(let i=debris.length-1;i>=0;i--){const d=debris[i];
+    if(d.x>raft.x-26&&d.x<raft.x+raft.w+26&&d.y>raft.y-26&&d.y<raft.y+raft.h+26){
+      debris.splice(i,1);
+      const line=['wood','metal','cloth'][Math.floor(Math.random()*3)];
+      addItem(line,0,1);AudioEngine.play('pickup');
+      floatText(d.x,d.y,'+'+LINES[line].items[0]);
+    }
+  }
+}
+/* ============ 背包/合成 ============ */
+const invEl=document.getElementById('inv');
+function renderInv(){
+  invEl.innerHTML='';
+  let any=false;
+  for(const l in LINES){for(let t=0;t<5;t++){const n=invCount(l,t);if(n>0){any=true;
+    const units=Math.min(n,6); // 按数量拆芯片，保证可拖一枚到另一枚上合成
+    for(let u=0;u<units;u++){
+      const c=document.createElement('div');c.className='chip';c.dataset.k=l+t;c.dataset.line=l;c.dataset.tier=t;
+      c.innerHTML=LINES[l].items[t]+(u===0&&n>1?'<span class="n">'+n+'</span>':'');invEl.appendChild(c);
+    }
+  }}}
+  if(!any){const s=document.createElement('div');s.style.cssText='color:#9fc5e0;font-size:12px;padding:6px';s.textContent='拖动筏子靠近漂浮物拾荒吧！';invEl.appendChild(s);}
+  updateCosts();
+}
+function updateCosts(){
+  document.getElementById('costBoard').textContent='花费 '+costText(PRODUCERS.board.cost);
+  document.getElementById('costNet').textContent='花费 '+costText(PRODUCERS.net.cost)+'｜'+PRODUCERS.net.desc;
+  document.getElementById('costRain').textContent='花费 '+costText(PRODUCERS.rain.cost)+'｜'+PRODUCERS.rain.desc;
+  document.getElementById('costDry').textContent='花费 '+costText(PRODUCERS.dry.cost)+'｜'+PRODUCERS.dry.desc;
+  document.getElementById('buildRow').querySelectorAll('.bbtn').forEach(b=>{
+    const k=b.dataset.b;if(k==='move')return;const c=PRODUCERS[k].cost;const ok=payable(c);
+    b.style.opacity=ok?'1':'.5';
+  });
+}
+function payable(c){const tmp={...S.inv};
+  for(const key in c){let need=c[key];for(const t of [0,1,2]){const k=key+t;while(need>0&&(tmp[k]|0)>0){tmp[k]--;need--;}}if(need>0)return false;}
+  return true;
+}
+let dragChip=null,dragGhost=null;
+invEl.addEventListener('pointerdown',e=>{
+  const chip=e.target.closest('.chip');if(!chip)return;
+  dragChip=chip;chip.classList.add('drag');
+  try{chip.setPointerCapture(e.pointerId);}catch(err){}
+  const move=ev=>{
+    const k=chip.dataset.k;
+    document.querySelectorAll('.chip.mergeHot').forEach(c=>c.classList.remove('mergeHot'));
+    const el=document.elementFromPoint(ev.clientX,ev.clientY);
+    const over=el&&el.closest?el.closest('.chip'):null;
+    if(over&&over!==chip&&over.dataset.k===k)over.classList.add('mergeHot');
+  };
+  const up=ev=>{
+    try{chip.releasePointerCapture&&chip.releasePointerCapture(e.pointerId);}catch(err){}
+    document.querySelectorAll('.chip.mergeHot').forEach(c=>c.classList.remove('mergeHot'));
+    const el=document.elementFromPoint(ev.clientX,ev.clientY);
+    const over=el&&el.closest?el.closest('.chip'):null;
+    const k=chip.dataset.k;
+    if(over&&over!==chip&&over.dataset.k===k){ // 合成
+      const line=chip.dataset.line,tier=parseInt(chip.dataset.tier);
+      if(tier<4){if((S.inv[k]|0)>=2){S.inv[k]-=2;addItem(line,tier+1,1);
+        AudioEngine.play('merge');toast('合成成功：'+LINES[line].items[tier+1]);
+      }}else{toast('已是最高阶');}
+    }
+    chip.classList.remove('drag');dragChip=null;
+    invEl.removeEventListener('pointermove',move);invEl.removeEventListener('pointerup',up);
+  };
+  invEl.addEventListener('pointermove',move);invEl.addEventListener('pointerup',up);
+});
+/* ============ 拖筏子 ============ */
+let raftDrag=null;
+cv.addEventListener('pointerdown',e=>{raftDrag={x:e.clientX,y:e.clientY,rx:raft.x,ry:raft.y};});
+cv.addEventListener('pointermove',e=>{if(!raftDrag)return;raft.x=raftDrag.rx+e.clientX-raftDrag.x;raft.y=raftDrag.ry+e.clientY-raftDrag.y;
+  raft.x=Math.max(6,Math.min(W-raft.w-6,raft.x));raft.y=Math.max(70,Math.min(H-raft.h-150,raft.y));});
+cv.addEventListener('pointerup',()=>{raftDrag=null;});
+cv.addEventListener('pointercancel',()=>{raftDrag=null;});
+/* ============ 建造 ============ */
+const buildRow=document.getElementById('buildRow');
+document.getElementById('buildToggle').addEventListener('click',()=>{buildRow.classList.toggle('show');S.buildMode=null;});
+buildRow.querySelectorAll('.bbtn').forEach(b=>b.addEventListener('click',()=>{
+  const k=b.dataset.b;
+  if(k==='move'){S.buildMode=S.buildMode==='move'?null:'move';toast(S.buildMode?'点一块板块再点另一块换位':'已退出拖动模式');return;}
+  if(S.boards.length>=MAX_BOARDS&&k==='board'){toast('筏子已达 20 块上限');return;}
+  const p=PRODUCERS[k];if(!payable(p.cost)){toast('材料不足：'+costText(p.cost));return;}
+  if(k!=='board'&&S.boards.filter(x=>x.t==='base').length<=0){toast('先扩建一块普通筏板再放设施');return;}
+  payCost(p.cost);
+  if(k==='board'){S.boards.push({t:'base'});layoutRaft();}
+  else{const i=S.boards.findIndex(x=>x.t==='base');if(i>=0)S.boards[i].t=k;}
+  AudioEngine.play('build');toast(p.name+'落水！');updateCosts();save();
+}));
+let moveSel=-1;
+document.getElementById('buildRow').addEventListener('click',e=>{});
+function boardTap(px,py){ // 板块换位（拖动重排）
+  let idx=-1;
+  for(let i=0;i<S.boards.length;i++){const cx=raft.x+(i%raft.cols)*cell,cy=raft.y+Math.floor(i/raft.cols)*cell;
+    if(px>=cx&&px<=cx+cell&&py>=cy&&py<=cy+cell){idx=i;break;}}
+  if(idx<0)return false;
+  if(moveSel<0){moveSel=idx;toast('已选中板块，再点另一块换位');return true;}
+  const a=S.boards[moveSel];S.boards[moveSel]=S.boards[idx];S.boards[idx]=a;
+  moveSel=-1;AudioEngine.play('build');save();return true;
+}
+cv.addEventListener('click',e=>{if(S.buildMode==='move'){boardTap(e.clientX,e.clientY);}});
+/* ============ 生存 ============ */
+document.getElementById('eatBtn').addEventListener('click',()=>{
+  if(S.res.fish>0&&S.hunger<100){S.res.fish--;S.hunger=Math.min(100,S.hunger+20);toast('吃鱼回复 20 饥饿');renderRes();}
+  else toast(S.res.fish>0?'现在不饿':'没有鱼了，多放渔网');
+});
+document.getElementById('fixBtn').addEventListener('click',()=>{
+  if(invCount('wood',1)>0&&S.hull<100){S.inv['wood1']--;renderInv();S.hull=Math.min(100,S.hull+10);toast('木板修船 +10 船体');renderRes();}
+  else toast(invCount('wood',1)>0?'船体完好':'需要 1 块木板（木枝合成）');
+});
+/* ============ 产能 ============ */
+let prodAcc={fish:0,water:0,salt:0};
+function prodTick(dt){
+  for(const b of S.boards){const p=PRODUCERS[b.t];if(p&&p.rate){const r=p.rate;prodAcc[r.res]+=dt*r.amt/r.per;
+    if(prodAcc[r.res]>=1){const n=Math.floor(prodAcc[r.res]);prodAcc[r.res]-=n;S.res[r.res]+=n;}}}
+}
+/* ============ 随机事件（每 5 分钟） ============ */
+function fireEvent(){
+  AudioEngine.play('event');
+  const isMerchant=Math.random()<.5;
+  const m=document.getElementById('eventModal');
+  document.getElementById('evTitle').textContent=isMerchant?'⛵ 商船来了！':'🏴‍☠ 海盗逼近！';
+  const btns=document.getElementById('evBtns');btns.innerHTML='';
+  if(isMerchant){
+    document.getElementById('evDesc').textContent='商船愿意用稀缺建材换你的鱼和水：15 鱼＋10 水 → 随机高阶建材 2 件。';
+    const b=document.createElement('button');b.className='btnOk';b.textContent='成交！';
+    b.onclick=()=>{if(S.res.fish>=15&&S.res.water>=10){S.res.fish-=15;S.res.water-=10;
+      const l=['wood','metal','cloth'][Math.floor(Math.random()*3)];addItem(l,2+Math.floor(Math.random()*3),2);
+      closeEvent();toast('交易成功，建材 +2');}else{toast('鱼或水不够，交易失败');closeEvent();}};
+    btns.appendChild(b);
+    const b2=document.createElement('button');b2.className='btnNo';b2.textContent='下次再说';b2.onclick=closeEvent;btns.appendChild(b2);
+  }else{
+    document.getElementById('evDesc').textContent='海盗要抢货！选择：藏货保平安（随机损失 2 件废料），或硬拼赌双倍（一半概率损失 4 件 / 一半概率高阶建材 +4）。';
+    const b1=document.createElement('button');b1.className='btnOk';b1.textContent='藏货';
+    b1.onclick=()=>{loseRandom(2);closeEvent();toast('藏好了，损失 2 件废料');};
+    const b2=document.createElement('button');b2.className='btnAd';b2.textContent='硬拼！';
+    b2.onclick=()=>{if(Math.random()<.5){const l=['wood','metal','cloth'][Math.floor(Math.random()*3)];addItem(l,3,4);toast('赌赢！高阶建材 +4');}
+      else{loseRandom(4);toast('赌输…损失 4 件废料');}closeEvent();};
+    btns.appendChild(b1);btns.appendChild(b2);
+  }
+  m.classList.add('show');
+}
+function loseRandom(n){for(let i=0;i<n;i++){const ks=Object.keys(S.inv).filter(k=>S.inv[k]>0);
+  if(ks.length){const k=ks[Math.floor(Math.random()*ks.length)];S.inv[k]--;}}
+  renderInv();}
+function closeEvent(){document.getElementById('eventModal').classList.remove('show');S.evTimer=300;save();}
+/* ============ 失败与复活 ============ */
+function failCheck(){
+  if(S.hunger<=0||S.hull<=0){
+    AudioEngine.play('fail');
+    const m=document.getElementById('failModal');
+    document.getElementById('failDesc').textContent=(S.hunger<=0?'饥饿归零':'船体崩坏')+'！看广告可续航：资源回半、指标回 50%（每局限 1 次，已用 '+ (S.adUsed?'1':'0') +' 次）。';
+    document.getElementById('adBtn').disabled=S.adUsed;
+    document.getElementById('adBtn').style.display=S.adUsed?'none':'inline-block';
+    m.classList.add('show');
+    return true;
+  }return false;
+}
+document.getElementById('adBtn').addEventListener('click',()=>{
+  document.getElementById('failModal').classList.remove('show');
+  showAd(()=>{S.adUsed=true;S.hunger=Math.max(S.hunger,50);S.hull=Math.max(S.hull,50);
+    for(const k in S.inv)S.inv[k]=Math.floor(S.inv[k]/2);
+    Object.keys(S.res).forEach(k=>S.res[k]=Math.floor(S.res[k]/2));
+    document.getElementById('failModal').classList.remove('show');
+    renderInv();renderRes();toast('续航成功！指标回到 50%');save();});
+});
+document.getElementById('giveUpBtn').addEventListener('click',()=>{
+  document.getElementById('failModal').classList.remove('show');
+  S.day=1;S.dayT=0;S.hunger=100;S.hull=100;S.res={fish:2,water:1,salt:0};S.inv={};S.adUsed=false;S.evTimer=300;debris=[];
+  renderInv();renderRes();toast('重新出发！筏子和图鉴都还在');save();
+});
+/* ============ 模拟广告 ============ */
+let adCb=null;
+function showAd(cb){adCb=cb;let n=3;document.getElementById('adCount').textContent=n;document.getElementById('adModal').classList.add('show');
+  const t=setInterval(()=>{n--;if(n<=0){clearInterval(t);document.getElementById('adModal').classList.remove('show');const f=adCb;adCb=null;f&&f();}else{document.getElementById('adCount').textContent=n;}},1000);}
+/* ============ 离线收益 ============ */
+function offlineGains(){
+  const away=Math.min((Date.now()-(S.lastSeen||Date.now()))/1000,8*3600);
+  const gains={fish:0,water:0,salt:0};
+  for(const b of S.boards){const p=PRODUCERS[b.t];if(p&&p.rate){gains[p.rate.res]+=away*p.rate.amt/p.rate.per;}}
+  for(const k in gains)gains[k]=Math.floor(gains[k]);
+  return {away,gains};
+}
+function maybeOffline(){
+  const {away,gains}=offlineGains();
+  const total=gains.fish+gains.water+gains.salt;
+  if(away>60&&total>0){
+    document.getElementById('offDesc').innerHTML='离开 '+fmtDur(away)+'，板块持续产出：<br>🐟 '+gains.fish+'　💧 '+gains.water+'　🧂 '+gains.salt;
+    document.getElementById('offlineModal').classList.add('show');
+    document.getElementById('offClaim').onclick=()=>{for(const k in gains)S.res[k]+=gains[k];
+      document.getElementById('offlineModal').classList.remove('show');renderRes();toast('已领取离线收益');};
+  }
+}
+function fmtDur(s){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+'小时':'')+(m?m+'分':'')+Math.floor(s%60)+'秒';}
+/* ============ 图鉴 ============ */
+document.getElementById('codexBtn').addEventListener('click',()=>{
+  const list=document.getElementById('codexList');list.innerHTML='';let n=0;
+  for(const l in LINES){for(let t=0;t<5;t++){const lit=S.codex[l+t];if(lit)n++;
+    const d=document.createElement('div');d.className='cdx'+(lit?'':' dim');d.textContent=(lit?'✔ ':'？ ')+LINES[l].items[t];list.appendChild(d);}}
+  document.getElementById('codexN').textContent=n;
+  document.getElementById('codexModal').classList.add('show');
+});
+document.getElementById('codexClose').addEventListener('click',()=>document.getElementById('codexModal').classList.remove('show'));
+/* ============ 小工具 ============ */
+function floatText(x,y,txt){const el=document.createElement('div');el.className='ft';el.textContent=txt;
+  el.style.left=(x-20)+'px';el.style.top=(y-10)+'px';document.getElementById('floatLayer').appendChild(el);
+  setTimeout(()=>el.remove(),1000);}
+let toastT=null;
+function toast(s){const t=document.getElementById('toast');t.textContent=s;t.style.display='block';
+  clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',1600);}
+function renderRes(){document.getElementById('rFish').textContent=S.res.fish;document.getElementById('rWater').textContent=S.res.water;document.getElementById('rSalt').textContent=S.res.salt;
+  document.getElementById('hungerNum').textContent=Math.max(0,Math.round(S.hunger));document.getElementById('hullNum').textContent=Math.max(0,Math.round(S.hull));
+  document.querySelector('#hungerBar i').style.width=Math.max(0,S.hunger)+'%';document.querySelector('#hullBar i').style.width=Math.max(0,S.hull)+'%';
+  document.getElementById('dayLabel').textContent='第 '+S.day+' 天';}
+/* ============ 主循环 ============ */
+let last=performance.now(),acc=0,saveAcc=0;
+function loop(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;waveT+=dt;
+  if(S){
+    S.dayT+=dt;S.hunger=Math.max(0,S.hunger-dt*.15);S.hull=Math.max(0,S.hull-dt*.05);
+    if(S.dayT>=DAY_LEN){S.dayT=0;S.day++;toast('新的一天！海域持续漂流');if(S.day%5===1&&S.day>1)toast('进入新海域，色调变了！');}
+    S.evTimer-=dt;if(S.evTimer<=0&&!document.getElementById('eventModal').classList.contains('show'))fireEvent();
+    prodTick(dt);spawnAcc+=dt;if(spawnAcc>2){spawnAcc=0;spawnDebris();}
+    collectTick();if(!document.getElementById('adModal').classList.contains('show'))failCheck();renderRes();
+    saveAcc+=dt;if(saveAcc>5){saveAcc=0;save();}
+  }
+  requestAnimationFrame(loop);
+}
+let spawnAcc=0;
+/* ============ 启动 ============ */
+function start(){
+  const saved=load();
+  if(saved){S=saved;maybeOffline();}
+  else{S=freshState();addItem('wood',0,2);addItem('metal',0,2);}
+  resize();renderInv();renderRes();requestAnimationFrame(draw);
+  window.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
+  window.addEventListener('pagehide',save);
+  requestAnimationFrame(loop);
+}
+start();
+</script>
+</body>
+</html>
