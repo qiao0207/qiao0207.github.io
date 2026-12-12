@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>炉心保卫战</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+html,body{height:100%;overflow:hidden;background:#0d1626;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+#app{position:relative;width:100%;height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;background:linear-gradient(180deg,#12203a 0%,#16304f 45%,#0e1d33 100%);color:#e8f2ff}
+#topbar{display:flex;align-items:center;gap:6px;padding:7px 10px;background:#0a1220;border-bottom:2px solid #f59e42;flex-shrink:0;z-index:30}
+#topbar .stat{background:#122a44;border:1px solid #2e5a8a;border-radius:8px;padding:3px 8px;font-size:12px;font-weight:bold;white-space:nowrap}
+#muteBtn{margin-left:auto;width:36px;height:36px;border-radius:50%;background:#122a44;border:2px solid #f59e42;font-size:16px;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+#battle{position:relative;flex:1;min-height:0;overflow:hidden;background:radial-gradient(circle at 50% 42%,#24405e 0%,#152842 45%,#0e1d33 100%)}
+#furnace{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:88px;height:88px;background:radial-gradient(circle,#f59e42 0%,#c2571a 60%,#7a2e0a 100%);border:3px solid #ffd98a;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:5;box-shadow:0 0 24px rgba(245,158,66,.7)}
+#furnace .fname{font-size:11px;font-weight:bold;color:#fff;text-shadow:0 1px 2px #000}
+#furnace .flv{font-size:10px;color:#ffe9c8}
+.pathdot{position:absolute;width:10px;height:10px;border-radius:50%;background:rgba(140,200,255,.25);z-index:1}
+.slot{position:absolute;width:44px;height:44px;border:2px dashed #5a8ab8;border-radius:9px;background:rgba(30,60,95,.55);display:flex;align-items:center;justify-content:center;font-size:20px;z-index:6;cursor:pointer}
+.slot.filled{border-style:solid;border-color:#ffd98a;background:rgba(90,60,20,.7)}
+.slot.hot{border-color:#ffd98a;box-shadow:0 0 12px #ffd98a;transform:scale(1.1)}
+.mob{position:absolute;width:34px;height:40px;z-index:8;pointer-events:none;text-align:center}
+.mob .bem{font-size:26px}
+.mob .hbar{width:30px;height:4px;background:#333;border-radius:2px;margin:0 auto;overflow:hidden}
+.mob .hbar i{display:block;height:100%;background:#e04a3a}
+.mob.boss .bem{font-size:34px}
+.mob.boss .hbar{width:34px;height:6px}
+#lumber{position:absolute;right:10px;top:12px;width:96px;background:#16314e;border:2px solid #6ab04c;border-radius:10px;padding:8px 6px;text-align:center;z-index:10;cursor:pointer}
+#lumber .lt{font-size:13px;font-weight:bold;color:#b8e994}
+#lumber .ls{font-size:10px;color:#8ab8d0;margin-top:2px}
+.woodfly{position:absolute;font-size:14px;color:#b8e994;font-weight:bold;z-index:50;pointer-events:none;animation:fly2 .6s forwards}
+@keyframes fly2{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-30px)}}
+#nightCd{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(10,18,32,.85);border:2px solid #7ab8ff;border-radius:10px;padding:6px 14px;font-size:15px;font-weight:bold;color:#bfe0ff;z-index:20;display:none;white-space:nowrap}
+#bottom{flex-shrink:0;background:#0a1220;border-top:2px solid #2e5a8a;padding:6px 8px}
+#towerRow{display:flex;gap:5px;overflow-x:auto}
+.tw{flex:1;min-width:56px;background:#122a44;border:2px solid #3a6a9e;border-radius:9px;padding:4px 2px;text-align:center;cursor:grab;touch-action:none;position:relative}
+.tw .tem{font-size:18px}
+.tw .tn{font-size:10px;font-weight:bold;color:#bfe0ff;white-space:nowrap}
+.tw .tc{font-size:9px;color:#8ab8d0}
+.tw.sel{border-color:#ffd98a;box-shadow:0 0 8px #ffd98a}
+.tw.lock{opacity:.45}
+#ctrlRow{display:flex;gap:6px;margin-top:6px}
+#ctrlRow button{flex:1;border:none;border-radius:9px;padding:9px 0;font-size:13px;font-weight:bold;cursor:pointer}
+#dayBtn{background:#f59e42;color:#3a1c00}
+#dayBtn:disabled{opacity:.5}
+#furnBtn{background:#2e5a8a;color:#e8f2ff}
+#crewBtn{background:#16314e;border:1px solid #2e5a8a!important;color:#bfe0ff}
+#crewRow{display:none;gap:4px;margin-top:6px;flex-wrap:wrap}
+#crewRow.on{display:flex}
+.crewchip{background:#122a44;border:1px solid #3a6a9e;border-radius:8px;padding:5px 8px;font-size:11px;color:#e8f2ff;cursor:pointer;white-space:nowrap}
+.crewchip.f{border-color:#6ab04c}.crewchip.r{border-color:#f59e42}.crewchip.g{border-color:#e04a6a}
+.modal{position:fixed;inset:0;background:rgba(5,10,20,.85);display:none;align-items:center;justify-content:center;z-index:100}
+.modal.show{display:flex}
+.mbox{width:88%;max-width:360px;background:#12233c;border:3px solid #7ab8ff;border-radius:14px;padding:18px;color:#e8f2ff;max-height:80vh;overflow-y:auto}
+.mbox h2{font-size:17px;color:#ffd98a;margin-bottom:10px;text-align:center}
+.mbox p{font-size:13px;line-height:1.7;margin-bottom:8px}
+.mbox button{display:block;width:100%;margin-top:8px;background:#f59e42;border:none;color:#3a1c00;border-radius:10px;padding:11px 0;font-size:15px;font-weight:bold;cursor:pointer}
+.mbox button.ghost{background:transparent;border:2px solid #3a6a9e;color:#bfe0ff}
+.mbox button:disabled{opacity:.45}
+.mopt{text-align:left;border:2px solid #3a6a9e!important;background:#0e1d33!important;color:#bfe0ff!important;font-size:13px!important;padding:10px 12px!important}
+#heatWrap{flex:1;min-width:0}
+#heatBar{height:14px;background:#0e1d33;border:1px solid #2e5a8a;border-radius:7px;overflow:hidden}
+#heatBar i{display:block;height:100%;background:linear-gradient(90deg,#f59e42,#ffcc70);transition:width .3s}
+#rollNum{position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);font-size:34px;font-weight:bold;color:#ffd98a;z-index:120;display:none;text-shadow:0 0 14px rgba(245,158,66,.8)}
+.dmgfly{position:absolute;font-size:12px;color:#ffcc70;font-weight:bold;z-index:60;pointer-events:none;animation:fly2 .5s forwards}
+#ghost{position:fixed;font-size:26px;z-index:200;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div class="stat">📅 第<span id="day">1</span>天</div>
+    <div id="heatWrap"><div id="heatBar"><i id="heatFill" style="width:100%"></i></div></div>
+    <div class="stat">🌡<span id="heat">100</span>/<span id="heatMax">100</span></div>
+    <div class="stat">🪵<span id="wood">80</span></div>
+    <button id="muteBtn" aria-label="静音">🔊</button>
+  </div>
+  <div id="battle">
+    <div id="furnace"><div class="fname">🔥炉心</div><div class="flv">Lv<span id="fLv">1</span></div></div>
+    <div id="lumber"><div class="lt">🌲伐木场</div><div class="ls">点我攒木材<br>每次+<span id="chopGain">2</span></div></div>
+    <div id="nightCd">❄ 夜幕降临 60s</div>
+    <div id="rollNum"></div>
+  </div>
+  <div id="bottom">
+    <div id="towerRow"></div>
+    <div id="ctrlRow">
+      <button id="crewBtn">👷 幸存者 <span id="crewInfo">2/2</span></button>
+      <button id="furnBtn">🔥 熔炉升级</button>
+      <button id="dayBtn">🌙 迎接夜幕</button>
+    </div>
+    <div id="crewRow"></div>
+  </div>
+</div>
+<div class="modal" id="slotModal"><div class="mbox"><h2 id="slotTitle">格位</h2><p id="slotInfo"></p><button id="slotBuild">建 造</button><button class="ghost" id="slotDemolish">拆除（返还一半）</button><button class="ghost" id="slotClose">关 闭</button></div></div>
+<div class="modal" id="furnModal"><div class="mbox"><h2>🔥 熔炉升级</h2><p id="furnInfo"></p><button id="furnUp">升 级</button><button class="ghost" id="furnClose">关 闭</button></div></div>
+<div class="modal" id="failModal"><div class="mbox"><h2>❄ 炉温熄灭了…</h2><p id="failStats"></p><button id="failAd">📺 看广告炉温+50%续守</button><button class="ghost" id="failGiveUp">放弃本夜</button></div></div>
+<div class="modal" id="streakModal"><div class="mbox"><h2>🛟 连败援助（三选一）</h2><p>同一夜连败 3 次，雪原猎人决定帮你一把：</p><button class="mopt" id="optWood">① 送 1 批免费木材（+120 木）</button><button class="mopt" id="optWeak">② 本夜冰怪血量 −10%</button><button class="mopt" id="optCrew">③ 送 1 名守塔幸存者</button></div></div>
+<div class="modal" id="adModal"><div class="mbox"><h2>📺 模拟激励视频</h2><p>广告播放中… <span id="adCd">3</span>s</p></div></div>
+<div class="modal" id="winModal"><div class="mbox"><h2>🏆 寒冬撑过去了！</h2><p>30 天风雪，炉火未熄。幸存者们围着炉心，迎来了化雪的春天。</p><button id="winOk">继续经营（无尽模式）</button></div></div>
+<div id="ghost"></div>
+<script>
+(()=>{ // AE 音频引擎：循环 BGM＋六类音效＋静音，首次点击解锁
+let ctx=null,master=null,muted=false,bgmTimer=null,step=0;
+function ensure(){if(ctx)return;try{ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=muted?0:.5;master.connect(ctx.destination);}catch(e){}}
+function tone(f,type,dur,gain,when){if(!ctx)return;try{const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(gain,ctx.currentTime+(when||0));g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+(when||0)+dur);o.connect(g);g.connect(master);o.start(ctx.currentTime+(when||0));o.stop(ctx.currentTime+(when||0)+dur+.05);}catch(e){}}
+const MEL=[294,392,440,392,349,440,494,440,392,349,330,349,392,330,294,262];
+function startBGM(){if(bgmTimer)return;bgmTimer=setInterval(()=>{if(muted||!ctx)return;tone(MEL[step%16],'triangle',.28,.12,0);if(step%4===0)tone(98,'sine',.34,.18,0);step++;},340);}
+const sfx={
+ chop(){tone(220,'square',.08,.15,0);tone(330,'square',.06,.1,.03);},
+ build(){tone(180,'sine',.15,.2,0);tone(320,'sine',.12,.15,.08);},
+ shoot(){tone(880,'square',.05,.06,0);},
+ kill(){tone(520,'triangle',.1,.14,0);tone(260,'triangle',.12,.1,.05);},
+ hit(){tone(150,'sine',.18,.2,0);},
+ dawn(){[523,659,784,1046].forEach((f,i)=>tone(f,'triangle',.2,.14,i*.12));},
+ fail(){tone(220,'sawtooth',.4,.2,0);tone(165,'sawtooth',.5,.18,.15);},
+ boss(){tone(110,'sawtooth',.6,.2,0);tone(82,'sawtooth',.8,.16,.2);},
+ click(){tone(660,'square',.04,.08,0);}
+};
+function toggleMute(){ensure();muted=!muted;if(master)master.gain.value=muted?0:.5;return muted;}
+window.addEventListener('pointerdown',()=>{ensure();startBGM();if(ctx&&ctx.state==='suspended')ctx.resume();},{passive:true});
+window.AE={ensure,startBGM,sfx,toggleMute,get muted(){return muted;},set muted(v){if(v!==muted)toggleMute();}};
+})();
+</script>
+<script>
+(()=>{ // 数据表与状态
+const $=id=>document.getElementById(id);
+const SAVE_KEY='furnace_core_v1';
+const TOWERS=[
+ {id:'arrow',em:'🏹',name:'箭塔',cost:60,dmg:6,rate:.8,range:130,day:1},
+ {id:'ice',em:'❄️',name:'冰塔',cost:110,dmg:3,rate:1.0,range:120,slow:2,day:1},
+ {id:'fire',em:'🔥',name:'火塔',cost:180,dmg:14,rate:1.2,range:110,day:8},
+ {id:'balli',em:'🎯',name:'弩塔',cost:260,dmg:22,rate:1.5,range:170,day:15},
+ {id:'thun',em:'⚡',name:'雷塔',cost:380,dmg:18,rate:1.4,range:140,splash:60,day:22},
+ {id:'cann',em:'💣',name:'炮塔',cost:520,dmg:40,rate:2.0,range:150,splash:80,day:29}
+];
+const FURN=[null,{max:100,regen:1,cost:0},{max:200,regen:2,cost:120},{max:300,regen:4,cost:240},{max:450,regen:6,cost:360},{max:600,regen:9,cost:480}];
+const MOB_HP=n=>18+6*n;
+const mobCount=n=>4+n;
+const BOSS_DAYS=[7,14,30];
+const WP=[[6,10],[38,10],[38,40],[16,40],[16,66],[50,66],[50,47]];
+const SLOTS=[[30,22],[24,50],[8,54],[28,76],[62,56],[62,26],[44,24],[58,36]];
+const SEGL=[];let PATHLEN=0;
+for(let i=0;i<WP.length-1;i++){const L=Math.hypot(WP[i+1][0]-WP[i][0],WP[i+1][1]-WP[i][1]);SEGL.push(L);PATHLEN+=L;}
+function pathPos(d){let acc=0;for(let i=0;i<SEGL.length;i++){const L=SEGL[i];if(d<=acc+L||i===SEGL.length-1){const t=Math.max(0,Math.min(1,(d-acc)/L));const a=WP[i],b=WP[i+1];return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];}acc+=L;}return WP[WP.length-1];}
+let S={day:1,wood:80,heat:100,lvl:1,slots:{},crew:{l:0,r:0,g:0},crewTotal:2,adUsed:false,failStreak:0,assistWeak:false,endless:false};
+let N=null,selTower=null;
+const battle=document.getElementById('battle');
+window.__F={$,SAVE_KEY,TOWERS,FURN,MOB_HP,mobCount,BOSS_DAYS,WP,SLOTS,SEGL,PATHLEN,pathPos,battle,getS:()=>S,getN:()=>N,setS:v=>{S=v;},setN:v=>{N=v;}};
+})();
+</script>
+<script>
+(()=>{ // 主逻辑
+const F=window.__F,$=F.$,S=()=>F.getS(),N=()=>F.getN();
+const SAVE_KEY=F.SAVE_KEY,TOWERS=F.TOWERS,FURN=F.FURN,SLOTS=F.SLOTS,WP=F.WP,battle=F.battle;
+const towerById=id=>TOWERS.find(t=>t.id===id);
+const towerUnlocked=t=>S().day>=t.day||S().endless;
+const heatMax=()=>FURN[S().lvl].max;
+const heatRegen=()=>FURN[S().lvl].regen+S().crew.r*2;
+const chopGain=()=>2+S().crew.l;
+const guardMult=()=>1+.15*S().crew.g;
+const crewIdle=()=>S().crewTotal-S().crew.l-S().crew.r-S().crew.g;
+const furnCost=()=>S().lvl>=5?0:FURN[S().lvl+1].cost;
+let selTower=null,curSlot=-1;
+/* 渲染 */
+function render(){
+ $('day').textContent=S().day;
+ $('heat').textContent=Math.max(0,Math.round(S().heat));
+ $('heatMax').textContent=heatMax();
+ $('heatFill').style.width=Math.max(0,Math.min(100,S().heat/heatMax()*100))+'%';
+ $('wood').textContent=Math.floor(S().wood);
+ $('fLv').textContent=S().lvl;
+ $('chopGain').textContent=chopGain();
+ $('crewInfo').textContent=crewIdle()+'/'+S().crewTotal;
+ $('furnBtn').textContent=S().lvl>=5?'🔥 熔炉已满级':'🔥 升级(' +furnCost()+'木)';
+ $('dayBtn').disabled=!!N();
+ TOWERS.forEach((t,i)=>{const c=chipEls[i];c.classList.toggle('lock',!towerUnlocked(t));c.querySelector('.tc').textContent=towerUnlocked(t)?('🪵'+t.cost):('🔒第'+t.day+'天');c.classList.toggle('sel',selTower===t.id);});
+ const ids=['l','r','g'];crewEls.forEach((c,i)=>{c.textContent={l:'🪓伐木 ×'+S().crew.l,r:'🔧修炉 ×'+S().crew.r,g:'🛡守塔 ×'+S().crew.g}[ids[i]];});
+}
+/* 白天动作 */
+function flyWood(){const lb=$('lumber').getBoundingClientRect(),bb=battle.getBoundingClientRect();const d=document.createElement('div');d.className='woodfly';d.textContent='+'+chopGain();d.style.left=(lb.left-bb.left+lb.width/2)+'px';d.style.top=(lb.top-bb.top+10)+'px';battle.appendChild(d);setTimeout(()=>d.remove(),650);}
+function chop(){if(N())return;S().wood+=chopGain();flyWood();AE.sfx.chop();render();save();}
+function buildAt(i,id){if(N()||curSlot>=0&&false)return false;const t=towerById(id);if(!t||S().slots[i]||!towerUnlocked(t))return false;if(S().wood<t.cost)return false;S().wood-=t.cost;S().slots[i]=id;const el=slotEls[i];el.classList.add('filled');el.textContent=t.em;el.classList.add('hot');setTimeout(()=>el.classList.remove('hot'),300);AE.sfx.build();render();save();return true;}
+function demolishAt(i){if(N())return false;const id=S().slots[i];if(!id)return false;const t=towerById(id);S().wood+=Math.floor(t.cost/2);delete S().slots[i];slotEls[i].classList.remove('filled');slotEls[i].textContent='';AE.sfx.build();render();save();return true;}
+function assignCrew(post){if(N())return false;if(crewIdle()>0)S().crew[post]++;else if(S().crew[post]>0)S().crew[post]--;AE.sfx.click();render();save();return true;}
+function furnaceUpgrade(){if(N()||S().lvl>=5||S().wood<FURN[S().lvl+1].cost)return false;S().wood-=FURN[S().lvl+1].cost;S().lvl++;AE.sfx.build();render();save();return true;}
+/* 夜战 */
+function spawnSchedule(i){return 2+(44*i)/Math.max(1,N().total-1);}
+function startNight(){
+ if(N())return false;
+ if(S().failStreak>=3){showStreak();return false;}
+ S().adUsed=false;
+ const total=F.mobCount(S().day),isBossDay=F.BOSS_DAYS.includes(S().day);
+ F.setN({t0:performance.now(),total,spawned:0,kills:0,bossDay:isBossDay,bossIdx:isBossDay?Math.floor(total/2):-1,mobs:[],tcd:{},paused:false,done:false});
+ if(isBossDay)AE.sfx.boss();
+ $('nightCd').style.display='block';
+ render();return true;
+}
+function spawnMob(){
+ const n=N(),i=n.spawned++;
+ const isBoss=i===n.bossIdx;
+ const hpMax=Math.round(F.MOB_HP(S().day)*(isBoss?8:1)*(S().assistWeak?.9:1));
+ const em=isBoss?'👹':['🧊','⛄','🐺','🥶'][i%4];
+ const el=document.createElement('div');el.className='mob'+(isBoss?' boss':'');
+ el.innerHTML='<div class="bem">'+em+'</div><div class="hbar"><i style="width:100%"></i></div>';
+ battle.appendChild(el);
+ n.mobs.push({el,hp:hpMax,hpMax,dist:0,speed:isBoss?2.6:3.8,slowUntil:0,boss:isBoss,dmg:isBoss?60:15,px:0,py:0});
+}
+function dmgNum(m,txt){const d=document.createElement('div');d.className='dmgfly';d.textContent=txt;d.style.left=m.px+'px';d.style.top=(m.py-8)+'px';battle.appendChild(d);setTimeout(()=>d.remove(),520);}
+function hitMob(m,dmg){
+ m.hp-=dmg;m.el.querySelector('.hbar i').style.width=Math.max(0,m.hp/m.hpMax*100)+'%';
+ dmgNum(m,'-'+Math.round(dmg));
+ if(m.hp<=0){N().kills++;AE.sfx.kill();m.el.remove();const i=N().mobs.indexOf(m);if(i>=0)N().mobs.splice(i,1);}
+}
+function reachFurnace(m){
+ m.el.remove();const i=N().mobs.indexOf(m);if(i>=0)N().mobs.splice(i,1);
+ S().heat-=m.dmg;AE.sfx.hit();
+ const f=$('furnace');f.style.boxShadow='0 0 40px rgba(224,74,58,.9)';setTimeout(()=>f.style.boxShadow='',300);
+ if(S().heat<=0){S().heat=0;onFail();}
+}
+function fireTowers(dt,now){
+ const n=N(),bw=battle.clientWidth,bh=battle.clientHeight;
+ for(const idx in S().slots){
+  const t=towerById(S().slots[idx]);if(!t)continue;
+  n.tcd[idx]=(n.tcd[idx]||0)-dt;if(n.tcd[idx]>0)continue;
+  const sx=SLOTS[idx][0]/100*bw,sy=SLOTS[idx][1]/100*bh,mult=guardMult();
+  let target=null,best=-1;
+  for(const m of n.mobs){const d=Math.hypot(m.px-sx,m.py-sy);if(d<=t.range&&m.dist>best){best=m.dist;target=m;}}
+  if(!target)continue;
+  n.tcd[idx]=t.rate;AE.sfx.shoot();
+  hitMob(target,t.dmg*mult);
+  if(t.slow)target.slowUntil=now+2000;
+  if(t.splash){for(const m of[...n.mobs]){if(m!==target&&Math.hypot(m.px-target.px,m.py-target.py)<=t.splash)hitMob(m,t.dmg*.6*mult);}}
+ }
+}
+function tick(dt){
+ const n=N();if(!n||n.paused||n.done)return;
+ const now=performance.now(),el=(now-n.t0)/1000;
+ const cd=Math.max(0,60-el);
+ $('nightCd').textContent=cd>0?'❄ 夜幕降临 '+Math.ceil(cd)+'s':'❄ 天亮在即…';
+ while(n.spawned<n.total&&el>=spawnSchedule(n.spawned))spawnMob();
+ S().heat=Math.min(heatMax(),S().heat+heatRegen()*.25*dt);
+ for(const m of[...n.mobs]){
+  m.dist+=m.speed*(m.slowUntil>now?.55:1)*dt;
+  if(m.dist>=F.PATHLEN){reachFurnace(m);continue;}
+  const p=F.pathPos(m.dist);
+  m.px=p[0]/100*battle.clientWidth;m.py=p[1]/100*battle.clientHeight;
+  m.el.style.left=(m.px-17)+'px';m.el.style.top=(m.py-20)+'px';
+ }
+ fireTowers(dt,now);
+ if(n.spawned>=n.total&&n.mobs.length===0&&!n.done)dawn();
+ render();
+}
+/* 失败 / 连败 / 结算 */
+function onFail(){
+ const n=N();if(!n||n.done)return;n.paused=true;AE.sfx.fail();
+ const remain=n.total-n.spawned+n.mobs.length;
+ $('failStats').textContent='第 '+S().day+' 夜 · 冰怪还剩 '+remain+' 只 · 炉温差 '+Math.round(n.mobs.reduce((a,m)=>a+m.dmg,0))+' 点就守住了';
+ $('failAd').disabled=S().adUsed;
+ $('failModal').classList.add('show');
+}
+function playAd(cb,dur){
+ const d=dur||3;$('adModal').classList.add('show');let c=d;$('adCd').textContent=c;
+ const iv=setInterval(()=>{c--;if(c<=0){clearInterval(iv);$('adModal').classList.remove('show');if(cb)cb();}else $('adCd').textContent=c;},1000);
+}
+function reviveAd(){
+ if(S().adUsed)return;
+ playAd(()=>{S().adUsed=true;S().heat=Math.round(heatMax()*.5);const n=N();if(n){n.paused=false;n.t0+=3000+1000;}$('failModal').classList.remove('show');render();save();});
+}
+function giveUp(){
+ const n=N();if(!n)return;
+ n.mobs.forEach(m=>m.el.remove());
+ F.setN(null);$('nightCd').style.display='none';$('failModal').classList.remove('show');
+ S().failStreak++;S().heat=heatMax();AE.sfx.click();
+ save();
+ if(S().failStreak>=3){showStreak();}else render();
+}
+function showStreak(){$('streakModal').classList.add('show');}
+function pickStreak(kind){
+ if(kind==='wood')S().wood+=120;
+ if(kind==='weak')S().assistWeak=true;
+ if(kind==='crew'){S().crewTotal=Math.min(9,S().crewTotal+1);S().crew.g++;}
+ S().failStreak=0;$('streakModal').classList.remove('show');AE.sfx.build();render();save();
+}
+function dawn(){
+ const n=N();if(!n||n.done)return;n.done=true;
+ const reward=10+S().day*2+n.kills*3;
+ AE.sfx.dawn();$('nightCd').style.display='none';
+ n.mobs.forEach(m=>m.el.remove());n.mobs=[];
+ const rn=$('rollNum');rn.style.display='block';
+ const st=performance.now();
+ (function roll(){
+  const p=Math.min(1,(performance.now()-st)/1800);
+  rn.textContent='+'+Math.round(reward*p);
+  if(p<1)requestAnimationFrame(roll);
+  else{rn.style.display='none';finishDawn(reward);}
+ })();
+}
+function finishDawn(reward){
+ S().wood+=reward;S().heat=heatMax();S().day++;S().adUsed=false;S().assistWeak=false;
+ if([5,10,15].includes(S().day)&&S().crewTotal<5)S().crewTotal++;
+ const d=S().day;F.setN(null);save();render();
+ if(d>30&&!S().endless){S().endless=true;save();$('winModal').classList.add('show');return;}
+ if(d>=2&&d%2===0)playAd(null,2); // 插屏：昼夜间，平均每 2 昼夜 ≤1 次
+}
+/* 存档（白天随退无损） */
+function save(){
+ if(N())return;
+ try{localStorage.setItem(SAVE_KEY,JSON.stringify({day:S().day,wood:S().wood,heat:S().heat,lvl:S().lvl,slots:S().slots,crew:S().crew,crewTotal:S().crewTotal,failStreak:S().failStreak,endless:S().endless,mute:AE.muted,ts:Date.now()}));}catch(e){}
+}
+function load(){
+ try{const d=JSON.parse(localStorage.getItem(SAVE_KEY));if(!d)return;
+  if(d.mute&&!AE.muted)AE.toggleMute();
+  F.setS(Object.assign(F.getS(),{day:d.day||1,wood:d.wood!=null?d.wood:80,heat:d.heat!=null?d.heat:100,lvl:d.lvl||1,slots:d.slots||{},crew:d.crew||{l:0,r:0,g:0},crewTotal:d.crewTotal||2,failStreak:d.failStreak||0,endless:!!d.endless}));
+ }catch(e){}
+}
+/* 拖拽建塔 + 点选建塔 */
+let drag=null;
+const chipEls=TOWERS.map((t,i)=>{
+ const c=document.createElement('div');c.className='tw';
+ c.innerHTML='<div class="tem">'+t.em+'</div><div class="tn">'+t.name+'</div><div class="tc"></div>';
+ c.addEventListener('pointerdown',e=>{if(!towerUnlocked(t)){AE.sfx.click();return;}drag={id:t.id,x:e.clientX,y:e.clientY,moved:false};e.preventDefault();});
+ $('towerRow').appendChild(c);return c;
+});
+document.addEventListener('pointermove',e=>{
+ if(!drag)return;
+ const g=$('ghost');
+ if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8){drag.moved=true;g.style.display='block';g.textContent=towerById(drag.id).em;}
+ if(drag.moved){g.style.left=e.clientX+'px';g.style.top=e.clientY+'px';}
+},{passive:true});
+document.addEventListener('pointerup',e=>{
+ if(!drag)return;
+ const g=$('ghost');g.style.display='none';
+ if(drag.moved){
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  const slot=el&&el.closest?el.closest('.slot'):null;
+  if(slot)buildAt(+slot.dataset.idx,drag.id);
+  else if(curSlot>=0)buildAt(curSlot,drag.id);
+ }else{selTower=selTower===drag.id?null:drag.id;AE.sfx.click();}
+ drag=null;render();
+});
+/* 初始化 */
+const slotEls=SLOTS.map((p,i)=>{
+ const d=document.createElement('div');d.className='slot';d.style.left=p[0]+'%';d.style.top=p[1]+'%';d.dataset.idx=i;
+ d.addEventListener('click',()=>{
+  if(N())return;curSlot=i;
+  const id=S().slots[i];
+  if(id){$('slotTitle').textContent=towerById(id).name+'（'+towerById(id).em+'）';$('slotInfo').textContent='已建成。可拆除返还 '+Math.floor(towerById(id).cost/2)+' 木后重摆，火力覆盖实时刷新。';$('slotBuild').style.display='none';$('slotDemolish').style.display='block';}
+  else if(selTower){const t=towerById(selTower);buildAt(i,selTower);selTower=null;render();return;}
+  else{$('slotTitle').textContent='空格位';$('slotInfo').textContent='点下方选塔，或把塔直接拖到这里。';$('slotBuild').style.display='none';$('slotDemolish').style.display='none';}
+  $('slotModal').classList.add('show');
+ });
+ battle.appendChild(d);return d;
+});
+WP.forEach(p=>{const d=document.createElement('div');d.className='pathdot';d.style.left=(p[0]-1)+'%';d.style.top=(p[1]-1)+'%';battle.appendChild(d);});
+const crewEls=['l','r','g'].map(post=>{
+ const c=document.createElement('div');c.className='crewchip '+post;
+ c.addEventListener('click',()=>assignCrew(post));
+ $('crewRow').appendChild(c);return c;
+});
+$('lumber').addEventListener('click',chop);
+$('muteBtn').addEventListener('click',()=>{const m=AE.toggleMute();$('muteBtn').textContent=m?'🔇':'🔊';save();});
+$('crewBtn').addEventListener('click',()=>{$('crewRow').classList.toggle('on');AE.sfx.click();});
+$('furnBtn').addEventListener('click',()=>{
+ const c=furnCost();
+ $('furnInfo').textContent=S().lvl>=5?'熔炉已达 5 级（上限 '+heatMax()+' / 回复 '+heatRegen()+'/s）。':'升到 Lv'+(S().lvl+1)+'：炉温上限 '+FURN[S().lvl+1].max+'（现 '+heatMax()+'）、回复 '+FURN[S().lvl+1].regen+'/s，需 '+c+' 木。';
+ $('furnUp').disabled=S().lvl>=5||S().wood<c;
+ $('furnModal').classList.add('show');AE.sfx.click();
+});
+$('furnUp').addEventListener('click',()=>{if(furnaceUpgrade())$('furnModal').classList.remove('show');});
+$('furnClose').addEventListener('click',()=>$('furnModal').classList.remove('show'));
+$('slotDemolish').addEventListener('click',()=>{demolishAt(curSlot);$('slotModal').classList.remove('show');});
+$('slotClose').addEventListener('click',()=>{$('slotModal').classList.remove('show');curSlot=-1;});
+$('dayBtn').addEventListener('click',()=>{if(!N())startNight();});
+$('failAd').addEventListener('click',reviveAd);
+$('failGiveUp').addEventListener('click',giveUp);
+$('optWood').addEventListener('click',()=>pickStreak('wood'));
+$('optWeak').addEventListener('click',()=>pickStreak('weak'));
+$('optCrew').addEventListener('click',()=>pickStreak('crew'));
+$('winOk').addEventListener('click',()=>{$('winModal').classList.remove('show');save();});
+window.addEventListener('pagehide',save);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
+load();
+Object.keys(S().slots).forEach(i=>{const id=S().slots[i],t=towerById(id);if(t){slotEls[i].classList.add('filled');slotEls[i].textContent=t.em;}});
+if(AE.muted)$('muteBtn').textContent='🔇';
+render();
+let lastT=performance.now();
+setInterval(()=>{const now=performance.now(),dt=Math.min(.5,(now-lastT)/1000);lastT=now;
+ if(N())tick(dt);
+ else{S().heat=Math.min(heatMax(),S().heat+heatRegen()*dt);render();}
+},200);
+/* 测试钩子 */
+window.G={get S(){return S();},AE,TOWERS,FURN,MOB_HP:F.MOB_HP,mobCount:F.mobCount,BOSS_DAYS:F.BOSS_DAYS,WP,SEGL:F.SEGL,PATHLEN:F.PATHLEN,pathPos:F.pathPos,
+ chop,chopGain,buildAt,demolishAt,assignCrew,crewIdle,guardMult,heatRegen,heatMax,furnCost,furnaceUpgrade,
+ startNight,spawnMob,get N(){return N();},spawnSchedule,pathDotPos:(i)=>WP[i],
+ onFail,giveUp,showStreak,pickStreak,dawn,playAd,save,load,render,tick,
+ get selTower(){return selTower;},setSlots:()=>slotEls,slotEls,chipEls};
+})();
+</script>
+</body>
+</html>
