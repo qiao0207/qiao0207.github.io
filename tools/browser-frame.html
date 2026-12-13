@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>网页截图加壳工具 — 一键套浏览器窗口外壳</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='4' width='28' height='24' rx='4' fill='%234f46e5'/%3E%3Ccircle cx='8' cy='10' r='2' fill='%23ff5f57'/%3E%3Ccircle cx='14' cy='10' r='2' fill='%23febc2e'/%3E%3Ccircle cx='20' cy='10' r='2' fill='%2328c840'/%3E%3Crect x='6' y='15' width='20' height='8' rx='4' fill='white'/%3E%3C/svg%3E">
+<style>
+:root{
+  --ink:#1c1e26; --ink2:#5b5f6e; --line:#e6e8ef; --bg:#f4f5f9; --card:#ffffff;
+  --brand:#4f46e5; --brand2:#7c6ff5;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+.wrap{max-width:1060px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+header h1{font-size:22px;font-weight:700}
+header .sub{color:var(--ink2);font-size:13px}
+.badge{display:inline-flex;align-items:center;gap:6px;background:#eef0ff;color:#4f46e5;font-size:12px;font-weight:600;border-radius:999px;padding:4px 12px}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card+.card{margin-top:16px}
+.card h2{font-size:13px;font-weight:700;color:var(--ink2);letter-spacing:.5px;margin-bottom:12px}
+.drop{border:1.5px dashed #c9cdf5;border-radius:12px;background:#f8f9ff;padding:26px 14px;text-align:center;cursor:pointer;transition:.15s}
+.drop:hover,.drop.on{background:#eef0ff;border-color:var(--brand)}
+.drop b{color:var(--brand)}
+.drop p{font-size:13px;color:var(--ink2);margin-top:6px;line-height:1.6}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+label.f{display:block;font-size:12px;color:var(--ink2);margin:14px 0 8px;font-weight:600}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chip{border:1.5px solid var(--line);border-radius:10px;padding:9px 10px;font-size:13px;cursor:pointer;text-align:center;background:#fff;color:var(--ink);transition:.15s}
+.chip:hover{border-color:#b9bef0}
+.chip.on{border-color:var(--brand);background:#eef0ff;color:var(--brand);font-weight:600}
+.chips.bg{grid-template-columns:repeat(4,1fr)}
+.bgchip{height:34px;border-radius:10px;border:1.5px solid var(--line);cursor:pointer;position:relative;overflow:hidden}
+.bgchip.on{outline:2px solid var(--brand);outline-offset:1px}
+.bgchip span{position:absolute;inset:auto 0 0 0;font-size:10px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5);background:rgba(0,0,0,.25);line-height:1.5}
+input[type=text]{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;font-size:13px;color:var(--ink);outline:none}
+input[type=text]:focus{border-color:var(--brand)}
+input[type=range]{width:100%;accent-color:var(--brand)}
+.val{font-size:12px;color:var(--ink2);text-align:right;margin-top:2px}
+.exportbtn{width:100%;margin-top:16px;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;border:none;border-radius:12px;padding:13px;font-size:15px;font-weight:700;cursor:pointer}
+.exportbtn:hover{filter:brightness(1.06)}
+.exportbtn:disabled{opacity:.45;cursor:not-allowed}
+.hint{font-size:12px;color:var(--ink2);margin-top:8px;line-height:1.7}
+.stage{min-height:420px;display:flex;align-items:flex-start;justify-content:center;overflow:auto;border-radius:12px;padding:8px}
+.stage canvas{max-width:100%;height:auto;border-radius:8px;box-shadow:0 10px 40px rgba(28,30,38,.12)}
+.empty{color:#a2a6b8;font-size:14px;padding:120px 20px;text-align:center;line-height:2}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#1c1e26;color:#fff;font-size:13px;border-radius:10px;padding:10px 18px;opacity:0;pointer-events:none;transition:.25s;z-index:9}
+.toast.show{opacity:.95}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>网页截图加壳工具</h1>
+    <span class="badge">全程浏览器本地处理，图片不上传任何服务器</span>
+    <span class="sub">上传截图 → 套浏览器窗口外壳 → 导出高清 PNG</span>
+  </header>
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>① 上传截图</h2>
+        <div class="drop" id="drop">
+          <b>点击选择</b> 或拖拽图片到这里<br>
+          <p>也可以直接 Ctrl+V 粘贴截图<br>支持 PNG / JPG / WebP</p>
+        </div>
+        <input type="file" id="file" accept="image/*" hidden>
+      </div>
+      <div class="card">
+        <h2>② 窗口外壳</h2>
+        <label class="f">主题</label>
+        <div class="chips" id="themes"></div>
+        <label class="f">地址栏（可编辑）</label>
+        <input type="text" id="url" value="https://example.com" spellcheck="false" placeholder="输入网址或标题">
+      </div>
+      <div class="card">
+        <h2>③ 背景与排版</h2>
+        <label class="f">背景</label>
+        <div class="chips bg" id="bgs"></div>
+        <label class="f">窗口四周留白</label>
+        <input type="range" id="pad" min="0" max="160" step="8" value="48">
+        <div class="val" id="padVal">48 px</div>
+        <label class="f">导出清晰度</label>
+        <div class="chips" id="scales"></div>
+        <button class="exportbtn" id="btn" disabled>导出高清 PNG</button>
+        <p class="hint">导出为无水印 PNG；截图全程在本浏览器内处理，不会上传到任何服务器。</p>
+      </div>
+    </div>
+    <div class="card">
+      <h2>预览（所见即所得）</h2>
+      <div class="stage" id="stage">
+        <div class="empty" id="empty">还没有截图<br>先在左侧上传一张，预览会实时出现在这里</div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+/* ===== 主题定义 ===== */
+var THEMES = {
+  "mac-light": {name:"macOS 浅色", style:"safari", chrome:"#f2f2f4", pill:"#ffffff", pillLine:"#e2e2e6", text:"#4a4a52", sub:"#a8a8b0", lights:["#ff5f57","#febc2e","#28c840"], tabStrip:null, tabText:"#3a3a42", tabActive:"#ffffff"},
+  "mac-dark":  {name:"macOS 深色", style:"safari", chrome:"#2b2b30", pill:"#1c1c20", pillLine:"#3c3c44", text:"#d6d6dc", sub:"#8b8b95", lights:["#ff5f57","#febc2e","#28c840"], tabStrip:null, tabText:"#cfcfd6", tabActive:"#45454d"},
+  "chrome-light": {name:"Chrome 浅色", style:"chrome", chrome:"#ffffff", pill:"#f1f3f4", pillLine:"#f1f3f4", text:"#5f6368", sub:"#9aa0a6", lights:["#ff5f57","#febc2e","#28c840"], tabStrip:"#dee1e6", tabText:"#3c4043", tabActive:"#ffffff"},
+  "chrome-dark":  {name:"Chrome 深色", style:"chrome", chrome:"#35363a", pill:"#202124", pillLine:"#202124", text:"#9aa0a6", sub:"#5f6368", lights:["#ff5f57","#febc2e","#28c840"], tabStrip:"#202124", tabText:"#e8eaed", tabActive:"#35363a"}
+};
+var BGS = {
+  "none":  {name:"无背景", type:"none"},
+  "white": {name:"纯白", type:"solid", c1:"#ffffff", c2:"#ffffff"},
+  "black": {name:"纯黑", type:"solid", c1:"#101116", c2:"#101116"},
+  "mist":  {name:"晨雾", type:"grad", c1:"#dbe7ff", c2:"#efe3ff"},
+  "sunset":{name:"落日", type:"grad", c1:"#ffd9a0", c2:"#ff9aa8"},
+  "mint":  {name:"薄荷", type:"grad", c1:"#b9f2dd", c2:"#e2fff0"},
+  "indigo":{name:"靛蓝", type:"grad", c1:"#4f46e5", c2:"#9333ea"},
+  "sakura":{name:"樱粉", type:"grad", c1:"#ff9ec7", c2:"#ffe3ef"}
+};
+var SCALES = [{"k":"1","name":"1x 标准"},{"k":"2","name":"2x 高清"},{"k":"3","name":"3x 超清"}];
+
+var state = { img:null, theme:"mac-light", url:"https://example.com", bg:"mist", pad:48, scale:"2" };
+var previewCanvas = null;
+
+/* ===== 工具函数 ===== */
+function $(id){return document.getElementById(id)}
+function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("show")},2200)}
+function rr(ctx,x,y,w,h,r){
+  if (w<2*r) r=w/2; if (h<2*r) r=h/2;
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function layout(){
+  var t=THEMES[state.theme];
+  var chromeH = t.style==="chrome" ? 84 : 52;
+  var W = state.img ? state.img.width : 900;
+  var H = state.img ? state.img.height : 600;
+  return {W:W,H:H,chromeH:chromeH,totalW:W+state.pad*2,totalH:H+chromeH+state.pad*2};
+}
+function fitUrl(ctx,text,maxW){
+  if(ctx.measureText(text).width<=maxW) return text;
+  while(text.length>1 && ctx.measureText(text+"…").width>maxW) text=text.slice(0,-1);
+  return text+"…";
+}
+function drawRefresh(ctx,cx,cy,color){
+  ctx.save(); ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineWidth=1.6; ctx.lineCap="round";
+  ctx.beginPath(); ctx.arc(cx,cy,5,Math.PI*0.55,Math.PI*2.05); ctx.stroke();
+  var ax=cx+5*Math.cos(Math.PI*2.05), ay=cy+5*Math.sin(Math.PI*2.05);
+  ctx.beginPath(); ctx.moveTo(ax+1.5,ay-3.2); ctx.lineTo(ax-2.8,ay-1.6); ctx.lineTo(ax+0.6,ay+2.6); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+/* ===== 核心渲染：预览与导出共用同一画法 ===== */
+function render(ctx,s){
+  var t=THEMES[state.theme], L=layout(), pad=state.pad;
+  var x0=pad, y0=pad, W=L.W, CH=L.chromeH;
+  ctx.save(); ctx.scale(s,s);
+  var bg=BGS[state.bg];
+  if(bg.type==="none"){ ctx.clearRect(0,0,L.totalW,L.totalH); }
+  else if(bg.type==="solid"){ ctx.fillStyle=bg.c1; ctx.fillRect(0,0,L.totalW,L.totalH); }
+  else { var g=ctx.createLinearGradient(0,0,L.totalW,L.totalH); g.addColorStop(0,bg.c1); g.addColorStop(1,bg.c2); ctx.fillStyle=g; ctx.fillRect(0,0,L.totalW,L.totalH); }
+  ctx.save();
+  ctx.shadowColor="rgba(15,18,34,0.38)"; ctx.shadowBlur=28*s; ctx.shadowOffsetY=12*s;
+  ctx.fillStyle=t.chrome; rr(ctx,x0,y0,W,CH+L.H,12); ctx.fill();
+  ctx.restore();
+  ctx.save(); rr(ctx,x0,y0,W,CH+L.H,12); ctx.clip();
+  ctx.fillStyle=t.chrome; ctx.fillRect(x0,y0,W,CH+L.H);
+  if(state.img) ctx.drawImage(state.img, x0, y0+CH, W, L.H);
+  ctx.strokeStyle="rgba(0,0,0,0.08)"; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(x0,y0+CH-0.5); ctx.lineTo(x0+W,y0+CH-0.5); ctx.stroke();
+  if(t.style==="safari"){
+    var ly=y0+CH/2;
+    for(var i=0;i<3;i++){ ctx.beginPath(); ctx.arc(x0+20+i*19, ly, 6.5, 0, Math.PI*2); ctx.fillStyle=t.lights[i]; ctx.fill(); }
+    var px=x0+80, pw=W-160, ph=30, py=y0+(CH-ph)/2;
+    ctx.save();
+    ctx.shadowColor="rgba(0,0,0,0.06)"; ctx.shadowBlur=2*s;
+    ctx.fillStyle=t.pill; rr(ctx,px,py,pw,ph,15); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle=t.pillLine; ctx.lineWidth=1; rr(ctx,px+0.5,py+0.5,pw-1,ph-1,14.5); ctx.stroke();
+    drawRefresh(ctx, px+pw-20, py+ph/2, t.sub);
+    ctx.fillStyle=t.text; ctx.font="13px -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif";
+    ctx.textBaseline="middle";
+    ctx.fillText(fitUrl(ctx,state.url,pw-58), px+16, py+ph/2+0.5);
+  } else {
+    ctx.fillStyle=t.tabStrip; ctx.fillRect(x0,y0,W,40);
+    var tabX=x0+52, tabW=Math.min(240, W-100), tabH=32, tabY=y0+8;
+    ctx.fillStyle=t.tabActive;
+    ctx.beginPath();
+    ctx.moveTo(tabX, tabY+tabH);
+    ctx.lineTo(tabX, tabY+8); ctx.arcTo(tabX,tabY,tabX+8,tabY,8);
+    ctx.lineTo(tabX+tabW-8, tabY); ctx.arcTo(tabX+tabW,tabY,tabX+tabW,tabY+8,8);
+    ctx.lineTo(tabX+tabW, tabY+tabH);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(tabX+16, tabY+tabH/2, 6, 0, Math.PI*2); ctx.fillStyle="#4f46e5"; ctx.fill();
+    var domain=state.url.replace(/^https?:\/\//,"").split("/")[0]||state.url;
+    ctx.fillStyle=t.tabText; ctx.font="12px -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif"; ctx.textBaseline="middle";
+    ctx.fillText(fitUrl(ctx,domain,tabW-40), tabX+28, tabY+tabH/2);
+    var ty=y0+40, th=44;
+    ctx.fillStyle=t.chrome; ctx.fillRect(x0,ty,W,th);
+    var ly2=ty+th/2;
+    for(var j=0;j<3;j++){ ctx.beginPath(); ctx.arc(x0+20+j*19, ly2, 6.5, 0, Math.PI*2); ctx.fillStyle=t.lights[j]; ctx.fill(); }
+    var px2=x0+80, pw2=W-96, ph2=30, py2=ty+(th-ph2)/2;
+    ctx.fillStyle=t.pill; rr(ctx,px2,py2,pw2,ph2,15); ctx.fill();
+    drawRefresh(ctx, px2+pw2-20, py2+ph2/2, t.sub);
+    ctx.fillStyle=t.text; ctx.font="13px -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif"; ctx.textBaseline="middle";
+    ctx.fillText(fitUrl(ctx,state.url,pw2-58), px2+16, py2+ph2/2+0.5);
+  }
+  ctx.restore();
+  ctx.restore();
+}
+function repaint(){
+  if(!state.img) return;
+  var em=$("empty"); if(em) em.style.display="none";
+  var L=layout();
+  if(!previewCanvas){ previewCanvas=document.createElement("canvas"); $("stage").appendChild(previewCanvas); }
+  previewCanvas.width=L.totalW; previewCanvas.height=L.totalH;
+  previewCanvas.style.width=Math.min(L.totalW, $("stage").clientWidth-16)+"px";
+  var ctx=previewCanvas.getContext("2d");
+  render(ctx,1);
+  $("btn").disabled=false;
+}
+function doExport(){
+  if(!state.img) return;
+  var L=layout(), s=Number(state.scale);
+  while((L.totalW*s>16384 || L.totalH*s>16384) && s>1) s--;
+  if(s!==Number(state.scale)) toast("图太大，已自动降为 "+s+"x 导出");
+  var c=document.createElement("canvas");
+  c.width=Math.round(L.totalW*s); c.height=Math.round(L.totalH*s);
+  render(c.getContext("2d"), s);
+  c.toBlob(function(blob){
+    if(!blob){ toast("导出失败，请重试"); return; }
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="browser-frame-"+state.theme+"-"+s+"x.png";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+    toast("已导出 "+Math.round(blob.size/1024)+" KB");
+  },"image/png");
+}
+/* ===== 图片输入：点击 / 拖拽 / 粘贴 ===== */
+function loadFile(file){
+  if(!file || !/^image\//.test(file.type)){ toast("请选择图片文件"); return; }
+  var url=URL.createObjectURL(file), im=new Image();
+  im.onload=function(){ state.img=im; $("empty").style.display="none"; repaint(); toast("已载入 "+im.width+"×"+im.height); URL.revokeObjectURL(url); };
+  im.onerror=function(){ toast("图片读取失败"); URL.revokeObjectURL(url); };
+  im.src=url;
+}
+$("drop").addEventListener("click",function(){ $("file").click() });
+$("file").addEventListener("change",function(e){ loadFile(e.target.files[0]); e.target.value=""; });
+$("drop").addEventListener("dragover",function(e){ e.preventDefault(); $("drop").classList.add("on") });
+$("drop").addEventListener("dragleave",function(){ $("drop").classList.remove("on") });
+$("drop").addEventListener("drop",function(e){ e.preventDefault(); $("drop").classList.remove("on"); loadFile(e.dataTransfer.files[0]) });
+document.addEventListener("paste",function(e){
+  var items=e.clipboardData && e.clipboardData.items; if(!items) return;
+  for(var i=0;i<items.length;i++){ if(items[i].type.indexOf("image")===0){ loadFile(items[i].getAsFile()); break } }
+});
+/* ===== 控件绑定 ===== */
+function buildChips(host,def,key,after){
+  host.innerHTML="";
+  def.forEach(function(d){
+    var el=document.createElement("div");
+    el.className="chip"+(d.key===state[key]?" on":"");
+    el.textContent=d.name; el.dataset.k=d.key;
+    el.addEventListener("click",function(){ state[key]=d.key; Array.prototype.forEach.call(host.children,function(c){c.classList.toggle("on",c.dataset.k===d.key)}); if(after) after(); });
+    host.appendChild(el);
+  });
+}
+function buildBg(host){
+  host.innerHTML="";
+  Object.keys(BGS).forEach(function(k){
+    var b=BGS[k], el=document.createElement("div");
+    el.className="bgchip"+(k===state.bg?" on":"");
+    el.dataset.k=k;
+    if(b.type==="none"){ el.style.background="repeating-conic-gradient(#e8e9f0 0 25%, #fff 0 50%) 0 0/12px 12px"; }
+    else if(b.type==="solid"){ el.style.background=b.c1; }
+    else { el.style.background="linear-gradient(135deg,"+b.c1+","+b.c2+")"; }
+    var sp=document.createElement("span"); sp.textContent=b.name; el.appendChild(sp);
+    el.addEventListener("click",function(){ state.bg=k; Array.prototype.forEach.call(host.children,function(c){c.classList.toggle("on",c.dataset.k===k)}); if(state.img) repaint(); });
+    host.appendChild(el);
+  });
+}
+buildChips($("themes"), Object.keys(THEMES).map(function(k){return{key:k,name:THEMES[k].name}}), "theme", function(){ if(state.img) repaint() });
+buildBg($("bgs"));
+buildChips($("scales"), SCALES, "scale", null);
+$("url").addEventListener("input",function(e){ state.url=e.target.value||" "; if(state.img) repaint() });
+$("pad").addEventListener("input",function(e){ state.pad=Number(e.target.value); $("padVal").textContent=state.pad+" px"; if(state.img) repaint() });
+$("btn").addEventListener("click",doExport);
+window.addEventListener("resize",function(){ if(state.img) repaint() });
+/* ===== 自测钩子（不影响功能） ===== */
+window.__bf={
+  state:function(){ return {theme:state.theme,url:state.url,bg:state.bg,pad:state.pad,scale:Number(state.scale),hasImg:!!state.img} },
+  set:function(patch){ Object.keys(patch).forEach(function(k){ state[k]=patch[k] }); if(state.img) repaint(); },
+  layout:layout,
+  renderTo:function(canvas,s){ canvas.width=layout().totalW*s; canvas.height=layout().totalH*s; render(canvas.getContext("2d"),s); },
+  exportBlob:function(){ return new Promise(function(res,rej){ var L=layout(),s=Number(state.scale); var c=document.createElement("canvas"); c.width=Math.round(L.totalW*s); c.height=Math.round(L.totalH*s); render(c.getContext("2d"),s); c.toBlob(function(b){ b?res(b):rej(new Error("toBlob null")) },"image/png"); }) }
+};
+</script>
+</body>
+</html>
