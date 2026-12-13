@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>蜡笔跳跳</title>
+<style>
+html,body{margin:0;padding:0;height:100%;background:#e8e4d8;overflow:hidden;}
+#cvBox{position:relative;height:100dvh;aspect-ratio:420/720;max-width:100vw;margin:0 auto;}
+canvas{width:100%;height:100%;display:block;touch-action:none;}
+#hud{position:absolute;inset:0;pointer-events:none;}
+#muteBtn{position:absolute;top:10px;right:10px;pointer-events:auto;width:58px;height:34px;border-radius:8px;border:2px solid #4a3b2a;background:rgba(255,252,240,.85);font-size:13px;font-weight:bold;color:#4a3b2a;cursor:pointer;padding:0;}
+</style>
+</head>
+<body>
+<div id="cvBox">
+<canvas id="cv" width="420" height="720"></canvas>
+<div id="hud"><button id="muteBtn" aria-label="音效开关">音效开</button></div>
+</div>
+<script>
+'use strict';
+/* ========= 蜡笔跳跳 · 蜡笔手绘竖屏跳跃 ========= */
+const W=420,H=720;
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+
+/* ---------- 存档 ---------- */
+const LS='crayonJumpSave_v1';
+let save;
+try{save=JSON.parse(localStorage.getItem(LS)||'null')||{};}catch(e){save={};}
+save.best=save.best||0; save.totalCoins=save.totalCoins||0; save.skin=save.skin||0; save.muted=!!save.muted;
+function persist(){try{localStorage.setItem(LS,JSON.stringify(save));}catch(e){}}
+
+/* ---------- 角色解锁（钩子） ---------- */
+const SKINS=[
+ {name:'小红',c:'#e8443a',cost:0},
+ {name:'小蓝',c:'#3a6fe8',cost:20},
+ {name:'小绿',c:'#3aa84f',cost:50},
+ {name:'小紫',c:'#8a4fd0',cost:100},
+ {name:'小橙',c:'#f08c1e',cost:200},
+ {name:'小金',c:'#d8a012',cost:400},
+];
+
+/* ---------- 状态 ---------- */
+let state='menu';           // menu | play | over
+let score=0,runCoins=0,best=save.best;
+let camY=0,maxClimb=0;
+let shake=0;
+let player,plats,coins,pows,parts,doodads;
+let spawnTop=0;
+
+/* ---------- 输入 ---------- */
+let touchX=null,keyL=false,keyR=false;
+function firstGesture(){initAudio();if(audio&&audio.state==='suspended')audio.resume();}
+window.addEventListener('pointerdown',firstGesture,{once:false});
+window.addEventListener('keydown',firstGesture,{once:false});
+cv.addEventListener('pointerdown',e=>{
+  const r=cv.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width*W, y=(e.clientY-r.top)/r.height*H;
+  if(state==='menu'){ if(y>612){pickSkin(x);} else startGame(); return;}
+  if(state==='over'){ startGame(); return;}
+  touchX=x;
+});
+cv.addEventListener('pointermove',e=>{
+  if(state!=='play'||touchX===null)return;
+  const r=cv.getBoundingClientRect();
+  touchX=(e.clientX-r.left)/r.width*W;
+});
+window.addEventListener('pointerup',()=>{touchX=null;});
+window.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keyL=true;
+  if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keyR=true;
+  if(e.key===' '||e.key==='Enter'){ if(state==='menu'||state==='over')startGame(); }
+});
+window.addEventListener('keyup',e=>{
+  if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keyL=false;
+  if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keyR=false;
+});
+function pickSkin(x){
+  const i=Math.floor((x-30)/60);
+  if(i<0||i>5)return;
+  if(save.totalCoins>=SKINS[i].cost){save.skin=i;persist();sfxCoin();}
+  else sfxDeny();
+}
+
+/* ---------- 音频（首点才响） ---------- */
+let audio=null,master=null;
+function initAudio(){
+  if(audio)return;
+  try{audio=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return;}
+  master=audio.createGain();
+  master.gain.value=save.muted?0:0.6;
+  master.connect(audio.destination);
+  startBGM();
+}
+function tone(f0,f1,dur,type,vol,when){
+  if(!audio)return;
+  const t=when||audio.currentTime;
+  const o=audio.createOscillator(),g=audio.createGain();
+  o.type=type;o.frequency.setValueAtTime(f0,t);
+  if(f1&&f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  g.gain.setValueAtTime(vol,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.02);
+}
+function noise(dur,vol){
+  if(!audio)return;
+  const n=audio.sampleRate*dur,buf=audio.createBuffer(1,n,audio.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+  const s=audio.createBufferSource(),g=audio.createGain(),f=audio.createBiquadFilter();
+  f.type='lowpass';f.frequency.value=900;
+  s.buffer=buf;g.gain.value=vol;
+  s.connect(f);f.connect(g);g.connect(master);s.start();
+}
+/* 五类音效：跳 / 收币 / 道具 / 平台碎 / 结束 */
+function sfxJump(){tone(420,700,0.12,'square',0.16);}
+function sfxCoin(){if(!audio)return;const t=audio.currentTime;tone(988,988,0.07,'sine',0.2,t);tone(1319,1319,0.12,'sine',0.2,t+0.07);}
+function sfxPow(){tone(300,1200,0.3,'sawtooth',0.14);}
+function sfxBreak(){noise(0.22,0.3);}
+function sfxOver(){if(!audio)return;const t=audio.currentTime;[523,392,311,233].forEach((f,i)=>tone(f,f,0.22,'triangle',0.2,t+i*0.18));}
+function sfxDeny(){tone(180,140,0.15,'square',0.15);}
+/* 循环 BGM：简单五声音阶旋律 */
+const MELODY=[[392,1],[440,1],[523,2],[440,1],[392,1],[330,2],[294,1],[330,1],[392,2],[0,1],[440,1],[523,1],[587,2],[523,1],[440,1],[392,2],[0,2]];
+let bgmIdx=0,bgmNext=0;
+function startBGM(){
+  bgmNext=audio.currentTime+0.1;bgmIdx=0;
+  setInterval(()=>{
+    if(!audio||audio.state!=='running')return;
+    const beat=0.22;
+    while(bgmNext<audio.currentTime+0.35){
+      const m=MELODY[bgmIdx%MELODY.length];
+      if(m[0]>0){tone(m[0],m[0],m[1]*beat*0.9,'triangle',0.10,bgmNext);
+        tone(m[0]/2,m[0]/2,m[1]*beat*0.9,'sine',0.06,bgmNext);}
+      bgmNext+=m[1]*beat;bgmIdx++;
+    }
+  },110);
+}
+const muteBtn=document.getElementById('muteBtn');
+function syncMute(){muteBtn.textContent=save.muted?'音效关':'音效开';if(master)master.gain.value=save.muted?0:0.6;}
+muteBtn.addEventListener('click',e=>{e.stopPropagation();save.muted=!save.muted;persist();syncMute();});
+syncMute();
+
+/* ---------- 蜡笔笔触 ---------- */
+function jit(a){return (Math.random()*2-1)*a;}
+function crayonStroke(fn,color,w,passes){
+  ctx.strokeStyle=color;ctx.lineCap='round';ctx.lineJoin='round';
+  for(let p=0;p<(passes||2);p++){
+    ctx.lineWidth=w+p;ctx.globalAlpha=p?0.35:0.9;
+    ctx.beginPath();
+    fn(jit);
+    ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+}
+function crayonLine(x1,y1,x2,y2,color,w){crayonStroke(j=>{ctx.moveTo(x1+j(1.4),y1+j(1.4));ctx.lineTo(x2+j(1.4),y2+j(1.4));},color,w);}
+function crayonRect(x,y,w,h,color,fillA){
+  ctx.globalAlpha=(fillA===undefined?0.75:fillA);ctx.fillStyle=color;ctx.fillRect(x,y,w,h);ctx.globalAlpha=1;
+  crayonStroke(j=>{ctx.moveTo(x+j(1.6),y+j(1.6));ctx.lineTo(x+w+j(1.6),y+j(1.6));ctx.lineTo(x+w+j(1.6),y+h+j(1.6));ctx.lineTo(x+j(1.6),y+h+j(1.6));ctx.closePath();},color,3);
+}
+function crayonCircle(x,y,r,color,fillA){
+  ctx.globalAlpha=(fillA===undefined?0.8:fillA);ctx.fillStyle=color;
+  ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.globalAlpha=1;
+  crayonStroke(j=>{for(let a=0;a<=12;a++){const t=a/12*Math.PI*2,px=x+Math.cos(t)*r+j(1.2),py=y+Math.sin(t)*r+j(1.2);a?ctx.lineTo(px,py):ctx.moveTo(px,py);}},color,2.5);
+}
+
+/* ---------- 背景：作业本纸 ---------- */
+function drawPaper(){
+  ctx.fillStyle='#fbf6e9';ctx.fillRect(0,0,W,H);
+  const off=((-camY)%44+44)%44;
+  ctx.strokeStyle='#bcd3e8';ctx.lineWidth=1.4;ctx.globalAlpha=0.7;
+  for(let y=off-44;y<H+44;y+=44){
+    ctx.beginPath();ctx.moveTo(12+jit(2),y+jit(1));ctx.lineTo(W-12+jit(2),y+jit(1));ctx.stroke();
+  }
+  ctx.strokeStyle='#e8a0a0';ctx.lineWidth=2;ctx.globalAlpha=0.65;
+  ctx.beginPath();ctx.moveTo(42+jit(1.5),0);ctx.lineTo(42+jit(1.5),H);ctx.stroke();
+  ctx.globalAlpha=1;
+}
+/* 远景蜡笔涂鸦 */
+function drawDoodads(){
+  for(const d of doodads){
+    const sy=d.y-camY;
+    if(sy<-80||sy>H+80)continue;
+    ctx.globalAlpha=0.5;
+    if(d.k===0){crayonCircle(d.x,sy,22,'#f5c542',0.25);crayonStroke(j=>{for(let a=0;a<8;a++){const t=a/8*Math.PI*2;ctx.moveTo(d.x+Math.cos(t)*30,sy+Math.sin(t)*30);ctx.lineTo(d.x+Math.cos(t)*40+j(2),sy+Math.sin(t)*40+j(2));}},'#f5c542',3,1);}
+    else if(d.k===1){crayonStroke(j=>{ctx.moveTo(d.x-24,sy+6);ctx.quadraticCurveTo(d.x-10,sy-14+j(2),d.x+2,sy+4);ctx.quadraticCurveTo(d.x+12,sy-10+j(2),d.x+26,sy+6);},'#9db8d8',4,1);}
+    else{crayonStroke(j=>{let px=d.x,py=sy-8;ctx.moveTo(px,py);for(let i=0;i<4;i++){px+=14;py=sy-8+(i%2?-10:10)+j(2);ctx.lineTo(px,py);}},'#e8b0c8',3,1);}
+    ctx.globalAlpha=1;
+  }
+}
+
+/* ---------- 平台 / 道具 ---------- */
+const GRAV=1800,BOUNCE=840,SPRING_V=1250,ROCKET_V=1250;
+function diffF(){return Math.min(1,score/600);}
+function makePlat(y,x,type){
+  return {x:x,y:y,w:74,type:type,mvx:type===1?(Math.random()<0.5?-70:70):0,broken:0,ph:Math.random()*6};
+}
+function spawnUpTo(topNeed){
+  while(spawnTop>topNeed){
+    const d=diffF();
+    const gap=52+Math.random()*(58+45*d);
+    const y=spawnTop-gap;
+    let type=0;
+    const r=Math.random();
+    if(r<0.10+0.25*d)type=2;else if(r<0.18+0.40*d)type=1;
+    const x=24+Math.random()*(W-48-74);
+    plats.push(makePlat(y,x,type));
+    if(Math.random()<0.45){
+      coins.push({x:x+37+jit(20),y:y-26,got:0,ph:Math.random()*6});
+    }
+    if(Math.random()<0.05+0.04*d){
+      pows.push({x:24+Math.random()*(W-48),y:y-60,kind:Math.random()<0.5?0:1,got:0});
+    }
+    spawnTop=y;
+  }
+}
+function initWorld(){
+  plats=[];coins=[];pows=[];parts=[];
+  spawnTop=660;
+  plats.push({x:(W-140)/2,y:660,w:140,type:0,mvx:0,broken:0,ph:0});
+  camY=0;maxClimb=0;score=0;runCoins=0;shake=0;
+  player={x:W/2,y:620,vy:0,vx:0,r:16,face:1,rocket:0,dead:0};
+  doodads=[];
+  for(let i=0;i<14;i++)doodads.push({x:30+Math.random()*(W-60),y:-i*220-Math.random()*120,k:Math.floor(Math.random()*3)});
+  spawnUpTo(-400);
+}
+function startGame(){initWorld();state='play';}
+function die(){
+  if(state!=='play')return;
+  state='over';player.dead=1;shake=8;sfxOver();
+  if(score>best){best=score;save.best=best;}
+  persist();
+}
+
+/* ---------- 粒子 ---------- */
+function puff(x,y,c,n){for(let i=0;i<(n||6);i++)parts.push({x:x,y:y,vx:jit(120),vy:jit(120)-60,life:0.5+Math.random()*0.3,c:c});}
+
+/* ---------- 更新 ---------- */
+function update(dt){
+  if(shake>0)shake=Math.max(0,shake-dt*20);
+  if(state!=='play')return;
+  const p=player;
+  /* 水平操控：拖动跟随 + 方向键 */
+  let ax=0;
+  if(keyL)ax-=1;if(keyR)ax+=1;
+  if(ax!==0){p.vx+=ax*1400*dt;p.face=ax>0?1:-1;}
+  if(touchX!==null){
+    const dx=touchX-p.x;
+    p.vx+=Math.max(-2400,Math.min(2400,dx*14))*dt;
+    if(Math.abs(dx)>6)p.face=dx>0?1:-1;
+  }
+  p.vx*=Math.pow(0.0018,dt);
+  p.vx=Math.max(-380,Math.min(380,p.vx));
+  p.x+=p.vx*dt;
+  if(p.x<-p.r)p.x=W+p.r;if(p.x>W+p.r)p.x=-p.r;
+
+  /* 火箭时间：不受重力，直冲 */
+  if(p.rocket>0){
+    p.rocket-=dt;p.vy=-ROCKET_V;
+    if(Math.random()<0.5)puff(p.x,p.y+18,'#f08c1e',1);
+  }else{
+    p.vy+=GRAV*dt;
+  }
+  p.y+=p.vy*dt;
+
+  /* 平台移动与碰撞 */
+  for(const pl of plats){
+    if(pl.type===1){
+      pl.x+=pl.mvx*dt;
+      if(pl.x<14){pl.x=14;pl.mvx*=-1;}
+      if(pl.x+pl.w>W-14){pl.x=W-14-pl.w;pl.mvx*=-1;}
+    }
+    if(pl.broken)continue;
+    if(p.vy>0&&p.rocket<=0){
+      if(p.x+p.r>pl.x&&p.x-p.r<pl.x+pl.w&&p.y+p.r>pl.y-4&&p.y+p.r<pl.y+18){
+        p.y=pl.y-p.r;
+        if(pl.type===2){pl.broken=1;sfxBreak();puff(pl.x+pl.w/2,pl.y,'#a8794a',8);}
+        else{
+          p.vy=-BOUNCE;sfxJump();puff(p.x,p.y+p.r,'#fff',3);
+        }
+      }
+    }
+  }
+  /* 收币 */
+  for(const c of coins){
+    if(c.got)continue;
+    const dx=p.x-c.x,dy=p.y-c.y;
+    if(dx*dx+dy*dy<28*28){
+      c.got=1;runCoins++;save.totalCoins++;sfxCoin();puff(c.x,c.y,'#f5c542',6);
+    }
+  }
+  /* 道具 */
+  for(const pw of pows){
+    if(pw.got)continue;
+    const dx=p.x-pw.x,dy=p.y-pw.y;
+    if(dx*dx+dy*dy<30*30){
+      pw.got=1;sfxPow();
+      if(pw.kind===0){p.rocket=1.7;puff(pw.x,pw.y,'#f08c1e',10);}
+      else{p.vy=-SPRING_V;puff(pw.x,pw.y,'#3aa84f',8);}
+    }
+  }
+  /* 粒子 */
+  for(const q of parts){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=600*dt;q.life-=dt;}
+  parts=parts.filter(q=>q.life>0);
+
+  /* 镜头与分数 */
+  if(p.y<camY+H*0.44){
+    const d=camY+H*0.44-p.y;
+    camY+=d;p.y+=d;
+  }
+  maxClimb=Math.max(maxClimb,660-p.y);
+  score=Math.floor(maxClimb/10);
+  /* 生成新平台，清理旧物 */
+  spawnUpTo(camY-300);
+  plats=plats.filter(pl=>!pl.broken&&pl.y<camY+H+140);
+  coins=coins.filter(c=>!c.got&&c.y<camY+H+140);
+  pows=pows.filter(w=>!w.got&&w.y<camY+H+140);
+  doodads=doodads.filter(d=>d.y<camY+H+120);
+  while(doodads.length<14)doodads.push({x:30+Math.random()*(W-60),y:Math.min.apply(null,doodads.map(d=>d.y))-160-Math.random()*120,k:Math.floor(Math.random()*3)});
+
+  /* 坠落死亡 */
+  if(p.y-camY>H+40)die();
+}
+
+/* ---------- 绘制 ---------- */
+function drawPlayer(){
+  const p=player,sk=SKINS[save.skin];
+  ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.face,1);
+  crayonCircle(0,0,p.r,sk.c,0.9);
+  crayonStroke(j=>{ctx.moveTo(-6+j(1),10+j(1));ctx.quadraticCurveTo(0,15+j(1),6+j(1),10+j(1));},sk.c,2,1);
+  crayonCircle(5,-4,3,'#fff',1);crayonCircle(-4,-4,3,'#fff',1);
+  ctx.fillStyle='#3a2b1a';
+  ctx.beginPath();ctx.arc(6,-4,1.6,0,7);ctx.arc(-3,-4,1.6,0,7);ctx.fill();
+  if(p.rocket>0){ctx.globalAlpha=0.85;crayonCircle(-p.r-4,4,7+Math.random()*5,'#f08c1e',0.6);crayonCircle(-p.r-10,4,5+Math.random()*4,'#f5c542',0.5);ctx.globalAlpha=1;}
+  ctx.restore();
+}
+function drawPlat(pl){
+  const sy=pl.y-camY;
+  if(sy<-30||sy>H+30)return;
+  const colors=['#4a90d9','#3aa84f','#c8b060'];
+  let c=colors[pl.type]||'#4a90d9';
+  if(pl.type===2)c='#a8794a';
+  crayonRect(pl.x,sy,pl.w,12,c,pl.type===2?0.55:0.8);
+  if(pl.type===2){
+    crayonLine(pl.x+18,sy+2,pl.x+24,sy+10,'#6b4a2a',2);crayonLine(pl.x+44,sy+2,pl.x+52,sy+10,'#6b4a2a',2);
+  }
+  if(pl.type===1){
+    crayonLine(pl.x+8,sy+6,pl.x+20,sy+6,'#2d6a94',2);crayonLine(pl.x+pl.w-20,sy+6,pl.x+pl.w-8,sy+6,'#2d6a94',2);
+  }
+}
+function drawCoin(c){
+  const sy=c.y-camY;if(sy<-30||sy>H+30)return;
+  const wob=Math.sin(c.ph+Date.now()/300)*3;
+  crayonCircle(c.x,sy+wob,11,'#f5c542',0.9);
+  crayonCircle(c.x,sy+wob,6,'#e8a012',0.7);
+}
+function drawPow(pw){
+  const sy=pw.y-camY;if(sy<-40||sy>H+40)return;
+  const bob=Math.sin(Date.now()/280+pw.x)*4;
+  if(pw.kind===0){
+    crayonCircle(pw.x,sy+bob,14,'#f08c1e',0.85);
+    crayonStroke(j=>{ctx.moveTo(pw.x-8,sy-10+bob);ctx.lineTo(pw.x,sy-22+bob);ctx.lineTo(pw.x+8,sy-10+bob);ctx.closePath();},'#e8443a',3,1);
+  }else{
+    crayonRect(pw.x-10,sy-8+bob,20,16,'#3aa84f',0.85);
+    crayonLine(pw.x-6,sy+8+bob,pw.x-6,sy+16+bob,'#2d7a3a',3);crayonLine(pw.x+6,sy+8+bob,pw.x+6,sy+16+bob,'#2d7a3a',3);
+  }
+}
+function drawHUD(){
+  ctx.font='bold 22px "Comic Sans MS","Chalkboard SE",sans-serif';
+  ctx.fillStyle='#4a3b2a';ctx.globalAlpha=0.9;
+  ctx.textAlign='left';ctx.fillText('分数 '+score,14,34);
+  ctx.font='15px "Comic Sans MS","Chalkboard SE",sans-serif';
+  ctx.fillText('最高 '+best,14,56);
+  ctx.textAlign='right';
+  ctx.font='bold 20px "Comic Sans MS","Chalkboard SE",sans-serif';
+  crayonCircle(W-126,28,11,'#f5c542',0.9);
+  ctx.fillText('×'+runCoins,W-108,35);
+  ctx.globalAlpha=1;ctx.textAlign='left';
+}
+function drawMenu(){
+  ctx.fillStyle='rgba(251,246,233,0.55)';ctx.fillRect(0,0,W,H);
+  ctx.textAlign='center';
+  ctx.font='bold 54px "Comic Sans MS","Chalkboard SE",sans-serif';
+  ctx.fillStyle='#e8443a';ctx.globalAlpha=0.92;
+  ctx.fillText('蜡 笔 跳 跳',W/2+jit(2),150+jit(2));
+  ctx.globalAlpha=0.3;ctx.fillStyle='#3a6fe8';
+  ctx.fillText('蜡 笔 跳 跳',W/2+jit(4),150+jit(4));
+  ctx.globalAlpha=1;
+  ctx.font='17px "Comic Sans MS","Chalkboard SE",sans-serif';ctx.fillStyle='#4a3b2a';
+  ctx.fillText('拖动 / 方向键左右 · 收蜡笔币解锁新伙伴',W/2,205);
+  ctx.fillText('点屏幕任意处开始',W/2,560);
+  const t=Date.now()/400;
+  const px=W/2,py=330-Math.abs(Math.sin(t))*60;
+  crayonCircle(px,py,20,SKINS[save.skin].c,0.9);
+  crayonCircle(px+6,py-4,3,'#fff',1);crayonCircle(px-6,py-4,3,'#fff',1);
+  ctx.fillStyle='#3a2b1a';ctx.beginPath();ctx.arc(px+7,py-4,1.6,0,7);ctx.arc(px-5,py-4,1.6,0,7);ctx.fill();
+  ctx.font='15px "Comic Sans MS","Chalkboard SE",sans-serif';
+  for(let i=0;i<6;i++){
+    const x=60+i*60,y=660,un=save.totalCoins>=SKINS[i].cost;
+    crayonCircle(x,y,20,SKINS[i].c,un?0.9:0.18);
+    if(i===save.skin){crayonStroke(j=>{ctx.arc(x+j(2),y+j(2),26,0,7);},'#4a3b2a',3,1);}
+    ctx.fillStyle=un?(i===save.skin?'#3aa84f':'#4a3b2a'):'#a89a80';
+    ctx.fillText(un?(i===save.skin?'✓':''):'🔒'+SKINS[i].cost,x,y+40);
+  }
+  ctx.textAlign='left';
+}
+function drawOver(){
+  ctx.fillStyle='rgba(58,43,26,0.45)';ctx.fillRect(0,0,W,H);
+  crayonRect(60,220,300,240,'#fbf6e9',0.95);
+  ctx.textAlign='center';ctx.fillStyle='#e8443a';
+  ctx.font='bold 34px "Comic Sans MS","Chalkboard SE",sans-serif';
+  ctx.fillText('掉下去啦！',W/2,285);
+  ctx.fillStyle='#4a3b2a';ctx.font='22px "Comic Sans MS","Chalkboard SE",sans-serif';
+  ctx.fillText('分数 '+score+'   最高 '+best,W/2,330);
+  ctx.fillText('本局蜡笔币 ×'+runCoins,W/2,362);
+  ctx.fillText('总蜡笔币 ×'+save.totalCoins,W/2,392);
+  if(score>=best&&score>0){ctx.fillStyle='#d8a012';ctx.font='bold 20px "Comic Sans MS","Chalkboard SE",sans-serif';ctx.fillText('★ 新纪录！',W/2,422);}
+  ctx.fillStyle='#3aa84f';ctx.font='bold 24px "Comic Sans MS","Chalkboard SE",sans-serif';
+  ctx.fillText('→ 点屏幕再来一次',W/2,445);
+  ctx.textAlign='left';
+}
+function render(){
+  ctx.save();
+  if(shake>0)ctx.translate(jit(shake),jit(shake));
+  drawPaper();
+  drawDoodads();
+  for(const pl of plats)drawPlat(pl);
+  for(const c of coins)drawCoin(c);
+  for(const pw of pows)drawPow(pw);
+  if(state==='play')drawPlayer();
+  for(const q of parts){ctx.globalAlpha=Math.min(1,q.life*2);crayonCircle(q.x,q.y-camY,3,q.c,0.7);ctx.globalAlpha=1;}
+  if(state==='play')drawHUD();
+  ctx.restore();
+  if(state==='menu')drawMenu();
+  if(state==='over')drawOver();
+}
+
+/* ---------- 主循环 ---------- */
+let last=0;
+function loop(t){
+  const dt=Math.min(0.033,(t-last)/1000||0.016);last=t;
+  update(dt);render();
+  requestAnimationFrame(loop);
+}
+initWorld();
+requestAnimationFrame(loop);
+
+/* ---------- 调试钩子（自测用） ---------- */
+window.__g={
+  info(){return {state:state,score:score,coins:runCoins,total:save.totalCoins,plats:plats.length,best:best};},
+  start:startGame,die:die,
+  snap(){return {state:state,score:score,px:player.x,py:player.y,vy:player.vy,
+    plats:plats.filter(pl=>!pl.broken).map(pl=>({x:pl.x,y:pl.y,w:pl.w,type:pl.type})),
+    coins:coins.filter(c=>!c.got).map(c=>({x:c.x,y:c.y}))};},
+  setTouch(x){touchX=x;},
+  auto(x){touchX=x;}
+};
+</script>
+</body>
+</html>
