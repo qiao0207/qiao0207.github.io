@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>汉字守城 · 赵云护阿斗</title>
+<style>
+:root{
+  --paper:#F5EFDF;--armor:#37545A;--ink:#2C2A26;--grey:#5A6B75;
+  --red:#C4402F;--gold:#D9A441;--bamboo:#C9D8C5;--err:#C0392B;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--paper);
+  font-family:'得意黑','HYYakuHei','Alimama ShuHeiTi','PingFang SC','Microsoft YaHei',sans-serif;
+  color:var(--ink);font-variant-numeric:tabular-nums}
+#noise{position:fixed;inset:0;pointer-events:none;z-index:9900;opacity:.06;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E")}
+.bar{position:absolute;top:0;left:0;right:0;height:52px;display:flex;align-items:center;
+  padding:0 12px;gap:8px;background:linear-gradient(180deg,#2b3a3f,var(--armor));color:var(--paper);z-index:100}
+.bar .t{font-weight:700;font-size:18px;color:var(--gold)}
+.bar .st{font-size:13px;color:var(--bamboo)}
+.bar .sp{flex:1}
+#muteBtn{width:38px;height:38px;border:2px solid var(--gold);border-radius:8px;background:rgba(0,0,0,.2);
+  color:var(--gold);font-size:18px;display:flex;align-items:center;justify-content:center;transition:transform .1s}
+#muteBtn:active{transform:scale(.96)}
+.scr{position:absolute;inset:52px 0 0 0;display:none;overflow:hidden}
+.scr.on{display:flex;flex-direction:column}
+.btn{display:inline-flex;align-items:center;justify-content:center;border:none;cursor:pointer;
+  font-family:inherit;font-weight:700;transition:transform .12s;position:relative}
+.btn:active{transform:scale(.96)}
+.btn-red{background:var(--red);color:var(--paper);border-radius:12px}
+.btn-gold{background:var(--gold);color:var(--ink);border-radius:12px}
+.btn-armor{background:var(--armor);color:var(--paper);border-radius:12px}
+.btn-grey{background:var(--grey);color:var(--paper);border-radius:12px}
+/* ---------- 菜单 ---------- */
+#menu{align-items:center;justify-content:center;gap:14px;
+  background:radial-gradient(ellipse at 50% 30%,#fbf6e8,var(--paper) 70%)}
+#menu h1{font-size:44px;font-weight:700;color:var(--red);letter-spacing:6px;text-shadow:3px 3px 0 var(--gold)}
+#menu .sub{font-size:14px;color:var(--grey);margin-bottom:10px}
+#menu .btn{width:230px;height:52px;font-size:19px}
+#menu .mini{display:flex;gap:10px}
+#menu .mini .btn{width:110px;height:42px;font-size:14px}
+#menu .lv{font-size:14px;color:var(--armor)}
+/* ---------- 字房 ---------- */
+#room{padding:10px 12px;gap:8px;background:
+  repeating-linear-gradient(0deg,transparent 0 46px,rgba(90,107,117,.07) 46px 47px)}
+#room .hd{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--grey)}
+#room .hd b{color:var(--red);font-size:16px}
+#compose{min-height:110px;display:flex;align-items:center;justify-content:center;gap:10px;
+  border:2px dashed var(--grey);border-radius:14px;background:rgba(255,255,255,.35);position:relative;overflow:hidden}
+.slot{width:64px;height:64px;border:2px solid var(--armor);border-radius:12px;background:var(--bamboo);
+  display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:700;color:var(--ink)}
+.slot.empty{opacity:.45;border-style:dashed}
+.slot.warn{border-color:var(--err);animation:shake .3s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#inkFx{position:absolute;inset:0;pointer-events:none}
+.ink{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(44,42,38,.35),rgba(44,42,38,0) 70%);
+  animation:inkx .3s forwards}
+@keyframes inkx{from{transform:scale(.2);opacity:1}to{transform:scale(2.6);opacity:0}}
+#pool{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:4px 0}
+.piece{height:56px;border-radius:10px;background:var(--bamboo);border:2px solid var(--armor);
+  font-size:28px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  transition:transform .1s}
+.piece:active{transform:scale(.96)}
+.piece.used{opacity:.28;pointer-events:none}
+#roomBtns{display:flex;gap:10px;padding-top:2px}
+#roomBtns .btn{flex:1;height:46px;font-size:16px}
+#knownBar{font-size:12px;color:var(--grey);max-height:54px;overflow:hidden;line-height:1.6}
+#knownBar .kb{display:inline-block;background:var(--gold);color:var(--ink);border-radius:6px;
+  padding:1px 7px;margin:2px 3px;font-weight:700;font-size:15px}
+#knownBar .kb.gen{background:var(--red);color:var(--paper)}
+/* ---------- 战场 ---------- */
+#battle{background:#efe7d2}
+#bhd{display:flex;align-items:center;gap:10px;padding:6px 12px;font-size:13px;color:var(--armor)}
+#bhd .wall{flex:1;height:16px;border:2px solid var(--armor);border-radius:8px;overflow:hidden;background:#fff}
+#bhd .wall i{display:block;height:100%;background:linear-gradient(90deg,var(--red),var(--gold))}
+#cv{flex:1;display:block;width:100%}
+#cards{display:flex;gap:8px;padding:6px 10px 4px;overflow-x:auto;min-height:78px}
+.card{min-width:58px;height:70px;border-radius:10px;background:var(--bamboo);border:2px solid var(--armor);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:transform .1s}
+.card:active{transform:scale(.96)}
+.card b{font-size:26px;font-weight:700;color:var(--red)}
+.card span{font-size:10px;color:var(--grey)}
+.card.sel{border-color:var(--red);box-shadow:0 0 0 2px var(--red) inset}
+.card .gtag{position:absolute;top:-8px;right:-4px;background:var(--gold);color:var(--ink);
+  font-size:9px;border-radius:6px;padding:0 4px;font-weight:700}
+#bbtns{display:flex;gap:8px;padding:4px 10px 10px}
+#bbtns .btn{flex:1;height:44px;font-size:15px}
+/* ---------- 弹窗 ---------- */
+#modal{position:fixed;inset:0;background:rgba(44,42,38,.55);display:none;align-items:center;justify-content:center;z-index:9990}
+#modal.on{display:flex}
+#mbox{width:86%;max-width:380px;background:var(--paper);border:3px solid var(--red);border-radius:16px;
+  padding:18px;text-align:center;animation:pop .18s}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+#mbox h3{font-size:22px;color:var(--red);margin-bottom:10px}
+#mbox p{font-size:14px;color:var(--ink);line-height:1.7;margin-bottom:12px;white-space:pre-line}
+#mbox .btn{min-width:120px;height:44px;font-size:16px;margin:4px}
+#mbox .row{display:flex;gap:10px;justify-content:center}
+/* ---------- 广告 ---------- */
+#adBox{border-color:var(--gold)}
+#adCnt{font-size:34px;color:var(--gold);font-weight:700;margin:6px 0}
+/* ---------- 通用列表 ---------- */
+.list{flex:1;overflow-y:auto;padding:12px}
+.lrow{background:rgba(255,255,255,.4);border:2px solid var(--bamboo);border-radius:12px;
+  padding:10px 12px;margin-bottom:8px;font-size:14px;line-height:1.6}
+.lrow b{color:var(--red);font-size:18px}
+.lrow .tag{display:inline-block;background:var(--armor);color:var(--paper);border-radius:6px;
+  font-size:11px;padding:1px 6px;margin-left:6px}
+.lrow.gold{border-color:var(--gold)}
+.jz{font-size:34px;font-weight:700;color:var(--red);margin-right:8px}
+#daily3{display:flex;gap:12px;justify-content:center;margin:6px 0 12px}
+#daily3 .d3{width:70px;height:70px;border:2px solid var(--armor);border-radius:12px;background:var(--bamboo);
+  display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:700}
+#daily3 .d3.done{background:var(--gold);border-color:var(--gold)}
+.backRow{display:flex;justify-content:space-between;align-items:center;padding:10px 12px}
+.backRow .btn{width:90px;height:40px;font-size:14px}
+.backRow h2{font-size:20px;color:var(--red)}
+.shake{animation:shake .3s}
+#winGold{position:fixed;inset:0;pointer-events:none;z-index:9950}
+.gf{position:absolute;width:6px;height:10px;background:var(--gold);border-radius:2px;opacity:0}
+@keyframes gfall{0%{transform:translateY(-20px) rotate(0);opacity:1}100%{transform:translateY(90vh) rotate(300deg);opacity:0}}
+</style>
+</head>
+<body>
+<div id="noise"></div>
+<div class="bar">
+  <div class="t">汉字守城</div>
+  <div class="st" id="barInfo">护阿斗 · 拼字成兵</div>
+  <div class="sp"></div>
+  <div class="st" id="barStat"></div>
+  <div id="muteBtn">🔊</div>
+</div>
+
+<!-- 菜单 -->
+<div class="scr on" id="menu">
+  <h1>汉字守城</h1>
+  <div class="sub">赵云护阿斗 · 拼偏旁成字 · 字落地变兵 · 布阵守城</div>
+  <div class="lv" id="menuLv"></div>
+  <button class="btn btn-red" id="mStart">开始守城</button>
+  <div class="mini">
+    <button class="btn btn-armor" id="mDaily">每日字题</button>
+    <button class="btn btn-armor" id="mGen">名将录</button>
+  </div>
+  <div class="mini">
+    <button class="btn btn-armor" id="mZi">字谱</button>
+    <button class="btn btn-armor" id="mLb">伤害榜</button>
+  </div>
+  <div class="mini">
+    <button class="btn btn-grey" id="mReplay">回放</button>
+    <button class="btn btn-grey" id="mReset">重开档案</button>
+  </div>
+  <div class="sub" id="bossTip"></div>
+</div>
+
+<!-- 字房 -->
+<div class="scr" id="room">
+  <div class="hd"><b>字房</b><span id="roomWave"></span><span id="roomJN"></span></div>
+  <div id="compose"></div>
+  <div id="pool"></div>
+  <div id="roomBtns">
+    <button class="btn btn-grey" id="rClear">清空</button>
+    <button class="btn btn-gold" id="rGo">布阵开战</button>
+  </div>
+  <div id="knownBar"></div>
+</div>
+
+<!-- 战场 -->
+<div class="scr" id="battle">
+  <div id="bhd">
+    <span id="bWave"></span>
+    <div class="wall"><i id="wallFill"></i></div>
+    <span id="wallTxt"></span>
+  </div>
+  <canvas id="cv"></canvas>
+  <div id="cards"></div>
+  <div id="bbtns">
+    <button class="btn btn-grey" id="bPause">暂停</button>
+    <button class="btn btn-armor" id="bJN">锦囊</button>
+    <button class="btn btn-gold" id="bWaveBtn">开战</button>
+  </div>
+</div>
+
+<!-- 列表页(字谱/名将/榜/每日) -->
+<div class="scr" id="listScr">
+  <div class="backRow"><h2 id="listTitle"></h2><button class="btn btn-armor" id="listBack">返回</button></div>
+  <div class="list" id="listBody"></div>
+</div>
+
+<!-- 弹窗 -->
+<div id="modal"><div id="mbox"></div></div>
+<div id="winGold"></div>
+<script>
+/* ================= 数据层 ================= */
+var COMPS='木火水土山石口日月人心田白王弓刀虫子力女禾雨门云言少目生一大'.split('');
+var D2={'林':'木木','杏':'木口','李':'木子','柏':'木白','炎':'火火','灿':'火山','泉':'白水','岩':'山石',
+'吕':'口口','虽':'口虫','加':'力口','明':'日月','昌':'日日','朋':'月月','休':'人木','仙':'人山','伙':'人火',
+'伯':'人白','全':'人王','思':'田心','果':'田木','里':'田土','男':'田力','皇':'白王','好':'女子','和':'禾口',
+'秋':'禾火','香':'禾日','季':'禾子','利':'禾刀','雷':'雨田','问':'门口','间':'门日','闪':'门人','动':'云力',
+'信':'人言','会':'人云','沙':'水少','妙':'女少','相':'木目','星':'日生','天':'一大','二':'一一','从':'人人','圭':'土土'};
+var D3={'森':'木木木','焱':'火火火','晶':'日日日','品':'口口口','众':'人人人','淡':'水火火','谈':'言火火',
+'崩':'山月月','佳':'人土土','强':'弓口虫'};
+var DICT={};
+function _buildDict(){
+  function k(s){return s.split('').sort().join('')}
+  Object.keys(D2).forEach(function(c){DICT[k(D2[c])]={ch:c,n:2,parts:D2[c]}});
+  Object.keys(D3).forEach(function(c){DICT[k(D3[c])]={ch:c,n:3,parts:D3[c]}});
+}
+_buildDict();
+var GEN={'皇':{nm:'金乌将',sk:'全军攻击×2',c:'皇·金乌将'},
+  '晶':{nm:'光军师',sk:'全军攻速+30%',c:'晶·光军师'},
+  '森':{nm:'青枪将',sk:'枪兵攻击+50%',c:'森·青枪将'},
+  '淡':{nm:'水军师',sk:'城墙持续回血',c:'淡·水军师'},
+  '焱':{nm:'赤炎将',sk:'攻击带爆裂',c:'焱·赤炎将'},
+  '崩':{nm:'崩山将',sk:'周期全屏震击',c:'崩·崩山将'},
+  '品':{nm:'点兵将',sk:'每波部件+2',c:'品·点兵将'},
+  '强':{nm:'神弓将',sk:'弓兵连射×2',c:'强·神弓将'}};
+var TYPE={木:'qiang',火:'fa',水:'dun',山:'dun',石:'dun',土:'dun',弓:'gong',刀:'dao',口:'jun',言:'jun',心:'jun'};
+var TINFO={qiang:{nm:'枪兵',atk:12,cd:1.0,rng:95},fa:{nm:'法师',atk:16,cd:1.4,rng:200},
+  dun:{nm:'盾卫',atk:6,cd:1.6,rng:60},gong:{nm:'弓兵',atk:10,cd:.8,rng:320},
+  dao:{nm:'刀客',atk:14,cd:.9,rng:75},jun:{nm:'军师',atk:8,cd:1.5,rng:170}};
+var MAXLIT=48;
+/* ================= 存档 AST(资产)+S(战斗) ================= */
+var ASTKEY='zb11_ast',SKEY='zb11_s';
+function freshAST(){return{lit:{},jinnang:1,bossAt:0,daily:'',dailyDone:false,dailyHit:{},LB:[],games:0,failStreak:0}}
+var AST=freshAST(),S=null;
+function loadAST(){
+  try{var r=localStorage.getItem(ASTKEY);if(r){var o=JSON.parse(r);if(o&&o.lit)AST=o;else AST=freshAST();}}
+  catch(e){AST=freshAST();}
+  if(typeof AST.jinnang!=='number'||AST.jinnang<0)AST.jinnang=1;
+  if(!Array.isArray(AST.LB))AST.LB=[];
+  if(typeof AST.failStreak!=='number')AST.failStreak=0;
+}
+function saveAST(){try{localStorage.setItem(ASTKEY,JSON.stringify(AST))}catch(e){}}
+function saveS(){if(!S)return;try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}}
+function clearS(){S=null;try{localStorage.removeItem(SKEY)}catch(e){}}
+function litCount(){var n=0;for(var c in AST.lit)n++;return n}
+function inGameLv(){return S?S.lv:1}
+
+
+/* ================= 音频(WebAudio 全合成) ================= */
+var AC=null,muted=false,bgmNodes=null;
+function acInit(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null}}
+function env(g,t0,a,d,peak){g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(peak,t0+a);g.gain.exponentialRampToValueAtTime(.0001,t0+a+d)}
+function tone(f,t0,a,d,type,peak,dest){var o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.value=f;o.connect(g);g.connect(dest||AC.destination);env(g,t0,a,d,peak||.2);o.start(t0);o.stop(t0+a+d+.05);return o}
+function noiseBurst(t0,dur,peak,hp){var n=AC.createBufferSource(),len=AC.sampleRate*dur,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);for(var i=0;i<len;i++)d[i]=Math.random()*2-1;n.buffer=buf;var f=AC.createBiquadFilter();f.type=hp?'highpass':'lowpass';f.frequency.value=hp||900;var g=AC.createGain();n.connect(f);f.connect(g);g.connect(AC.destination);env(g,t0,.01,dur,peak||.15);n.start(t0)}
+var SND={
+  da:function(){var t=AC.currentTime;tone(1100,t,.005,.06,'square',.12)},
+  dong:function(){var t=AC.currentTime;tone(196,t,.01,.35,'sine',.3);tone(98,t,.01,.5,'sine',.2)},
+  jiao:function(){var t=AC.currentTime;noiseBurst(t,.12,.12,1400);tone(523,t,.02,.25,'sawtooth',.14);tone(392,t+.1,.02,.3,'sawtooth',.12)},
+  luo:function(){var t=AC.currentTime;noiseBurst(t,.5,.1,2400);tone(660,t,.01,.6,'triangle',.16)},
+  gu:function(){var t=AC.currentTime;[0,.14,.28].forEach(function(o){tone(90,t+o,.01,.12,'sine',.3)})},
+  mo:function(){var t=AC.currentTime;tone(1600,t,.005,.12,'sine',.1);tone(800,t+.05,.005,.12,'sine',.08)},
+  qiang:function(){var t=AC.currentTime;tone(1200,t,.003,.18,'square',.14);noiseBurst(t,.08,.06,3000)},
+  ling:function(){var t=AC.currentTime;tone(1760,t,.005,.3,'sine',.12);tone(2093,t+.08,.005,.3,'sine',.1)},
+  diGu:function(){var t=AC.currentTime;tone(60,t,.01,.6,'sine',.35)},
+  fan:function(){var t=AC.currentTime;noiseBurst(t,.18,.08,1800)},
+  zhan:function(){var t=AC.currentTime;tone(75,t,.01,.3,'sine',.3);tone(75,t+.25,.01,.3,'sine',.3);tone(75,t+.5,.01,.45,'sine',.35)}
+};
+function sfx(n){if(!AC||muted)return;try{if(SND[n])SND[n]()}catch(e){}}
+function startBGM(){if(!AC||bgmNodes)return;try{
+  var master=AC.createGain();master.gain.value=.16;master.connect(AC.destination);
+  var drum=AC.createOscillator(),dg=AC.createGain(),lfo=AC.createOscillator(),lg=AC.createGain();
+  drum.type='sine';drum.frequency.value=74;dg.gain.value=.0;
+  var sq=AC.createOscillator();sq.type='square';sq.frequency.value=148;var sqg=AC.createGain();sqg.gain.value=.0;
+  var step=0;var iv=setInterval(function(){if(!AC)return;var t=AC.currentTime;step++;
+    dg.gain.cancelScheduledValues(t);dg.gain.setValueAtTime(.5,t);dg.gain.exponentialRampToValueAtTime(.001,t+.22);
+    if(step%4===2){sqg.gain.cancelScheduledValues(t);sqg.gain.setValueAtTime(.18,t);sqg.gain.exponentialRampToValueAtTime(.001,t+.12)}},500);
+  drum.connect(dg);dg.connect(master);sq.connect(sqg);sqg.connect(master);drum.start();sq.start();
+  var len=AC.sampleRate*2,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+  for(var i=0;i<len;i++)d[i]=Math.random()*2-1;
+  var wind=AC.createBufferSource();wind.buffer=buf;wind.loop=true;
+  var wf=AC.createBiquadFilter();wf.type='lowpass';wf.frequency.value=320;
+  var wg=AC.createGain();wg.gain.value=.05;wind.connect(wf);wf.connect(wg);wg.connect(master);wind.start();
+  bgmNodes={master:master,iv:iv,stop:function(){try{drum.stop();sq.stop();wind.stop();clearInterval(iv)}catch(e){}}};
+}catch(e){bgmNodes=null}}
+function stopBGM(){if(bgmNodes){bgmNodes.stop();bgmNodes=null}}
+/* ================= 工具 ================= */
+function $(id){return document.getElementById(id)}
+function rand(a,b){return a+Math.random()*(b-a)}
+function ri(a,b){return Math.floor(rand(a,b+1))}
+function pad(n){return n<10?'0'+n:''+n}
+function todayKey(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function shakeFx(el){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake')}
+function goldBurst(x,y,n){var w=$('winGold');for(var i=0;i<(n||8);i++){var f=document.createElement('div');f.className='gf';
+  f.style.left=(x+rand(-30,30))+'px';f.style.top=(y+rand(-20,20))+'px';
+  f.style.animation='gfall '+rand(.6,1.1)+'s forwards';w.appendChild(f);
+  setTimeout(function(e){return function(){e.remove()}}(f),1200)}}
+/* ================= 模拟广告 ================= */
+var adOpen=false;
+function showAd(title,cb){
+  adOpen=true;var box=$('mbox');
+  $('modal').className='on';
+  box.innerHTML='<h3>'+title+'</h3><p>模拟广告位<br>3 秒后可关闭</p><div id="adCnt">3</div>';
+  var n=3;var iv=setInterval(function(){n--;var el=$('adCnt');if(!el){clearInterval(iv);return}
+    if(n<=0){clearInterval(iv);box.innerHTML='<h3>'+title+'</h3><p>广告结束</p>';
+      var b=document.createElement('button');b.className='btn btn-gold';b.textContent='关闭';
+      b.onclick=function(){$('modal').className='';adOpen=false;cb&&cb()};box.appendChild(b)}},1000)}
+/* ================= 每日字题 ================= */
+function seedDaily(){
+  var k=todayKey();if(AST.daily===k)return;
+  var h=0;for(var i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))>>>0;
+  var all=Object.keys(D2).concat(Object.keys(D3));
+  var picked=[],used={};var h2=h;
+  while(picked.length<3){h2=(h2*1103515245+12345)>>>0;var c=all[h2%all.length];
+    if(!used[c]){used[c]=1;picked.push(c)}}
+  AST.daily=k;AST.dailyDone=false;AST.dailyHit={};saveAST();
+}
+function dailyHit(ch){seedDaily();
+  if(AST.dailyDone)return false;
+  var all=Object.keys(D2).concat(Object.keys(D3));
+  var h=0;for(var i=0;i<AST.daily.length;i++)h=(h*31+AST.daily.charCodeAt(i))>>>0;
+  var allUsed={},picked=[],h2=h;
+  while(picked.length<3){h2=(h2*1103515245+12345)>>>0;var c=all[h2%all.length];
+    if(!allUsed[c]){allUsed[c]=1;picked.push(c)}}
+  if(picked.indexOf(ch)>=0){AST.dailyHit[ch]=1;saveAST();return true}
+  return false}
+function dailyPick(){var h=0,k=AST.daily;for(var i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))>>>0;
+  var all=Object.keys(D2).concat(Object.keys(D3)),used={},picked=[],h2=h;
+  while(picked.length<3){h2=(h2*1103515245+12345)>>>0;var c=all[h2%all.length];
+    if(!used[c]){used[c]=1;picked.push(c)}}
+  return picked}
+function dailyClaimable(){return !AST.dailyDone&&dailyPick().every(function(c){return AST.dailyHit[c]})}
+/* ================= 摇部件(保证≥3组合法配对) ================= */
+function rollPieces(extra,bias){
+  var total=8+(extra||0)+(GENHasDeplay()?2:0);
+  var out=[];
+  function ok(arr){var cnt={},c2={};arr.forEach(function(p){cnt[p]=(cnt[p]||0)+1});
+    for(var c in DICT){var ps=DICT[c].parts,pk=ps.split('').sort().join('');
+      if(!c2[pk]){var need={},okn=true;pk.split('').forEach(function(x){need[x]=(need[x]||0)+1});
+        for(var k2 in need)if((cnt[k2]||0)<need[k2])okn=false;
+        if(okn)c2[pk]=1}}
+    return Object.keys(c2).length}
+  var tries=0;
+  while(tries++<200){
+    out=[];for(var i=0;i<total;i++)out.push(COMPS[ri(0,COMPS.length-1)]);
+    if(bias&&bias.length)bias.forEach(function(p,idx){out[idx%out.length]=p});
+    if(ok(out)>=3)break;
+  }
+  return out}
+function GENHasDeplay(){return S&&S.units&&S.units.some(function(u){return u.ch==='品'&&u.alive})}
+/* ================= 拼字 ================= */
+function tryCompose(sel){ // sel: 组件数组(已选顺序无关)
+  if(!sel||sel.length<2||sel.length>3)return null;
+  var key=sel.slice().sort().join('');
+  return DICT[key]||null}
+function applyCompose(ch){
+  var isNew=!(ch in AST.lit);
+  if(isNew){AST.lit[ch]=1;goldBurst(window.innerWidth/2,200,10);
+    if(litCount()>MAXLIT){var low=null,lv=1e9;for(var c in AST.lit){if(AST.lit[c]<lv){lv=AST.lit[c];low=c}}
+      if(low)delete AST.lit[low]}}
+  else{AST.lit[ch]=(AST.lit[ch]||1)+1}
+  if(dailyHit(ch)&&dailyClaimable()){AST.jinnang++;AST.dailyDone=true;saveAST();
+    setTimeout(function(){sfx('ling');popup('每日字题完成','今日三字已点亮，锦囊 +1\n（现有锦囊：'+AST.jinnang+'）',[['好','btn-gold',null]])},400)}
+  saveAST();
+  return isNew}
+/* ================= 战斗状态 ================= */
+function freshS(lv){
+  return{lv:lv||1,wave:0,wall:100+15*(lv||1),wallMax:100+15*(lv||1),
+    units:[],enemies:[],pieces:[],sel:[],timer:0,spawning:false,queue:[],
+    phase:'room',mid:false,boss:false,burstDone:{},revive:1,events:[],t0:Date.now(),
+    buffs:{},kills:0,paused:false,adUsed:{},jinnangBuff:0}}
+function atkMult(ch){
+  var lv=AST.lit[ch]||1;
+  return (1+0.02*litCount())*(1+0.08*(lv-1))*(S&&S.jinnangBuff?1+S.jinnangBuff:1)*(S&&S.buffAll?2:1)}
+function charType(ch){var e=DICT[Object.keys(DICT).filter(function(k){return DICT[k].ch===ch})[0]];
+  if(!e)return 'dun';var ps=e.parts.split('').sort();
+  for(var i=0;i<ps.length;i++)if(TYPE[ps[i]])return TYPE[ps[i]];
+  return 'dun'}
+function isGen(ch){return !!GEN[ch]}
+function deployChar(ch,lane){
+  if(!S||S.phase!=='room'&&S.phase!=='battle')return false;
+  if(!(ch in AST.lit))return false;
+  var used=S.units.filter(function(u){return u.ch===ch&&u.alive}).length;
+  if(used>=1)return false; // 同字每波限一个
+  var tp=charType(ch),ti=TINFO[tp];
+  S.units.push({ch:ch,tp:tp,lane:lane,cd:0,atk:ti.atk*atkMult(ch),rng:ti.rng,cdBase:ti.cd,
+    alive:true,born:S.t0?Date.now():Date.now(),
+    gen:isGen(ch)?GEN[ch].nm:null,anim:0});
+  applyGenSkills();sfx('jiao');logEvent('deploy',lane,0,ch);
+  return true}
+function applyGenSkills(){
+  S.buffAll=S.units.some(function(u){return u.alive&&u.ch==='皇'});
+  S.buffRate=S.units.some(function(u){return u.alive&&u.ch==='晶'})?1.3:1;
+  S.buffQiang=S.units.some(function(u){return u.alive&&u.ch==='森'})?1.5:1;
+  S.heal=S.units.some(function(u){return u.alive&&u.ch==='淡'})?2:0;
+  S.splash=S.units.some(function(u){return u.alive&&u.ch==='焱'});
+  S.quake=S.units.some(function(u){return u.alive&&u.ch==='崩'});
+  S.shoot2=S.units.some(function(u){return u.alive&&u.ch==='强'})?2:1}
+
+
+/* ================= 波次与敌军 ================= */
+function laneY(l){return 60+l*((CVH-90)/3)+ (CVH-90)/6}
+function enemyDef(lv,wave,boss){
+  if(boss)return{hp:400+220*(AST.games||1),spd:8+lv*.3,w:46,dmg:25,boss:true};
+  return{hp:20+8*lv+wave*5,spd:12+lv*.8,w:26,dmg:10,boss:false}}
+function startWave(){
+  if(!S)return;
+  if(S.phase==='battle')return;
+  S.phase='battle';S.timer=30;S.queue=[];
+  var n=10+S.wave*3+(S.boss?4:0);
+  for(var i=0;i<n;i++)S.queue.push({at:rand(1,S.timer-4),lane:ri(0,2)});
+  S.queue.sort(function(a,b){return a.at-b.at});
+  sfx('zhan');logEvent('wave',0,0,S.wave+1);
+  if(S.boss)sfx('luo');
+}
+function spawnEnemy(){
+  var d=enemyDef(S.lv,S.wave,S.boss);
+  S.enemies.push({x:ri(-40,10),y:rand(30,CVH-60),hp:d.hp,max:d.hp,spd:d.spd,w:d.w,dmg:d.dmg,
+    boss:d.boss,lane:ri(0,2),slow:0,anim:0,y0:0})}
+function stepBattle(dt){
+  if(!S||S.phase!=='battle'||S.paused)return;
+  S.timer-=dt;
+  while(S.queue.length&&30-S.timer>=S.queue[0].at){S.queue.shift();spawnEnemy()}
+  if(S.heal)S.wall=Math.min(S.wallMax,S.wall+S.heal*dt);
+  if(S.quake&&(!S.qT||S.qT<=0)){S.qT=5;S.enemies.forEach(function(e){e.hp-=8*atkMult('崩');e.slow=.8});
+    sfx('diGu');logEvent('quake',0,0,1)}
+  else S.qT=(S.qT||5)-dt;
+  S.units.forEach(function(u){ if(!u.alive)return;
+    u.cd-=dt;
+    if(u.cd<=0){
+      var ey0=laneY(u.lane);
+      var tgt=null,td=1e9;
+      S.enemies.forEach(function(e){var d=Math.hypot(e.x-30,e.y-ey0);if(d<u.rng&&d<td){td=d;tgt=e}});
+      if(tgt){
+        var atk=u.atk*(u.tp==='qiang'?S.buffQiang:1);
+        if(tgt.boss&&u.d3){atk*=2}
+        hurtEnemy(tgt,atk,u);
+        for(var s=1;s<S.shoot2;s++)if(tgt.hp>0)hurtEnemy(tgt,atk*.5,u);
+        if(S.splash)S.enemies.forEach(function(e){if(e!==tgt&&Math.hypot(e.x-tgt.x,e.y-tgt.y)<50)hurtEnemy(e,atk*.4,u)});
+        u.cd=u.cdBase/(S.buffRate||1);u.anim=1;
+        sfx(u.tp==='gong'?'da':u.tp==='fa'?'mo':u.tp==='dao'?'qiang':'da');
+      }else u.cd=.2;
+    }});
+  S.enemies.forEach(function(e){ if(e.hp<=0)return;
+    var sl=e.slow>0?.6:1;if(e.slow>0)e.slow-=dt;
+    e.y0=e.y;e.y+=e.spd*sl*dt;e.x+=Math.sin(e.y/22)*10*dt;
+    if(e.y>=CVH-40){ hurtWall(e.dmg);e.hp=0;logEvent('breach',e.lane,0,e.dmg);sfx('diGu')}});
+  S.enemies=S.enemies.filter(function(e){
+    if(e.hp<=0&&e.dead)return false;
+    if(e.hp<=0){e.dead=true;S.kills++;goldBurst(e.x,e.y,e.boss?10:6);sfx('luo');
+      logEvent('kill',e.lane,0,e.boss?999:e.max);
+      if(e.boss)recordLB(e.max);
+      return false}
+    return true});
+  if(S.timer<=0&&S.enemies.length===0&&S.queue.length===0)endWave();
+}
+function hurtEnemy(e,atk,u){
+  e.hp-=atk;u&&(u.anim=1);
+  logEvent('hit',u?u.lane:0,e.x+e.y,Math.round(atk))}
+function hurtWall(d){
+  if(!S)return;S.wall-=d;
+  if(S.wall<=0){S.wall=0;failWall()}}
+function endWave(){
+  sfx('ling');
+  if(S.boss){ // Boss 胜利
+    winBoss();return}
+  if(S.wave>=2){winLevel();return}
+  S.wave++;S.phase='room';
+  S.enemies=[];S.queue=[];
+  drawPieces();showRoom();
+}
+function winLevel(){
+  AST.games++;AST.failStreak=0;saveAST();clearS();
+  stopBGM();
+  goldBurst(window.innerWidth/2,300,10);sfx('gu');
+  var inter=(AST.games%2===0);
+  popup('守城成功！','第 '+S_lvRef+' 关 3 波敌军全灭\n击杀 '+S_killsRef+' 名\n字谱 '+litCount()+'/'+MAXLIT,
+    [['继续','btn-red',function(){if(inter)showAd('休整一下',goMenu);else goMenu()}]]);
+}
+function winBoss(){
+  AST.games++;AST.failStreak=0;AST.bossAt=Date.now();
+  var bonus=2;AST.jinnang+=bonus;saveAST();clearS();stopBGM();sfx('gu');
+  popup('Boss 击破！','合体大字爆发建功\n锦囊 +'+bonus+'\n伤害已记入伤害榜',[['继续','btn-red',goMenu]]);
+}
+function failWall(){
+  if(!S||S.wallBreaking)return;
+  S.wallBreaking=true;S.paused=true;
+  sfx('diGu');
+  if(S.revive>0){
+    S.revive--;
+    popup('城墙将破','看广告恢复 50% 城墙\n（每局 1 次）',
+      [['看广告复活','btn-gold',function(){showAd('复活守城',function(){
+        S.wall=S.wallMax*.5;S.wallBreaking=false;S.paused=false;S.enemies=[];S.queue=[];S.timer=30;S.phase='battle';saveS();startBGM()})}],
+       ['放弃','btn-grey',function(){S.wallBreaking=false;loseLevel()}]]);
+  }else loseLevel();
+}
+function loseLevel(){
+  AST.failStreak++;saveAST();clearS();stopBGM();
+  popup('城破','敌军攻入城中\n'+(AST.failStreak>=2?'连败 '+AST.failStreak+' 次：下一关将获高阶部件支援':'再接再厉'),
+    [['返回','btn-grey',goMenu]]);
+}
+/* ================= 记录/回放/榜单 ================= */
+function logEvent(type,a,b,v){if(!S)return;
+  if(S.events.length<600)S.events.push({t:(Date.now()-S.t0)/1000,e:type,x:a,y:b,v:v})}
+var LASTREPLAY=null;
+function recordLB(dmg){AST.LB.push({d:Math.round(dmg),ts:Date.now()});
+  AST.LB.sort(function(a,b){return b.d-a.d});AST.LB=AST.LB.slice(0,5);saveAST()}
+/* ================= Boss ================= */
+function bossDue(){return Date.now()-(AST.bossAt||0)>=2*3600*1000}
+function tryBoss(){ if(bossDue()){startLevel(true)} }
+/* ================= 关卡/流程 ================= */
+var S_lvRef=1,S_killsRef=0;
+function startLevel(boss){
+  var lv=(S&&S.lv)?S.lv:(AST.games?Math.min(20,Math.floor(AST.games/2)+1):1);
+  if(!boss&&S&&S.resumeLv)lv=S.resumeLv;
+  S=freshS(lv);S.boss=!!boss;S.phase='room';
+  if(AST.failStreak>=2&&!boss)S.highParts=2;
+  drawPieces();saveS();showRoom();startBGM();
+}
+function resumeOrStart(){
+  var restored=false;
+  try{
+    var r=localStorage.getItem(SKEY);
+    if(r){var o=JSON.parse(r);
+      if(o&&o.lv&&o.phase){
+        S=o;
+        S.enemies=[];S.queue=[];S.timer=30;S.paused=false;
+        S.phase='room';S.wallBreaking=false;
+        drawPieces();showRoom();saveS();startBGM();
+        restored=true;
+      }
+    }
+  }catch(e){restored=false}
+  if(!restored)startLevel(false);
+}
+function drawPieces(){
+  var bias=null;
+  if(S.highParts){ // 高阶部件: 倾向可组 D3 的组件
+    var d3keys=Object.keys(D3).map(function(c){return D3[c]});bias=d3keys[ri(0,d3keys.length-1)].split('');
+    if(S.highParts>1)bias=bias.concat(d3keys[ri(0,d3keys.length-1)].split('').slice(0,1));
+    S.highParts=0}
+  S.pieces=rollPieces(0,bias);
+  if(GENHasDeplay())S.pieces=S.pieces.concat(COMPS[ri(0,COMPS.length-1)],COMPS[ri(0,COMPS.length-1)]);
+  S.sel=[];
+}
+/* ================= 界面 ================= */
+var CV=null,CX=null,CVW=360,CVH=420,raf=0,lastT=0;
+function show(scr){['menu','room','battle','listScr'].forEach(function(id){
+  $(id).classList.toggle('on',id===scr)});
+  if(scr==='battle'){CV=$('cv');CV.width=CVW;CV.height=CVH;CX=CV.getContext('2d');
+    if(!raf){lastT=performance.now();raf=requestAnimationFrame(loop)}}
+  else if(raf){cancelAnimationFrame(raf);raf=0}}
+function goMenu(){
+  show('menu');stopBGM();
+  $('menuLv').textContent='战功 '+AST.games+' · 字谱 '+litCount()+'/'+MAXLIT+' · 锦囊 '+AST.jinnang+(AST.failStreak>=2?' · 连败'+AST.failStreak+'次下关送高阶部件':'');
+  $('bossTip').textContent=bossDue()?'⚔ Boss 来袭：合体大字可打出爆发伤害！':'Boss 每 2 小时来袭一次';
+  $('barInfo').textContent='护阿斗 · 拼字成兵';$('barStat').textContent='';
+}
+function showRoom(){
+  show('room');
+  $('roomWave').textContent=(S.boss?'⚔ Boss 战':'第 '+S.lv+' 关')+' · 第 '+(S.wave+1)+'/3 波 · 字房布阵';
+  $('roomJN').textContent='锦囊 '+AST.jinnang;
+  renderCompose();renderPool();renderKnown();
+  $('barInfo').textContent=(S.boss?'Boss 战':'第 '+S.lv+' 关');
+  $('barStat').textContent='墙 '+Math.round(S.wall)+'/'+S.wallMax;
+}
+function renderCompose(){
+  var c=$('compose');c.innerHTML='';
+  for(var i=0;i<3;i++){var d=document.createElement('div');d.className='slot'+(S.sel[i]?'':' empty');
+    d.textContent=S.sel[i]||'';d.id='slot'+i;c.appendChild(d)}
+}
+function renderPool(){
+  var p=$('pool');p.innerHTML='';
+  S.pieces.forEach(function(pc,i){
+    var d=document.createElement('div');d.className='piece'+(S.sel.indexOf(i)>=0?' used':'');
+    d.textContent=pc;
+    d.onclick=function(){
+      if(S.phase==='battle')return;
+      var idx=S.sel.indexOf(i);
+      if(idx>=0)S.sel.splice(idx,1);
+      else if(S.sel.length<3)S.sel.push(i);
+      else {shakeFx(d);sfx('mo');return}
+      sfx('da');renderPool();renderCompose();checkCompose()};
+    p.appendChild(d)})}
+function checkCompose(){
+  var r=tryCompose(S.sel.map(function(i){return S.pieces[i]}));
+  if(!r)return null;
+  // 合字成功: 墨点扩散 + 变兵
+  var ink=document.createElement('div');ink.className='ink';
+  ink.style.left='30%';ink.style.top='20%';ink.style.width='140px';ink.style.height='140px';
+  $('compose').appendChild(ink);setTimeout(function(){ink.remove()},400);
+  sfx('dong');
+  var isNew=applyCompose(r.ch);
+  var isBoss3=(r.n===3);
+  // 部件消耗
+  S.sel.slice().sort(function(a,b){return b-a}).forEach(function(i){S.pieces.splice(i,1)});
+  S.sel=[];
+  if(isBoss3)S.d3Ready=(S.d3Ready||[]).concat(r.ch);
+  renderPool();renderCompose();renderKnown();
+  return{ch:r.ch,isNew:isNew}}
+function renderKnown(){
+  var kb=$('knownBar'),h='';
+  var keys=Object.keys(AST.lit).slice(0,40);
+  keys.forEach(function(c){h+='<span class="kb'+(GEN[c]?' gen':'')+'">'+c+'</span>'});
+  kb.innerHTML='字谱 '+litCount()+'/'+MAXLIT+'：'+(h||'（空）');
+}
+/* 战场界面 */
+function renderCards(){
+  var cd=$('cards');cd.innerHTML='';
+  Object.keys(AST.lit).forEach(function(ch){
+    var d=document.createElement('div');d.className='card'+(S.selCh===ch?' sel':'');
+    var gen=GEN[ch];
+    d.innerHTML='<b>'+ch+'</b><span>'+(TINFO[charType(ch)].nm)+(gen?'·'+gen.nm:'')+'</span>'+
+      (gen?'<i class="gtag">将</i>':'');
+    d.onclick=function(){
+      if(S.phase==='room'||S.phase==='battle'){S.selCh=ch;sfx('da');renderCards()}
+    };
+    cd.appendChild(d)})}
+function loop(t){
+  if(!S||!CX)return;
+  var dt=Math.min(.05,(t-lastT)/1000);lastT=t;
+  if(!S.paused&&!adOpen){ if(S.phase==='battle')stepBattle(dt);
+    if(!S){raf=requestAnimationFrame(loop);return} // 波末胜/负已清档, 本帧到此为止
+    S.t=(S.t||0)+dt;saveS();stepSave(dt)}
+  drawBattle();updateHud();
+  raf=requestAnimationFrame(loop)}
+var saveAcc=0;
+function stepSave(dt){saveAcc+=dt;if(saveAcc>3){saveAcc=0;saveS()}}
+function updateHud(){
+  if(!S)return;
+  $('wallFill').style.width=Math.max(0,S.wall/S.wallMax*100)+'%';
+  $('wallTxt').textContent=Math.max(0,Math.round(S.wall));
+  $('bWave').textContent=(S.boss?'⚔Boss':'第'+(S.wave+1)+'波')+' '+Math.max(0,Math.ceil(S.timer))+'s · 兵'+S.units.filter(function(u){return u.alive}).length+' · 敌'+S.enemies.length;
+  $('bWaveBtn').textContent=S.phase==='battle'?'战斗中':'开战';
+}
+function drawBattle(){
+  if(!S||!CX)return;
+  CX.fillStyle='#efe7d2';CX.fillRect(0,0,CVW,CVH);
+  // 三车道
+  for(var l=0;l<3;l++){var y0=60+l*((CVH-90)/3);
+    CX.fillStyle=l%2?'rgba(201,216,197,.25)':'rgba(201,216,197,.45)';
+    CX.fillRect(0,y0,CVW,(CVH-90)/3)}
+  // 城墙线
+  CX.fillStyle='#37545A';CX.fillRect(0,CVH-40,CVW,40);
+  CX.fillStyle='#F5EFDF';CX.font='700 16px sans-serif';
+  for(var i=0;i<6;i++)CX.fillRect(10+i*60,CVH-40,44,14);
+  // 敌军
+  S.enemies.forEach(function(e){
+    var r=e.boss?20:12;
+    CX.fillStyle=e.boss?'#C0392B':'#5A6B75';
+    CX.beginPath();CX.arc(30+Math.max(0,e.x),e.y,r,0,7);CX.fill();
+    CX.fillStyle='#2C2A26';CX.font='700 12px sans-serif';CX.textAlign='center';
+    CX.fillText(e.boss?'帅':'兵',30+Math.max(0,e.x),e.y+4);
+    CX.fillStyle='#C4402F';CX.fillRect(30+Math.max(0,e.x)-r,e.y-r-6,r*2*Math.max(0,e.hp/e.max),3)});
+  // 我方兵(字)
+  S.units.forEach(function(u){
+    if(!u.alive)return;
+    var x=24,y=laneY(u.lane);
+    u.anim=Math.max(0,u.anim-.05);
+    CX.fillStyle=u.gen?'#D9A441':'#C4402F';
+    CX.fillRect(x-20,y-20,40,40);
+    CX.strokeStyle='#2C2A26';CX.strokeRect(x-20,y-20,40,40);
+    CX.fillStyle='#F5EFDF';CX.font='700 24px sans-serif';CX.textAlign='center';
+    CX.fillText(u.ch,x,y+8);
+    if(u.anim>0){CX.strokeStyle='rgba(217,164,65,'+u.anim+')';CX.beginPath();CX.arc(x,y,24+u.anim*10,0,7);CX.stroke()}});
+  // Boss 爆发提示
+  if(S.boss&&S.d3Ready&&S.d3Ready.length){
+    CX.fillStyle='#C4402F';CX.font='700 13px sans-serif';CX.textAlign='left';
+    CX.fillText('合体大字待爆发：'+S.d3Ready.join(' '),10,20)}}
+/* ================= 弹窗 ================= */
+function popup(title,text,btns){
+  var box=$('mbox');$('modal').className='on';
+  box.innerHTML='<h3>'+title+'</h3><p>'+text+'</p>';
+  var row=document.createElement('div');row.className='row';
+  (btns||[]).forEach(function(b){
+    var el=document.createElement('button');el.className='btn '+b[1];el.textContent=b[0];
+    el.onclick=function(){$('modal').className='';b[2]&&b[2]()};row.appendChild(el)});
+  box.appendChild(row)}
+/* ================= Boss 爆发(合体大字) ================= */
+function fireBurst(ch){
+  if(!S||!S.boss||!S.enemies.some(function(e){return e.boss}))return false;
+  if(S.burstDone[ch])return false;
+  var boss=S.enemies.filter(function(e){return e.boss})[0];
+  if(!boss)return false;
+  var dmg=boss.max*.35;boss.hp-=dmg;S.burstDone[ch]=1;
+  goldBurst(60,boss.y,10);sfx('qiang');sfx('zhan');
+  logEvent('burst',0,0,Math.round(dmg));
+  if(boss.hp<=0){boss.dead=true;S.kills++}
+  return dmg}
+/* ================= 列表页 ================= */
+function showList(title,html){$('listTitle').textContent=title;$('listBody').innerHTML=html;show('listScr')}
+function ziList(){var h='';Object.keys(AST.lit).forEach(function(c){
+  h+='<div class="lrow'+(GEN[c]?' gold':'')+'"><span class="jz">'+c+'</span>'+
+   (GEN[c]?'<b>'+GEN[c].nm+'</b><span class="tag">'+GEN[c].sk+'</span>':
+    '<span class="tag">'+TINFO[charType(c)].nm+'</span>')+
+   ' <span style="color:var(--grey)">字级 '+AST.lit[c]+' · 攻击加成 ×'+atkMult(c).toFixed(2)+'</span></div>'});
+  showList('字谱 · '+litCount()+'/'+MAXLIT,h||'<div class="lrow">暂无成字，去字房拼字吧</div>')}
+function genList(){var h='';Object.keys(GEN).forEach(function(c){
+  h+='<div class="lrow gold"><span class="jz">'+c+'</span><b>'+GEN[c].nm+'</b><span class="tag">'+GEN[c].sk+'</span>'+
+   '<br><span style="color:var(--grey)">部首组合：'+(D3[c]?D3[c]:D2[c])+'</span></div>'});
+  showList('名将录 · 8 组',h)}
+function lbList(){var h='';AST.LB.forEach(function(r,i){
+  h+='<div class="lrow gold"><b>第'+(i+1)+'名</b> 伤害 '+r.d+'<br><span style="color:var(--grey)">'+new Date(r.ts).toLocaleString()+'</span></div>'});
+  showList('伤害榜 · 本地',h||'<div class="lrow">暂无 Boss 战记录</div>')}
+function dailyList(){seedDaily();var pk=dailyPick(),h='<div id="daily3">';
+  pk.forEach(function(c){h+='<div class="d3'+(AST.dailyHit[c]?' done':'')+'">'+c+'</div>'});
+  h+='</div><div class="lrow">点亮今日三字（拼出即可）→ 锦囊 +1。今日状态：'+
+   (AST.dailyDone?'已完成':dailyClaimable()?'可领取':'进行中 '+Object.keys(AST.dailyHit).length+'/3')+'</div>';
+  h+='<div class="lrow">锦囊用法：开战前消耗 1 枚，本波全军攻击 +20%。</div>';
+  showList('每日字题 · '+AST.daily,h)}
+function replayList(){
+  if(LASTREPLAY)showReplayDetail(LASTREPLAY);else showList('回放','<div class="lrow">暂无战报。完成一场守城后可回放 15 秒名场面。</div>')}
+function showReplayDetail(ev){
+  var kills=ev.filter(function(e){return e.e==='kill'}).length;
+  var best=null;ev.forEach(function(e){if(e.e==='hit'&&(!best||e.v>best.v))best=e});
+  var burst=ev.filter(function(e){return e.e==='burst'});
+  var h='<div class="lrow gold">击杀 '+kills+' · 最强一击 '+(best?best.v:0)+(burst.length?' · 合体爆发 '+burst.map(function(b){return b.v}).join('/')+'':'')+'</div>';
+  h+='<div class="lrow"><canvas id="rpv" width="340" height="220" style="background:#efe7d2;border:2px solid var(--bamboo)"></canvas><br><span style="color:var(--grey)">15 秒名场面重演</span></div>';
+  showList('回放 · 名场面',h);
+  var c=$('rpv'),x=c.getContext('2d'),i=0;
+  var span=15,t0=performance.now();
+  function drawRp(now){
+    var t=(now-t0)/1000*span;if(i<ev.length&&ev[i].t<=t){drawRpEv(x,ev[i]);i++}
+    x.fillStyle='rgba(44,42,38,.6)';x.fillRect(0,200,340*Math.min(1,t/span),6);
+    if(t<span&&$('rpv'))requestAnimationFrame(drawRp)}
+  requestAnimationFrame(drawRp)}
+function drawRpEv(x,e){
+  var px=40+((e.x||0)%280),py=40+((e.y||0)%140);
+  if(e.e==='kill'){x.fillStyle='#C4402F';x.beginPath();x.arc(px,py,10,0,7);x.fill()}
+  else if(e.e==='hit'){x.strokeStyle='#D9A441';x.beginPath();x.moveTo(px-8,py);x.lineTo(px+8,py);x.stroke()}
+  else if(e.e==='burst'){x.fillStyle='#D9A441';x.font='700 20px sans-serif';x.fillText('爆发!',px,py)}
+  else if(e.e==='deploy'){x.fillStyle='#37545A';x.font='700 16px sans-serif';x.fillText(''+(e.v||''),px,py)}
+  else if(e.e==='breach'){x.fillStyle='#C0392B';x.font='700 14px sans-serif';x.fillText('破!',px,py)}}
+/* ================= 锦囊/暂停/按钮 ================= */
+function useJinnang(db){ if(AST.jinnang<1){popup('锦囊不足','去完成每日字题获取锦囊',[['好','btn-grey',null]]);return}
+  AST.jinnang--;S.jinnangBuff=db?.4:.2;saveAST();sfx('ling');
+  popup('锦囊已用','本波全军攻击 +'+(db?'40':'20')+'%',[['好','btn-gold',null]])}
+$('muteBtn').onclick=function(){acInit();muted=!muted;
+  this.textContent=muted?'🔇':'🔊';
+  if(muted)stopBGM();else if(S)startBGM()};
+$('mStart').onclick=function(){acInit();tryBoss();if(!S)resumeOrStart()};
+$('mDaily').onclick=function(){acInit();dailyList()};
+$('mGen').onclick=function(){acInit();genList()};
+$('mZi').onclick=function(){acInit();ziList()};
+$('mLb').onclick=function(){acInit();lbList()};
+$('mReplay').onclick=function(){acInit();replayList()};
+$('mReset').onclick=function(){popup('重开档案','将清空字谱、锦囊与榜单，确定？',
+  [['确定','btn-red',function(){AST=freshAST();saveAST();clearS();goMenu()}],['取消','btn-grey',null]])};
+$('listBack').onclick=function(){goMenu()};
+$('rClear').onclick=function(){S.sel=[];renderPool();renderCompose()};
+$('rGo').onclick=function(){
+  if(!S.sel.length){show('battle');renderCards();updateHud();return}
+  show('battle');renderCards();updateHud()};
+$('bWaveBtn').onclick=function(){
+  if(!S)return;
+  if(S.phase==='room'){S.t0=Date.now();startWave()}
+  else sfx('mo')};
+$('bJN').onclick=function(){acInit();if(!S)return;useJinnang(false)};
+$('bPause').onclick=function(){if(!S)return;S.paused=!S.paused;
+  $('bPause').textContent=S.paused?'继续':'暂停';
+  if(S.paused)popup('暂停中','战斗已暂停',[['继续','btn-gold',function(){S.paused=false;$('bPause').textContent='暂停'}]])};
+$('bWaveBtn').addEventListener('contextmenu',function(e){e.preventDefault()});
+/* 卡片拖布阵: 选中字后点车道部署 */
+$('cv').addEventListener('pointerdown',function(ev){
+  if(!S||!S.selCh)return;
+  var r=$('cv').getBoundingClientRect();
+  var y=ev.clientY-r.top;
+  var lane=y<CVH/3?0:y<CVH*2/3?1:2;
+  if(S.phase==='room'){ // 布阵阶段部署
+    var ok=deployChar(S.selCh,lane);
+    if(ok){S.selCh=null;renderCards()}
+    else {sfx('mo');popup('无法部署','该字本波已部署或未成字',[['好','btn-grey',null]])}
+  }else if(S.boss&&S.d3Ready&&S.d3Ready.indexOf(S.selCh)>=0){
+    var d=fireBurst(S.selCh);
+    if(d){S.d3Ready=S.d3Ready.filter(function(c){return c!==S.selCh});S.selCh=null;renderCards()}
+  }else sfx('mo')});
+/* 首次交互激活音频(首点才响) */
+document.addEventListener('pointerdown',function once(){acInit();document.removeEventListener('pointerdown',once)},{once:true});
+/* Boss 落点伤害榜记录 */
+function ensureReplaySaved(){if(S&&S.events.length)LASTREPLAY=S.events.slice()}
+var _win=winLevel;winLevel=function(){ensureReplaySaved();S_lvRef=S.lv;S_killsRef=S.kills;_win()};
+var _wb=winBoss;winBoss=function(){ensureReplaySaved();_wb()};
+var _ll=loseLevel;loseLevel=function(){ensureReplaySaved();_ll()};
+/* ================= 测试钩子 ================= */
+window.__dbg={
+  get S(){return S},get AST(){return AST},
+  tryCompose:function(sel){return tryCompose(sel)},
+  compose:function(sel){if(!S)return null;S.sel=sel.slice();
+    var r=tryCompose(S.sel.map(function(i){return S.pieces[i]}));
+    if(r)return{r:r,fx:checkCompose()};S.sel=[];return null},
+  applyCompose:function(ch){return applyCompose(ch)},
+  deploy:function(ch,lane){return deployChar(ch,lane)},
+  startWave:function(){startWave()},
+  step:function(dt){stepBattle(dt||.016)},
+  winLevel:function(){winLevel()},
+  failWall:function(){hurtWall(S?S.wallMax*2:9999)},
+  forcePieces:function(arr){if(S){S.pieces=arr.slice();renderPool();renderCompose()}},
+  setBossDue:function(){AST.bossAt=Date.now()-3*3600*1000;saveAST()},
+  fireBurst:function(ch){return fireBurst(ch||'晶')},
+  burst:function(){return fireBurst('晶')},
+  goRoom:function(){showRoom()},goBattle:function(){show('battle');renderCards()},
+  popup:popup,showAd:showAd,rollPieces:rollPieces,dailyPick:dailyPick,dailyHit:dailyHit,
+  useJinnang:useJinnang,saveS:saveS,startLevel:startLevel,clearS:clearS,recordLB:recordLB
+};
+/* ================= 启动 ================= */
+loadAST();seedDaily();goMenu();
+</script>
+</body>
+</html>
