@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>绣坊消消乐</title>
+<style>
+@font-face{font-family:"DeyiHei";src:local("得意黑"),local("Smiley Sans")}
+@font-face{font-family:"PuHuiTi";src:local("阿里巴巴普惠体 3.0"),local("Alibaba PuHuiTi 3.0"),local("Alibaba PuHuiTi")}
+:root{
+  --c-paper:#F7F3EA;--c-green:#3F7D6E;--c-ink:#2C2A26;--c-tea:#6E6657;
+  --c-red:#B94A48;--c-gold:#D9A441;--c-sky:#BFD8D2;--c-err:#C0392B;
+  --f-title:"DeyiHei","得意黑","Smiley Sans",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --f-body:"PuHuiTi","阿里巴巴普惠体 3.0","Alibaba PuHuiTi 3.0",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --ease-ui:cubic-bezier(.4,0,.2,1)}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:var(--c-paper);color:var(--c-ink);font-family:var(--f-body);display:flex;justify-content:center;
+  overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+/* 蜡笔噪点底纹 */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;z-index:0;
+  background-image:repeating-linear-gradient(3deg,rgba(44,42,26,.028) 0 1px,transparent 1px 3px),repeating-linear-gradient(91deg,rgba(110,102,87,.03) 0 1px,transparent 1px 4px)}
+#app{width:100%;max-width:430px;height:100%;max-height:960px;padding:10px 12px 8px;position:relative;z-index:1;display:flex;flex-direction:column}
+#muteBtn{position:fixed;top:10px;right:12px;z-index:900;width:38px;height:38px;border-radius:50%;
+  border:2px solid var(--c-ink);background:var(--c-paper);color:var(--c-ink);font-size:16px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:transform .1s var(--ease-ui),opacity .1s}
+#muteBtn.muted{opacity:.45}
+.hud{display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap}
+.logo{font-family:var(--f-title);font-size:17px;font-weight:700;color:var(--c-green);letter-spacing:1px}
+.badge{background:var(--c-sky);border:2px solid var(--c-ink);border-radius:14px;padding:2px 9px;font-size:12px;color:var(--c-ink);font-weight:600}
+.badge.gold{background:var(--c-gold);font-family:var(--f-title);font-variant-numeric:tabular-nums}
+.mbtn{background:var(--c-green);color:#fff;border:2px solid var(--c-ink);border-radius:14px;padding:3px 10px;font-size:13px;font-family:var(--f-title);cursor:pointer;transition:transform .1s var(--ease-ui)}
+#board{flex:1;position:relative;border:2px solid var(--c-ink);border-radius:14px;background:rgba(191,216,210,.28);overflow:hidden}
+#board .modeTag{position:absolute;top:6px;left:8px;z-index:5;font-family:var(--f-title);font-size:12px;color:var(--c-tea)}
+.tile{position:absolute;width:46px;height:46px;border:2px solid var(--c-ink);border-radius:10px;display:flex;align-items:center;justify-content:center;
+  font-size:22px;cursor:pointer;background:var(--c-paper);transition:transform .12s var(--ease-ui),opacity .12s;will-change:transform}
+.tile.covered{filter:brightness(.82) saturate(.7);cursor:default}
+.tile.covered::after{content:"";position:absolute;inset:0;background:rgba(44,42,38,.18);border-radius:8px}
+.tile.hl{outline:3px solid var(--c-gold);outline-offset:1px}
+.tile:not(.covered):active{transform:scale(.96)}
+.bead{position:absolute;width:40px;height:40px;border-radius:50%;border:2px solid var(--c-ink);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff;transition:transform .1s var(--ease-ui);will-change:transform}
+.bead.inChain{transform:scale(1.18);box-shadow:0 0 0 3px var(--c-gold) inset}
+#slots{display:flex;gap:5px;justify-content:center;margin:8px 0 4px}
+.sslot{width:44px;height:44px;border:2px dashed var(--c-tea);border-radius:10px;background:rgba(255,255,255,.5);
+  display:flex;align-items:center;justify-content:center;font-size:22px;transition:transform .15s var(--ease-ui)}
+.sslot.full{border-style:solid;background:var(--c-sky)}
+.props{display:flex;gap:8px;justify-content:center;margin-top:6px}
+.prop{background:var(--c-paper);border:2px solid var(--c-ink);border-radius:12px;padding:6px 10px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:4px;transition:transform .1s var(--ease-ui);font-family:var(--f-title)}
+.prop.off{opacity:.4;pointer-events:none}
+.prop:active:not(.off),.mbtn:active,#muteBtn:active{transform:scale(.96)}
+.shard{position:fixed;width:7px;height:7px;border-radius:2px;pointer-events:none;z-index:950;
+  animation:shardFly .68s ease-out forwards}
+@keyframes shardFly{to{transform:translate(var(--dx),var(--dy)) rotate(200deg) scale(.2);opacity:0}}
+#app.squake{animation:squake .2s linear}
+@keyframes squake{0%{transform:translate(0)}25%{transform:translate(-4px,2px)}50%{transform:translate(3px,-2px)}75%{transform:translate(-2px,1px)}100%{transform:translate(0)}}
+.modal{position:fixed;inset:0;background:rgba(44,42,38,.45);z-index:800;display:none;align-items:center;justify-content:center}
+.modal.show{display:flex}
+.mbox{background:var(--c-paper);border:3px solid var(--c-ink);border-radius:16px;padding:16px;width:86%;max-width:340px;max-height:80vh;overflow:auto}
+.modal.show .mbox{animation:mIn .26s var(--ease-ui)}
+@keyframes mIn{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
+.mbox h3{font-family:var(--f-title);font-size:20px;margin-bottom:10px;color:var(--c-green)}
+.mbox p{font-size:14px;line-height:1.6;color:var(--c-ink)}
+.mbtnRow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.mbtnRow .mbtn{flex:1;padding:8px 6px;font-size:14px;text-align:center}
+.mbtn.gray{background:var(--c-sky);color:var(--c-ink)}
+.mbtn.gold{background:var(--c-gold);color:var(--c-ink)}
+.mbtn.red{background:var(--c-red);color:#fff}
+.orn{display:flex;align-items:center;gap:8px;border:2px solid var(--c-ink);border-radius:10px;padding:6px 8px;margin-bottom:6px;background:#fff}
+.orn .oi{font-size:26px}
+.orn.lit{background:var(--c-sky)}
+.orn .on{font-family:var(--f-title);font-size:14px}
+.orn .oc{font-size:12px;color:var(--c-tea)}
+.orn.lit .oc{color:var(--c-green)}
+.storyCard{border:2px solid var(--c-ink);border-radius:10px;padding:8px;margin-bottom:6px;background:#fff;font-size:13px;line-height:1.6}
+.storyCard b{font-family:var(--f-title);color:var(--c-red)}
+.ornwall{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.ornwall .wslot{aspect-ratio:1;border:2px solid var(--c-tea);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:24px;background:rgba(255,255,255,.5)}
+.ornwall .wslot.lit{border-color:var(--c-gold);background:var(--c-gold);animation:lightUp .12s}
+@keyframes lightUp{from{filter:brightness(2.4)}to{filter:none}}
+#toast{position:fixed;top:56px;left:50%;transform:translateX(-50%);background:var(--c-ink);color:var(--c-paper);
+  padding:6px 14px;border-radius:16px;font-size:13px;z-index:990;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+.adBox{text-align:center}
+.adBox .adScreen{height:130px;border:2px solid var(--c-ink);border-radius:10px;background:var(--c-sky);display:flex;align-items:center;justify-content:center;font-family:var(--f-title);font-size:16px;color:var(--c-tea);margin-bottom:10px}
+.adBox .cnt{font-family:var(--f-title);font-variant-numeric:tabular-nums;font-size:22px;color:var(--c-green)}
+.hint{font-size:12px;color:var(--c-tea)}
+.stars{font-size:30px;letter-spacing:4px;margin:6px 0;font-family:var(--f-title)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="hud">
+    <span class="logo">🧵 绣坊消消乐</span>
+    <span class="badge" id="stLevel">第1关</span>
+    <span class="badge" id="stMoves">步 0</span>
+    <span class="badge gold" id="stSilk">锦缎 0</span>
+    <button class="mbtn" id="dressBtn">装扮</button>
+    <button class="mbtn" id="storyBtn">故事</button>
+    <button class="mbtn" id="dailyBtn">每日</button>
+  </div>
+  <div id="board"><span class="modeTag" id="modeTag"></span></div>
+  <div id="slots"></div>
+  <div class="props">
+    <button class="prop" id="p_xi">🔀洗牌 <b id="n_xi">1</b></button>
+    <button class="prop" id="p_yi">✂️移出 <b id="n_yi">1</b></button>
+    <button class="prop" id="p_shi">🔍透视 <b id="n_shi">1</b></button>
+  </div>
+</div>
+<div id="slotsRow"></div>
+<button id="muteBtn">🔊</button>
+<div class="modal" id="adModal"><div class="mbox adBox">
+  <h3 id="adTitle">看广告领奖励</h3>
+  <div class="adScreen">📺 广告播放中（模拟）</div>
+  <div class="cnt" id="adCnt">3</div>
+</div></div>
+<div class="modal" id="deadModal"><div class="mbox">
+  <h3>这一局没成</h3>
+  <p id="deadMsg">卡槽满了，绣绷还没绣完～</p>
+  <div class="mbtnRow">
+    <button class="mbtn gold" id="deadRevive">📺 广告复活（1次）</button>
+    <button class="mbtn" id="deadRetry">重开本关</button>
+  </div>
+</div></div>
+<div class="modal" id="settleModal"><div class="mbox">
+  <h3>过关！</h3>
+  <div class="stars" id="setStars">⭐⭐⭐</div>
+  <p id="setSilk">锦缎 +30</p>
+  <p class="hint" id="setHint"></p>
+  <div class="mbtnRow">
+    <button class="mbtn gold" id="settleDouble">📺 双倍锦缎</button>
+    <button class="mbtn" id="settleNext">下一关</button>
+  </div>
+</div></div>
+<div class="modal" id="storyModal"><div class="mbox">
+  <h3 id="storyTitle">绣坊故事</h3>
+  <p id="storyText"></p>
+  <div class="mbtnRow"><button class="mbtn" id="storyClose">继续绣</button></div>
+</div></div>
+<div class="modal" id="dressModal"><div class="mbox">
+  <h3>绣坊装扮</h3>
+  <div class="ornwall" id="ornWall"></div>
+  <div id="ornList"></div>
+  <div class="mbtnRow"><button class="mbtn" id="dressClose">收工</button></div>
+</div></div>
+<div class="modal" id="listModal"><div class="mbox">
+  <h3>绣坊故事集</h3>
+  <p class="hint">每 5 关解锁 1 段，共 12 段</p>
+  <div id="storyList" style="margin-top:8px"></div>
+  <div class="mbtnRow"><button class="mbtn" id="listClose">收工</button></div>
+</div></div>
+<div id="toast"></div>
+<script>
+/* ============ 音效（WebAudio 程序化，首点才响） ============ */
+var Snd={ctx:null,muted:false,bgmTimer:null,bgmStep:0,
+  scale:[523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.51],scaleIdx:0,scaleT:0,
+  init:function(){if(this.ctx)return;try{this.ctx=new(window.AudioContext||window.webkitAudioContext)();this.startBgm();}catch(e){}},
+  resume:function(){if(this.ctx&&this.ctx.state==='suspended')this.ctx.resume();},
+  setMuted:function(m){this.muted=m;if(this.ctx)this.ctx[m?'suspend':'resume']();},
+  tone:function(f,dur,type,vol,when){if(!this.ctx||this.muted)return;var t=(this.ctx.currentTime||0)+(when||0);
+    var o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=type||'sine';o.frequency.value=f;
+    g.gain.setValueAtTime(vol||.15,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    o.connect(g);g.connect(this.ctx.destination);o.start(t);o.stop(t+dur+.02);},
+  noise:function(dur,vol,hp){if(!this.ctx||this.muted)return;var n=this.ctx.sampleRate*dur,b=this.ctx.createBuffer(1,n,this.ctx.sampleRate),d=b.getChannelData(0);
+    for(var i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+    var s=this.ctx.createBufferSource(),g=this.ctx.createGain();s.buffer=b;
+    g.gain.value=vol||.1;if(hp){var f=this.ctx.createBiquadFilter();f.type='highpass';f.frequency.value=hp;s.connect(f);f.connect(g);}else s.connect(g);
+    g.connect(this.ctx.destination);s.start();},
+  sfx:function(k){if(!this.ctx||this.muted)return;var now=Date.now();
+    if(k==='tap')this.tone(760,.07,'square',.09);
+    else if(k==='swipe')this.noise(.12,.08,1800);
+    else if(k==='clear'){var i=Math.min(this.scaleIdx,this.scale.length-1);this.tone(this.scale[i],.18,'triangle',.16);this.tone(this.scale[i]*1.5,.14,'sine',.08,.02);
+      if(now-this.scaleT>1200)this.scaleIdx=0;else this.scaleIdx=Math.min(this.scaleIdx+1,this.scale.length-1);this.scaleT=now;}
+    else if(k==='jinxiu'){this.tone(659.25,.9,'sine',.14);this.tone(880,.9,'sine',.11,.05);this.tone(1108.73,1.1,'triangle',.09,.1);this.noise(.25,.05,3000);}
+    else if(k==='drum'){this.tone(150,.25,'sine',.3);this.noise(.08,.1,200);}
+    else if(k==='page')this.noise(.3,.12,1200);
+    else if(k==='stars'){this.tone(523.25,.14,'triangle',.15);this.tone(659.25,.14,'triangle',.15,.14);this.tone(783.99,.24,'triangle',.15,.28);}
+    else if(k==='thud'){this.tone(110,.4,'sine',.3);this.noise(.15,.12,0);}
+    else if(k==='flip'){this.noise(.09,.12,900);this.tone(420,.08,'square',.08,.06);}
+    else if(k==='win'){this.tone(523.25,.15,'triangle',.15);this.tone(659.25,.15,'triangle',.15,.13);this.tone(783.99,.15,'triangle',.15,.26);this.tone(1046.5,.4,'triangle',.15,.39);}},
+  startBgm:function(){var self=this;if(this.bgmTimer)clearInterval(this.bgmTimer);
+    var mel=[220,261.63,293.66,329.63,293.66,261.63,220,196];
+    this.bgmTimer=setInterval(function(){if(!self.ctx||self.muted||document.hidden)return;
+      var f=mel[self.bgmStep%mel.length];self.bgmStep++;
+      self.tone(f,.5,'triangle',.045);if(self.bgmStep%2===0)self.tone(f*2,.3,'sine',.025,.1);},420);}
+};
+try{if(localStorage.getItem('xf10_mute')==='1')Snd.muted=true;}catch(e){}
+/* ============ 常量与状态 ============ */
+var TYPES_M=[{e:'🧶',c:'#B94A48'},{e:'🪡',c:'#3F7D6E'},{e:'🌸',c:'#D9A441'},{e:'🦋',c:'#6E6657'},{e:'🍃',c:'#3F7D6E'},{e:'🐟',c:'#B94A48'},{e:'🏮',c:'#D9A441'},{e:'🌿',c:'#6E6657'}];
+var BEAD_C=['#B94A48','#3F7D6E','#D9A441','#6E6657','#2C2A26','#3F7D6E'];
+var ORNAMENTS=[{ic:'🪡',n:'银针簪',c:50},{ic:'🧵',n:'五彩线',c:80},{ic:'🪢',n:'流苏穗',c:110},{ic:'🕯️',n:'烛台',c:140},{ic:'🪟',n:'花窗',c:170},{ic:'🧺',n:'线篮',c:200},{ic:'🪷',n:'绣莲图',c:230},{ic:'🫖',n:'茶炉',c:260},{ic:'🪑',n:'绣案',c:290},{ic:'🎐',n:'风铃',c:320},{ic:'🖼️',n:'屏风',c:350},{ic:'📜',n:'牌匾',c:380}];
+var STORIES=['《开坊》：小掌柜接过娘亲的银针，在青石巷口挂起第一块绣匾。','《第一帕》：帕上绣了只歪歪扭扭的燕子，掌柜红了脸，客人却笑了。','《雨夜》：雨打芭蕉，掌柜挑灯赶一单嫁衣，银针在烛光里一闪一闪。','《猫掌柜》：橘猫跳上绣案踩乱线团，掌柜索性把爪印绣成了梅花。','《苏绣师父》：游方师父驻足三日，留下一句「针脚有呼吸」。','《西湖线》：掌柜远行带回一卷湖色丝线，绣出的水纹会流动。','《描金诀》：师父授描金诀——金线要顺着光走，逆光则滞。','《绣绷月》：中秋满城灯，掌柜把月亮绣进了绷架，今晚坊里不熄灯。','《翻绣》：旧帕褪色，掌柜拆线重绣，旧线化作底纹，新花更艳。','《学徒》：巷尾丫头每天偷看，掌柜收她为徒，第一课：磨针三千下。','《双面绣》：一面猫一面虎，师父说，绣到双面，才算入门。','《传灯》：掌柜把银针簪别上学徒发间——绣坊的故事，才刚刚开始。'];
+var COLS=6,ROWS=7,CELL=52,OFF=.16,COV=.66;
+var LSK={save:'xf10_save',orn:'xf10_orn',story:'xf10_story',daily:'xf10_daily',mute:'xf10_mute',best:'xf10_best',mode:'xf10_mh'};
+var S=null,Orn=null,Story=null,busy=false,silks=0;
+function loadOrn(){try{return JSON.parse(localStorage.getItem(LSK.orn))||{lit:[],silk:0};}catch(e){return{lit:[],silk:0};}}
+function saveOrn(){localStorage.setItem(LSK.orn,JSON.stringify(Orn));}
+function loadStory(){try{return JSON.parse(localStorage.getItem(LSK.story))||{unlocked:0};}catch(e){return{unlocked:0};}}
+function saveStory(){localStorage.setItem(LSK.story,JSON.stringify(Story));}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+/* ============ 特效 ============ */
+function fxBurst(x,y,n){var cs=['#B94A48','#D9A441','#3F7D6E','#6E6657'];
+  for(var i=0;i<n;i++){var s=document.createElement('div');s.className='shard';
+    s.style.left=(x-4)+'px';s.style.top=(y-4)+'px';s.style.background=cs[i%cs.length];
+    s.style.setProperty('--dx',(Math.random()*120-60)+'px');s.style.setProperty('--dy',(Math.random()*90-30)+'px');
+    document.body.appendChild(s);setTimeout(function(){this.remove();}.bind(s),720);}}
+function squake(){var a=document.getElementById('app');a.classList.remove('squake');void a.offsetWidth;a.classList.add('squake');}
+function toast(msg){var el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');
+  clearTimeout(toast._t);toast._t=setTimeout(function(){el.classList.remove('show');},2200);}
+/* ============ 盘面生成 ============ */
+function rng(){return S?S.rand:Math.random;}
+function genMatch(lv,seed){
+  var rand=mulberry32(seed);var layers=Math.min(6,3+Math.floor((lv-1)/2));var T=Math.min(8,4+Math.floor(lv/2));
+  var tiles=[],id=0;var cellsPer=COLS*ROWS;var per=Math.floor(cellsPer*.5);
+  var types=[];
+  for(var l=0;l<layers;l++){for(var i=0;i<per;i+=3){var ty=Math.floor(rand()*T);types.push(ty,ty,ty);}}
+  // 洗乱并分配格子
+  for(var j=types.length-1;j>0;j--){var k=Math.floor(rand()*(j+1));var tmp=types[j];types[j]=types[k];types[k]=tmp;}
+  var perLayer=Math.min(types.length/layers,per);
+  for(var l2=0;l2<layers;l2++){
+    var cnt=Math.floor(types.length/layers)+(l2<types.length%layers?1:0);
+    for(var m=0;m<cnt;m++){
+      var ty2=types.pop();if(ty2===undefined)break;
+      var gx=(rand()*(COLS-1.4))|0,gy=(rand()*(ROWS-1.2))|0;
+      tiles.push({id:id++,type:ty2,layer:l2,gx:gx,gy:gy,removed:false});
+    }
+  }
+  return tiles;}
+function coveredBy(t){for(var i=0;i<S.tiles.length;i++){var u=S.tiles[i];
+  if(!u.removed&&u.layer>t.layer&&Math.abs(u.gx-t.gx)<2&&Math.abs(u.gy-t.gy)<2)return u;}return null;}
+function genLink(lv,seed){
+  var rand=mulberry32(seed);var B=Math.min(48,24+6*Math.floor((lv-1)/2));var C=Math.min(6,4+Math.floor(lv/3));
+  var beads=[],id=0;var types=[];
+  var groups=Math.ceil(B/C);
+  for(var g=0;g<groups;g++){var ty=Math.floor(rand()*C);for(var c=0;c<C;c++)types.push(ty);}
+  types.length=B;
+  for(var j=types.length-1;j>0;j--){var k=Math.floor(rand()*(j+1));var tmp=types[j];types[j]=types[k];types[k]=tmp;}
+  var cols=Math.floor((COLS*70)/62),rows=Math.ceil(B/cols);
+  for(var i=0;i<types.length;i++){
+    var gx=i%cols,gy=Math.floor(i/cols);
+    beads.push({id:id++,type:types[i],gx:gx+(rand()*.5-.25),gy:gy+(rand()*.5-.25),removed:false});}
+  return beads;}
+/* ============ 关卡 / 模式轮换 ============ */
+function pickMode(lv){
+  var hist=S?S.modeHist:[];var seed=Date.now()^(Math.random()*1e9);var rand=mulberry32(seed);
+  var m=rand()<.5?'match':'link';var rep=0;
+  for(var i=hist.length-1;i>=0;i--){if(hist[i]===m)rep++;else break;}
+  if(rep>=3)m=(m==='match'?'link':'match');
+  return m;}
+function freshState(mode,lv,seed){
+  var rand=mulberry32(seed);var st={mode:mode,level:lv,seed:seed,rand:rand,basket:[],chain:[],over:false,combo:0,score:0,cleared:0,modeHist:[],reviveUsed:false,props:{xi:1,yi:1,shi:1}};
+  if(mode==='match'){
+    st.tiles=genMatch(lv,seed);st.moves=Math.ceil(st.tiles.length/3)+8;st.movesMax=st.moves;
+  }else{
+    st.beads=genLink(lv,seed);st.moves=Math.ceil(st.beads.length*.8)+3;st.movesMax=st.moves;
+  }
+  return st;}
+function startLevel(mode,lv,seed){
+  seed=seed||((Date.now()^(Math.random()*1e9))>>>0);
+  var prevHist=(S&&S.modeHist)?S.modeHist.slice(-8):[];
+  S=freshState(mode,lv,seed);
+  prevHist.push(mode);
+  S.modeHist=prevHist;
+  renderAll();save();}
+function restartLevel(){startLevel(S.mode,S.level);}
+function nextLevel(){var lv=S.level+1;var m=pickMode(lv);startLevel(m,lv);}
+/* ============ 渲染 ============ */
+var boardEl,slotsEl;
+function renderAll(){renderHud();renderBoard();renderSlots();renderProps();}
+function renderHud(){
+  document.getElementById('stLevel').textContent='第'+S.level+'关';
+  document.getElementById('stMoves').textContent='步 '+S.moves;
+  document.getElementById('stSilk').textContent='锦缎 '+Orn.silk;
+  document.getElementById('modeTag').textContent=S.mode==='match'?'绣线三消盘 · 点牌凑三同':'穿针连线盘 · 划线串同色';}
+function renderBoard(){
+  boardEl.querySelectorAll('.tile,.bead,.modeTag').length;
+  boardEl.innerHTML='';
+  var tag=document.createElement('span');tag.className='modeTag';tag.id='modeTag';
+  tag.textContent=S.mode==='match'?'绣线三消盘 · 点牌凑三同':'穿针连线盘 · 划线串同色';
+  boardEl.appendChild(tag);
+  if(S.mode==='match'){
+    var rect=boardEl.getBoundingClientRect();var W=rect.width||380,H=rect.height||560;
+    S.tiles.forEach(function(t){
+      if(t.removed)return;
+      var d=document.createElement('div');d.className='tile';d.dataset.id=t.id;
+      d.style.left=(8+t.gx*(W-64)/COLS)+'px';d.style.top=(14+t.gy*(H-72)/ROWS)+'px';
+      d.style.zIndex=10+t.layer;
+      d.style.background=TYPES_M[t.type].c==='#6E6657'?'var(--c-paper)':TYPES_M[t.type].c;
+      d.style.color=(TYPES_M[t.type].c==='#6E6657'||TYPES_M[t.type].c==='#2C2A26')?'var(--c-ink)':'#fff';
+      d.style.borderColor='var(--c-ink)';
+      if(TYPES_M[t.type].c==='#D9A441'||TYPES_M[t.type].c==='#BFD8D2')d.style.color='var(--c-ink)';
+      d.textContent=TYPES_M[t.type].e;
+      var cov=coveredBy(t);if(cov)d.classList.add('covered');
+      boardEl.appendChild(d);});
+  }else{
+    var rect2=boardEl.getBoundingClientRect();var W2=rect2.width||380,H2=rect2.height||560;
+    S.beads.forEach(function(b){
+      if(b.removed)return;
+      var d=document.createElement('div');d.className='bead';d.dataset.id=b.id;
+      d.style.left=(10+b.gx*(W2-64)/((S.beads.length/12)+2)*1.6+0)+'px';d.style.top=(10+b.gy*(H2-70)/Math.ceil(S.beads.length/6))+'px';
+      d.style.background=BEAD_C[b.type];d.style.color='#fff';
+      d.textContent='❋';
+      boardEl.appendChild(d);});
+  }}
+function renderSlots(){
+  var h='';for(var i=0;i<7;i++){var s=S.basket[i];
+    h+='<div class="sslot'+(s?' full':'')+'">'+(s?TYPES_M[s.type].e:'')+'</div>';}
+  slotsEl.innerHTML=h;}
+function renderProps(){
+  document.getElementById('n_xi').textContent=S.props?S.props.xi:1;
+  document.getElementById('n_yi').textContent=S.props?S.props.yi:1;
+  document.getElementById('n_shi').textContent=S.props?S.props.shi:1;}
+/* ============ 三消盘交互 ============ */
+boardEl=document.getElementById('board');slotsEl=document.getElementById('slots');
+boardEl.addEventListener('click',function(e){
+  if(busy||S.over||S.mode!=='match')return;
+  var el=e.target.closest('.tile');if(!el)return;
+  var t=null;for(var i=0;i<S.tiles.length;i++)if(S.tiles[i].id==el.dataset.id){t=S.tiles[i];break;}
+  if(!t||t.removed||coveredBy(t))return;
+  var r=el.getBoundingClientRect();
+  t.removed=true;S.basket.push({type:t.type,tileId:t.id});
+  Snd.sfx('tap');S.moves--;
+  el.style.transform='scale(.2)';el.style.opacity='0';
+  setTimeout(function(){renderAll();checkTriple(t.type);checkDead();},100);
+  save();});
+function checkTriple(ty){
+  var n=S.basket.filter(function(b){return b.type===ty;}).length;
+  if(n>=3){
+    var removedIds=[];var cnt=0;
+    S.basket=S.basket.filter(function(b){if(b.type===ty&&cnt<3){cnt++;removedIds.push(b.tileId);return false;}return true;});
+    var rect=boardEl.getBoundingClientRect();var cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+    Snd.sfx('clear');fxBurst(cx,cy,8);squake();S.score+=10;S.cleared++;
+    renderAll();save();}}
+function checkDead(){
+  if(busy||S.over)return;
+  if(S.mode==='match'){
+    var can=false;
+    for(var i=0;i<S.basket.length;i++){var c=S.basket.filter(function(b){return b.type===S.basket[i].type;}).length;if(c>=2)can=true;}
+    // 任意两张同款可等第三张；盘面还有牌就不死（可继续点）——只有篮满且无对子才判负
+    if(S.basket.length>=7&&!can){failRound();return;}
+  }
+  if(S.moves<=0){
+    var won=(S.mode==='match')?S.tiles.every(function(t){return t.removed;}):S.beads.every(function(b){return b.removed;});
+    if(!won)failRound();else winRound();}}
+function failRound(){
+  S.over=true;Snd.sfx('thud');squake();
+  document.getElementById('deadMsg').textContent=S.mode==='match'?'卡槽满了，绣绷还没绣完～':'步数用完，珠子还剩几颗呢';
+  document.getElementById('deadRevive').style.display=S.reviveUsed?'none':'block';
+  document.getElementById('deadModal').classList.add('show');}
+function revive(){
+  S.reviveUsed=true;S.over=false;S.moves+=6;
+  if(S.mode==='match'){S.basket=[];}
+  else{var alive=S.beads.filter(function(b){return !b.removed;});
+    for(var i=0;i<Math.min(5,alive.length);i++)alive[i].removed=true;}
+  document.getElementById('deadModal').classList.remove('show');
+  Snd.sfx('flip');renderAll();save();checkDead();}
+/* ============ 连线盘交互（pointer 划线） ============ */
+var dragging=false,lastPt=null;
+boardEl.addEventListener('pointerdown',function(e){
+  if(busy||S.over||S.mode!=='link')return;
+  var el=e.target.closest('.bead');if(!el)return;
+  dragging=true;S.chain=[];addChain(el);Snd.sfx('swipe');
+  e.preventDefault();});
+boardEl.addEventListener('pointermove',function(e){
+  if(!dragging)return;
+  var el=document.elementFromPoint(e.clientX,e.clientY);
+  if(el&&el.classList.contains('bead'))addChain(el);
+  e.preventDefault();});
+document.addEventListener('pointerup',function(){
+  if(!dragging)return;dragging=false;finishChain();});
+function addChain(el){
+  var id=el.dataset.id;var b=null;
+  for(var i=0;i<S.beads.length;i++)if(S.beads[i].id==id){b=S.beads[i];break;}
+  if(!b||b.removed)return;
+  if(S.chain.length){var last=S.chain[S.chain.length-1];
+    if(b.type!==last.type){return;}
+    if(S.chain.some(function(c){return c.id===b.id;}))return;
+    var rect=boardEl.getBoundingClientRect();
+    var d=Math.hypot((b.gx-last.gx),(b.gy-last.gy));
+    if(d>2.2)return;}
+  S.chain.push(b);el.classList.add('inChain');}
+function finishChain(){
+  if(!S.chain||S.chain.length===0)return;
+  var n=S.chain.length;var rect=boardEl.getBoundingClientRect();
+  S.chain.forEach(function(b){b.removed=true;});
+  boardEl.querySelectorAll('.bead.inChain').forEach(function(el){el.classList.remove('inChain');});
+  if(n>=3){
+    S.moves--;S.score+=Math.round(n*(n>=5?9:6));S.cleared++;
+    Snd.sfx(n>=5?'jinxiu':'clear');fxBurst(rect.left+rect.width/2,rect.top+rect.height/2,Math.min(10,6+n));squake();
+    if(n>=5)toast('锦上添花 ×1.5！');
+    renderAll();save();
+    var won=S.beads.every(function(b){return b.removed;});
+    if(won)winRound();else if(S.moves<=0)failRound();
+  }else{
+    renderBoard();
+  }
+  S.chain=[];}
+/* ============ 胜负结算 ============ */
+function winRound(){
+  busy=true;S.over=true;Snd.sfx('win');
+  var ratio=S.moves/S.movesMax;
+  var stars=ratio>=.5?3:(ratio>=.2?2:1);
+  var silk=stars*10;
+  var pending={stars:stars,silk:silk,lv:S.level,doubled:false};
+  S._pending=pending;
+  document.getElementById('setStars').textContent='⭐'.repeat(stars)+'✩'.repeat(3-stars);
+  document.getElementById('setSilk').textContent='锦缎 +'+silk;
+  document.getElementById('setHint').textContent=S.mode==='match'?'三消盘 · 剩步 '+S.moves:'连线盘 · 剩步 '+S.moves;
+  document.getElementById('settleModal').classList.add('show');
+  setTimeout(function(){busy=false;},300);}
+document.getElementById('settleDouble').onclick=function(){
+  if(S._pending&&!S._pending.doubled){showAd('双倍锦缎',function(){
+    S._pending.doubled=true;S._pending.silk*=2;
+    document.getElementById('setSilk').textContent='锦缎 +'+S._pending.silk;
+    grantSilk(S._pending.silk);});}};
+function grantSilk(n){Orn.silk+=n;saveOrn();renderHud();}
+document.getElementById('settleNext').onclick=function(){
+  document.getElementById('settleModal').classList.remove('show');
+  if(S._pending&&!S._pending.given){grantSilk(S._pending.silk);S._pending.given=true;}
+  Story.unlocked=Math.max(Story.unlocked,Math.min(12,Math.floor(S.level/5)));
+  saveStory();
+  var isDaily=S._daily;
+  nextLevel();S._daily=false;
+  if(!isDaily&&S.level%5===1&&Story.unlocked>=Math.floor((S.level-1)/5)&&S.level>1){
+    // 过第5/10/...关后弹剧情
+    var idx=Math.floor((S.level-1)/5)-1;
+    if(idx>=0&&idx<12)showStory(idx);}
+};
+function showStory(idx){
+  Snd.sfx('page');
+  document.getElementById('storyTitle').textContent='绣坊故事 · 第'+(idx+1)+'段';
+  document.getElementById('storyText').textContent=STORIES[idx];
+  document.getElementById('storyModal').classList.add('show');}
+document.getElementById('storyClose').onclick=function(){document.getElementById('storyModal').classList.remove('show');};
+/* ============ 死亡弹窗按钮 ============ */
+document.getElementById('deadRevive').onclick=function(){showAd('复活',revive);};
+document.getElementById('deadRetry').onclick=function(){
+  document.getElementById('deadModal').classList.remove('show');Snd.sfx('flip');restartLevel();};
+/* ============ 道具（广告领取） ============ */
+function showAd(title,cb){
+  var modal=document.getElementById('adModal');var cnt=3;
+  document.getElementById('adTitle').textContent='看广告领'+title;
+  document.getElementById('adCnt').textContent=cnt;
+  modal.classList.add('show');
+  var t=setInterval(function(){
+    cnt--;document.getElementById('adCnt').textContent=cnt;
+    if(cnt<=0){clearInterval(t);modal.classList.remove('show');cb();}},1000);}
+document.getElementById('p_xi').onclick=function(){if(busy||S.over)return;
+  showAd('洗牌',function(){S.props.xi++;useXi();});};
+document.getElementById('p_yi').onclick=function(){if(busy||S.over)return;
+  showAd('移出',function(){S.props.yi++;useYi();});};
+document.getElementById('p_shi').onclick=function(){if(busy||S.over)return;
+  showAd('透视',function(){S.props.shi++;useShi();});};
+function useXi(){
+  if(S.mode==='match'){S.basket=[];S.tiles.forEach(function(t){t.removed=false;});
+    var rand=mulberry32((Date.now()^(Math.random()*1e9))>>>0);var old=S.rand;S.rand=rand;
+    // 重新布局层与格
+    var types=S.tiles.map(function(t){return t.type;});
+    for(var j=types.length-1;j>0;j--){var k=Math.floor(rand()*(j+1));var tmp=types[j];types[j]=types[k];types[k]=tmp;}
+    S.tiles.forEach(function(t,i){t.type=types[i];t.layer=Math.min(5,(i/8)|0);t.gx=(rand()*(COLS-1.4))|0;t.gy=(rand()*(ROWS-1.2))|0;});
+  }else{
+    var colors=S.beads.filter(function(b){return !b.removed;}).map(function(b){return b.type;});
+    var rand2=mulberry32((Date.now()^(Math.random()*1e9))>>>0);
+    for(var j2=colors.length-1;j2>0;j2--){var k2=Math.floor(rand2()*(j2+1));var t2=colors[j2];colors[j2]=colors[k2];colors[k2]=t2;}
+    var bi=0;S.beads.forEach(function(b){if(!b.removed)b.type=colors[bi++];});
+  }
+  Snd.sfx('flip');renderAll();save();}
+function useYi(){
+  if(S.mode==='match'){
+    var picks={};
+    for(var i=0;i<S.basket.length&&Object.keys(picks).length<1;i++)picks[S.basket[i].type]=1;
+    var ks=Object.keys(picks);
+    if(ks.length)S.basket=S.basket.filter(function(b){return b.type!==ks[0];});
+    // 再从盘面移除3张同款
+    var cnt=0;S.tiles.forEach(function(t){if(!t.removed&&t.type==ks[0]&&cnt<3){t.removed=true;cnt++;}});
+  }else{
+    var alive=S.beads.filter(function(b){return !b.removed;});
+    var t0=alive.length?alive[0].type:0;
+    var c2=0;alive.forEach(function(b){if(b.type===t0&&c2<6){b.removed=true;c2++;}});
+  }
+  Snd.sfx('drop'==='x'?'':'clear');Snd.sfx('clear');renderAll();save();checkDead();}
+function useShi(){
+  var ty=S.mode==='match'?(S.basket[0]?S.basket[0].type:null):null;
+  boardEl.querySelectorAll('.tile,.bead').forEach(function(el){el.classList.remove('hl');});
+  if(S.mode==='match'){
+    if(ty===null){toast('先往篮里放一张再透视');return;}
+    S.tiles.forEach(function(t){
+      if(!t.removed&&t.type===ty){var el=boardEl.querySelector('[data-id="'+t.id+'"]');if(el)el.classList.add('hl');}});
+    setTimeout(function(){boardEl.querySelectorAll('.hl').forEach(function(el){el.classList.remove('hl');});},2000);
+  }else{
+    var alive=S.beads.filter(function(b){return !b.removed;});
+    var t1=alive.length?alive[0].type:0;
+    alive.forEach(function(b){if(b.type===t1){var el=boardEl.querySelector('[data-id="'+b.id+'"]');if(el)el.classList.add('hl');}});
+    setTimeout(function(){boardEl.querySelectorAll('.hl').forEach(function(el){el.classList.remove('hl');});},2000);
+  }}
+/* ============ 装扮 / 故事页 ============ */
+document.getElementById('dressBtn').onclick=function(){renderDress();document.getElementById('dressModal').classList.add('show');};
+document.getElementById('dressClose').onclick=function(){document.getElementById('dressModal').classList.remove('show');};
+function renderDress(){
+  var wall='';for(var i=0;i<12;i++){var lit=Orn.lit.indexOf(i)>=0;
+    wall+='<div class="wslot'+(lit?' lit':'')+'" style="animation-delay:'+(i*120)+'ms">'+(lit?ORNAMENTS[i].ic:'🔒')+'</div>';}
+  document.getElementById('ornWall').innerHTML=wall;
+  var h='';ORNAMENTS.forEach(function(o,i){
+    var lit=Orn.lit.indexOf(i)>=0;
+    h+='<div class="orn'+(lit?' lit':'')+'"><span class="oi">'+o.ic+'</span><span class="on">'+o.n+'</span><span class="oc">'+(lit?'已点亮':'需锦缎 '+o.c)+'</span>'
+      +(lit?'':'<button class="mbtn" style="margin-left:auto" data-orn="'+i+'">点亮</button>')+'</div>';});
+  document.getElementById('ornList').innerHTML=h;
+  document.getElementById('ornList').querySelectorAll('[data-orn]').forEach(function(btn){
+    btn.onclick=function(){
+      var i=parseInt(btn.dataset.orn);var o=ORNAMENTS[i];
+      if(Orn.silk<o.c){toast('锦缎不够，还差 '+(o.c-Orn.silk));return;}
+      showAd('点亮'+o.n,function(){
+        Orn.silk-=o.c;Orn.lit.push(i);Orn.lit.sort(function(a,b){return a-b;});saveOrn();
+        Snd.sfx('drum');squake();
+        renderDress();renderHud();
+        var ws=document.getElementById('ornWall').querySelectorAll('.wslot');
+        ws.forEach(function(w,k){w.style.animationDelay=(k*120)+'ms';});});};});}
+document.getElementById('storyBtn').onclick=function(){renderStoryList();document.getElementById('listModal').classList.add('show');};
+document.getElementById('listClose').onclick=function(){document.getElementById('listModal').classList.remove('show');};
+function renderStoryList(){
+  var h='';for(var i=0;i<12;i++){
+    var ok=Story.unlocked>i;
+    h+=ok?'<div class="storyCard"><b>第'+(i+1)+'段</b> '+STORIES[i]+'</div>'
+      :'<div class="storyCard" style="opacity:.45"><b>第'+(i+1)+'段</b> 🔒 过第'+((i+1)*5)+'关解锁</div>';}
+  document.getElementById('storyList').innerHTML=h;}
+/* ============ 每日一关 ============ */
+document.getElementById('dailyBtn').onclick=function(){
+  var today=new Date();var ds=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+  var seed=parseInt(ds.replace(/-/g,''),10)>>>0;
+  var dr={};try{dr=JSON.parse(localStorage.getItem(LSK.daily))||{};}catch(e){}
+  startLevel((seed%2===0)?'match':'link',Math.min(S.level,10),seed);
+  S._daily=true;renderHud();
+  toast(dr.date===ds&&dr.done?'今日一关已通，最佳 '+dr.best+' 分':'每日一关：全坊同一盘面');};
+/* ============ 存档（随退无损） ============ */
+function save(){
+  if(!S)return;
+  try{var o={v:1,mode:S.mode,level:S.level,seed:S.seed,tiles:S.tiles,beads:S.beads,basket:S.basket,
+    moves:S.moves,movesMax:S.movesMax,score:S.score,cleared:S.cleared,modeHist:S.modeHist,reviveUsed:S.reviveUsed,over:false,props:S.props,daily:!!S._daily};
+    localStorage.setItem(LSK.save,JSON.stringify(o));}catch(e){}}
+function load(){
+  try{var d=JSON.parse(localStorage.getItem(LSK.save));
+    if(d&&d.v===1&&(d.tiles||d.beads)){
+      S={mode:d.mode,level:d.level,seed:d.seed,tiles:d.tiles,beads:d.beads,basket:d.basket||[],chain:[],
+        moves:d.moves,movesMax:d.movesMax,score:d.score,cleared:d.cleared,modeHist:d.modeHist||[],reviveUsed:d.reviveUsed,over:false,props:d.props||{xi:1,yi:1,shi:1},rand:mulberry32(d.seed),_daily:d.daily};
+      return true;}}catch(e){}
+  return false;}
+/* ============ 静音键 ============ */
+var muteBtn=document.getElementById('muteBtn');
+try{if(Snd.muted){muteBtn.textContent='🔇';muteBtn.classList.add('muted');}}catch(e){}
+muteBtn.addEventListener('click',function(e){
+  e.stopPropagation();Snd.setMuted(!Snd.muted);
+  muteBtn.textContent=Snd.muted?'🔇':'🔊';muteBtn.classList.toggle('muted',Snd.muted);
+  try{localStorage.setItem(LSK.mute,Snd.muted?'1':'0');}catch(e2){}});
+document.addEventListener('pointerdown',function(){Snd.init();Snd.resume();},{passive:true});
+/* ============ 启动（0 弹窗 0 教学，直接开局） ============ */
+Orn=loadOrn();Story=loadStory();
+if(!load()){startLevel('match',1);}
+renderAll();
+/* ============ 调试钩子 ============ */
+window.__dbg={
+  get S(){return S;},get Orn(){return Orn;},get Story(){return Story;},
+  genMatch:genMatch,genLink:genLink,coveredBy:coveredBy,pickMode:pickMode,renderAll:renderAll,save:save,
+  win:function(){winRound();},
+  hash:function(){return S.mode==='match'?S.tiles.map(function(t){return t.type+''+(t.removed?1:0)+t.layer+':'+t.gx+'-'+t.gy;}).join('|')
+    :S.beads.map(function(b){return b.type+''+(b.removed?1:0)+':'+b.gx.toFixed(2)+'-'+b.gy.toFixed(2);}).join('|');},
+  topTiles:function(){return S.tiles.filter(function(t){return !t.removed&&!coveredBy(t);}).map(function(t){return{id:t.id,type:t.type};});},
+  forceBasket:function(types){types.forEach(function(ty){
+    var t=null;for(var i=0;i<S.tiles.length;i++){if(!S.tiles[i].removed){t=S.tiles[i];break;}}
+    if(t){t.removed=true;S.basket.push({type:ty,tileId:t.id});}});
+    renderAll();checkDead();},
+  fail:function(){failRound();},
+  adGrant:function(){/* 测试直达：跳广告直接发奖 */}
+};
+</script>
+</body>
+</html>
