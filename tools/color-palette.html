@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>图片配色卡提取器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "PingFang SC","Microsoft YaHei",sans-serif; background: #f2f3f7; color: #333; min-height: 100vh; display: flex; justify-content: center; padding: 24px 12px; }
+  .wrap { width: 100%; max-width: 1060px; }
+  h1 { font-size: 22px; text-align: center; margin-bottom: 4px; }
+  .sub { text-align: center; color: #888; font-size: 13px; margin-bottom: 20px; }
+  .badge { display: inline-block; background: #e8f5ee; color: #2e7d4f; border: 1px solid #bfe3cf; border-radius: 999px; padding: 3px 12px; font-size: 12px; margin-bottom: 14px; }
+  .layout { display: flex; gap: 20px; align-items: flex-start; }
+  @media (max-width: 860px) { .layout { flex-direction: column; } .panel { width: 100% !important; } }
+  .panel { width: 320px; flex-shrink: 0; background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+  .stage { flex: 1; min-width: 0; }
+  label { display: block; font-size: 13px; color: #666; margin: 14px 0 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid #ddd; background: #fff; border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; user-select: none; }
+  .chip.on { background: #333; color: #fff; border-color: #333; }
+  #drop { border: 2px dashed #ccd3de; border-radius: 12px; padding: 26px 14px; text-align: center; color: #8a93a3; font-size: 13px; cursor: pointer; transition: all .15s; line-height: 1.8; }
+  #drop.on { border-color: #2f6fed; background: #f0f5ff; color: #2f6fed; }
+  .btns { display: flex; gap: 10px; margin-top: 16px; }
+  button { flex: 1; border: none; border-radius: 10px; padding: 12px 0; font-size: 15px; cursor: pointer; font-family: inherit; }
+  #download { background: #2f6fed; color: #fff; }
+  #copyAll { background: #eef1f6; color: #333; border: 1px solid #d8dde6; }
+  #hint { font-size: 12px; color: #999; margin-top: 10px; text-align: center; min-height: 16px; }
+  .cvbox { background: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 2px 12px rgba(0,0,0,.06); margin-bottom: 16px; }
+  #src { width: 100%; max-height: 380px; object-fit: contain; display: none; border-radius: 6px; }
+  .placeholder { color: #b6bdc9; text-align: center; font-size: 13px; padding: 40px 0; line-height: 2; }
+  #pal { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .sw { border-radius: 12px; overflow: hidden; border: 1px solid rgba(0,0,0,.08); background: #fff; cursor: pointer; transition: transform .12s; }
+  .sw:hover { transform: translateY(-2px); }
+  .sw .block { height: 86px; position: relative; }
+  .sw .block .pct { position: absolute; right: 8px; bottom: 6px; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.82); color: #333; }
+  .sw .meta { padding: 10px 12px 12px; font-size: 12px; line-height: 1.9; }
+  .sw .hex { font-size: 15px; font-weight: 700; letter-spacing: .5px; }
+  .sw .rgb { color: #888; }
+  .sw .meta span { display: block; white-space: nowrap; }
+  .sw .meta .row { display: flex; justify-content: space-between; gap: 6px; }
+  .sw .meta .tag { color: #b0b7c3; flex-shrink: 0; }
+  #palEmpty { color: #b6bdc9; text-align: center; font-size: 13px; padding: 30px 0; }
+  .tip { font-size: 12px; color: #aaa; margin-top: 10px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>图片配色卡提取器</h1>
+  <div class="sub">上传 / 拖拽 / 粘贴图片，自动提取主色生成配色卡，色号逐色复制、一键导出配色卡 PNG</div>
+  <div style="text-align:center;"><span class="badge">全程浏览器本地处理，图片不上传任何服务器 · 免登录无水印</span></div>
+  <div class="layout">
+    <div class="panel">
+      <div id="drop">点击选择图片<br>或把图片拖到这里<br>也可直接 Ctrl+V 粘贴截图</div>
+      <input type="file" id="file" accept="image/*" style="display:none;">
+      <label>提取色数</label>
+      <div class="chips" id="kChips"></div>
+      <label>排序方式</label>
+      <div class="chips" id="sortChips"></div>
+      <div class="btns">
+        <button id="download" disabled>下载配色卡 PNG</button>
+      </div>
+      <div class="btns">
+        <button id="copyAll" disabled>复制全部 HEX</button>
+      </div>
+      <div id="hint"></div>
+    </div>
+    <div class="stage">
+      <div class="cvbox">
+        <img id="src" alt="">
+        <div class="placeholder" id="srcEmpty">还没有图片<br>选一张照片或海报，马上看到它的主色</div>
+      </div>
+      <div class="cvbox">
+        <div id="palEmpty">配色卡会出现在这里</div>
+        <div id="pal" style="display:none;"></div>
+        <div class="tip" id="palTip" style="display:none;">点色块复制 HEX，点 RGB 行复制 RGB · 点「下载配色卡 PNG」导出成卡</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var K_OPTIONS = [5, 6, 7, 8];
+  var state = { k: 6, sort: "share", img: null, colors: [] };
+  var drop = document.getElementById("drop");
+  var fileInput = document.getElementById("file");
+  var srcImg = document.getElementById("src");
+  var srcEmpty = document.getElementById("srcEmpty");
+  var pal = document.getElementById("pal");
+  var palEmpty = document.getElementById("palEmpty");
+  var palTip = document.getElementById("palTip");
+  var hint = document.getElementById("hint");
+  var btnDownload = document.getElementById("download");
+  var btnCopyAll = document.getElementById("copyAll");
+  var FILE_NAME = "color-palette.html";
+
+  /* ---------- 控件 ---------- */
+  function buildChips(elId, values, cur, onPick, render) {
+    var el = document.getElementById(elId);
+    el.innerHTML = "";
+    values.forEach(function (v) {
+      var b = document.createElement("span");
+      b.className = "chip" + (v === cur ? " on" : "");
+      b.appendChild(document.createTextNode(render(v)));
+      b.onclick = function () { onPick(v); buildChips(elId, values, v, onPick, render); extract(); };
+      el.appendChild(b);
+    });
+  }
+  buildChips("kChips", K_OPTIONS, state.k, function (v) { state.k = v; }, function (v) { return v + " 色"; });
+  buildChips("sortChips", ["share", "light"], state.sort,
+    function (v) { state.sort = v; },
+    function (v) { return v === "share" ? "按占比" : "按明暗"; });
+
+  /* ---------- 读图 ---------- */
+  function loadFile(file) {
+    if (!file) return;
+    if (file.type && file.type.indexOf("image/") !== 0) {
+      showHint("这不是图片文件，请选 JPG / PNG / WebP 等图片");
+      return;
+    }
+    var url = URL.createObjectURL(file);
+    loadURL(url);
+  }
+  function loadURL(url) {
+    var img = new Image();
+    img.onload = function () {
+      state.img = img;
+      srcImg.src = url;
+      srcImg.style.display = "block";
+      srcEmpty.style.display = "none";
+      extract();
+    };
+    img.onerror = function () {
+      showHint("这张图浏览器解不开，请换 JPG / PNG / WebP");
+    };
+    img.src = url;
+  }
+  drop.onclick = function () { fileInput.click(); };
+  fileInput.onchange = function () { loadFile(fileInput.files[0]); fileInput.value = ""; };
+  ["dragenter", "dragover"].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("on"); });
+  });
+  ["dragleave", "drop"].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("on"); });
+  });
+  drop.addEventListener("drop", function (e) {
+    var f = e.dataTransfer.files && e.dataTransfer.files[0];
+    loadFile(f);
+  });
+  /* 拖到页面任何位置也能用 */
+  document.addEventListener("dragover", function (e) { e.preventDefault(); });
+  document.addEventListener("drop", function (e) {
+    e.preventDefault();
+    if (e.target === drop || drop.contains(e.target)) return;
+    var f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) loadFile(f);
+  });
+  document.addEventListener("paste", function (e) {
+    var items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].type && items[i].type.indexOf("image") === 0) {
+        loadFile(items[i].getAsFile());
+        break;
+      }
+    }
+  });
+  function showHint(t) { hint.textContent = t; }
+
+  /* ---------- 取像素 ---------- */
+  function getPixels(img) {
+    var MAX = 180;
+    var scale = Math.min(1, MAX / Math.max(img.width, img.height));
+    var w = Math.max(1, Math.round(img.width * scale));
+    var h = Math.max(1, Math.round(img.height * scale));
+    var c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    var ctx = c.getContext("2d");
+    ctx.drawImage(img, 0, 0, w, h);
+    var d;
+    try { d = ctx.getImageData(0, 0, w, h).data; }
+    catch (err) { return null; }
+    var px = [];
+    for (var i = 0; i < d.length; i += 4) {
+      if (d[i + 3] >= 125) px.push([d[i], d[i + 1], d[i + 2]]);
+    }
+    return px;
+  }
+
+  /* ---------- k-means++ 提色 ---------- */
+  function dist2(a, b) { var dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2]; return dx * dx + dy * dy + dz * dz; }
+  function kmeans(px, k) {
+    /* 采样上限，避免大图慢 */
+    var step = Math.max(1, Math.floor(px.length / 12000));
+    var pts = [];
+    for (var i = 0; i < px.length; i += step) pts.push(px[i]);
+    if (pts.length < k) k = Math.max(2, pts.length);
+    /* k-means++ 初始化 */
+    var centers = [pts[Math.floor(Math.random() * pts.length)].slice()];
+    while (centers.length < k) {
+      var total = 0, probs = [];
+      for (var a = 0; a < pts.length; a++) {
+        var best = Infinity;
+        for (var c = 0; c < centers.length; c++) {
+          var dd = dist2(pts[a], centers[c]);
+          if (dd < best) best = dd;
+        }
+        probs.push(best); total += best;
+      }
+      if (total <= 0) { centers.push(pts[Math.floor(Math.random() * pts.length)].slice()); continue; }
+      var r = Math.random() * total, acc = 0, pick = pts[0];
+      for (var b = 0; b < pts.length; b++) { acc += probs[b]; if (acc >= r) { pick = pts[b]; break; } }
+      centers.push(pick.slice());
+    }
+    /* Lloyd 迭代 */
+    var assign = new Array(pts.length);
+    for (var it = 0; it < 12; it++) {
+      var moved = false;
+      for (var p = 0; p < pts.length; p++) {
+        var bi = 0, bd = Infinity;
+        for (var ci = 0; ci < centers.length; ci++) {
+          var dv = dist2(pts[p], centers[ci]);
+          if (dv < bd) { bd = dv; bi = ci; }
+        }
+        if (assign[p] !== bi) { assign[p] = bi; moved = true; }
+      }
+      var sums = centers.map(function () { return [0, 0, 0, 0]; });
+      for (var q = 0; q < pts.length; q++) {
+        var s = sums[assign[q]];
+        s[0] += pts[q][0]; s[1] += pts[q][1]; s[2] += pts[q][2]; s[3]++;
+      }
+      for (var cj = 0; cj < centers.length; cj++) {
+        if (sums[cj][3] > 0) {
+          centers[cj] = [sums[cj][0] / sums[cj][3], sums[cj][1] / sums[cj][3], sums[cj][2] / sums[cj][3]];
+        }
+      }
+      if (!moved && it > 2) break;
+    }
+    /* 汇总 */
+    var out = centers.map(function () { return { r: 0, g: 0, b: 0, n: 0 }; });
+    for (var u = 0; u < pts.length; u++) {
+      var o = out[assign[u]];
+      o.r += pts[u][0]; o.g += pts[u][1]; o.b += pts[u][2]; o.n++;
+    }
+    var res = [];
+    for (var v2 = 0; v2 < out.length; v2++) {
+      if (out[v2].n > 0) {
+        res.push({
+          r: Math.round(out[v2].r / out[v2].n),
+          g: Math.round(out[v2].g / out[v2].n),
+          b: Math.round(out[v2].b / out[v2].n),
+          n: out[v2].n
+        });
+      }
+    }
+    return res;
+  }
+  /* 近重复色合并（RGB 距离 < 18 视为同一色） */
+  function mergeClose(list) {
+    var merged = [];
+    list.forEach(function (c) {
+      var hit = null;
+      for (var i = 0; i < merged.length; i++) {
+        var m = merged[i];
+        var d = Math.sqrt((m.r - c.r) * (m.r - c.r) + (m.g - c.g) * (m.g - c.g) + (m.b - c.b) * (m.b - c.b));
+        if (d < 18) { hit = m; break; }
+      }
+      if (hit) {
+        hit.n += c.n;
+        var w1 = hit.n - c.n, w2 = c.n;
+        hit.r = Math.round((hit.r * w1 + c.r * w2) / hit.n);
+        hit.g = Math.round((hit.g * w1 + c.g * w2) / hit.n);
+        hit.b = Math.round((hit.b * w1 + c.b * w2) / hit.n);
+      } else merged.push({ r: c.r, g: c.g, b: c.b, n: c.n });
+    });
+    return merged;
+  }
+  function lum(c) { return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; }
+  function hex(c) {
+    function two(v) { var s = v.toString(16); return s.length < 2 ? "0" + s : s; }
+    return "#" + two(c.r) + two(c.g) + two(c.b);
+  }
+
+  /* ---------- 提取主流程 ---------- */
+  function extract() {
+    btnDownload.disabled = true;
+    btnCopyAll.disabled = true;
+    if (!state.img) { palEmpty.style.display = "block"; pal.style.display = "none"; palTip.style.display = "none"; return; }
+    var px = getPixels(state.img);
+    if (!px || px.length < 25) { showHint("这张图取不到足够像素（可能整图透明），请换一张"); return; }
+    var k = state.k;
+    var res = kmeans(px, k);
+    res = mergeClose(res);
+    /* 合并后不足 5 色，加大量再提一次 */
+    if (res.length < 5 && k < 8) {
+      res = mergeClose(kmeans(px, Math.min(8, k + 3)));
+    }
+    var total = res.reduce(function (s, c) { return s + c.n; }, 0);
+    res.forEach(function (c) { c.share = c.n / total; });
+    if (state.sort === "share") res.sort(function (a, b) { return b.n - a.n; });
+    else res.sort(function (a, b) { return lum(b) - lum(a); });
+    state.colors = res;
+    renderPalette();
+    btnDownload.disabled = false;
+    btnCopyAll.disabled = false;
+    showHint("提取完成：" + res.length + " 个主色");
+  }
+
+  function rgbText(c) { return "rgb(" + c.r + ", " + c.g + ", " + c.b + ")"; }
+  function pctText(c) { return Math.round(c.share * 100) + "%"; }
+
+  function renderPalette() {
+    palEmpty.style.display = "none";
+    pal.style.display = "grid";
+    palTip.style.display = "block";
+    pal.innerHTML = "";
+    state.colors.forEach(function (c) {
+      var card = document.createElement("div");
+      card.className = "sw";
+      var dark = lum(c) < 140;
+      var block = document.createElement("div");
+      block.className = "block";
+      block.style.background = hex(c);
+      var pct = document.createElement("span");
+      pct.className = "pct";
+      pct.textContent = pctText(c);
+      block.appendChild(pct);
+      var meta = document.createElement("div");
+      meta.className = "meta";
+      var h = document.createElement("span");
+      h.className = "hex";
+      h.textContent = hex(c).toUpperCase();
+      var row = document.createElement("span");
+      row.className = "row";
+      var tag = document.createElement("span");
+      tag.className = "tag"; tag.textContent = "RGB";
+      var rv = document.createElement("span");
+      rv.textContent = c.r + ", " + c.g + ", " + c.b;
+      row.appendChild(tag); row.appendChild(rv);
+      meta.appendChild(h); meta.appendChild(row);
+      card.appendChild(block); card.appendChild(meta);
+      card.title = "点击复制 HEX";
+      card.onclick = function () { copyText(hex(c).toUpperCase(), hex(c).toUpperCase() + " 已复制"); };
+      rv.style.cursor = "pointer";
+      rv.title = "点击复制 RGB";
+      rv.onclick = function (e) { e.stopPropagation(); copyText(rgbText(c), rgbText(c) + " 已复制"); };
+      if (dark) block.style.color = "#fff"; 
+      pal.appendChild(card);
+    });
+  }
+
+  /* ---------- 剪贴板（含降级兜底） ---------- */
+  function copyText(t, okMsg) {
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = t;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showHint(okMsg);
+      } catch (err) { showHint("复制未成功，请手动选择复制"); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(function () { showHint(okMsg); }).catch(fallback);
+    } else fallback();
+  }
+  btnCopyAll.onclick = function () {
+    if (!state.colors.length) return;
+    copyText(state.colors.map(function (c) { return hex(c).toUpperCase(); }).join(", "),
+      "全部 HEX 已复制，逗号分隔");
+  };
+
+  /* ---------- 配色卡 PNG 导出 ---------- */
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+  btnDownload.onclick = function () {
+    if (!state.colors.length || !state.img) return;
+    var n = state.colors.length;
+    var W = 1240, HEADER = 210, ROW = 168, PAD = 36;
+    var H = HEADER + n * ROW + PAD * 2 + 46;
+    var cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    var c = cv.getContext("2d");
+    c.fillStyle = "#ffffff"; c.fillRect(0, 0, W, H);
+    /* 标题 */
+    c.fillStyle = "#222222";
+    c.font = "bold 46px 'PingFang SC','Microsoft YaHei',sans-serif";
+    c.textAlign = "left"; c.textBaseline = "alphabetic";
+    c.fillText("配色卡", PAD, 92);
+    c.fillStyle = "#999999";
+    c.font = "24px 'PingFang SC','Microsoft YaHei',sans-serif";
+    var dt = new Date();
+    var ds = dt.getFullYear() + "-" + ("0" + (dt.getMonth() + 1)).slice(-2) + "-" + ("0" + dt.getDate()).slice(-2);
+    c.fillText(ds + " · " + n + " 色 · 图片自动提取 · " + FILE_NAME, PAD, 134);
+    /* 源图缩略 */
+    var TW = 130, TH = 130, tx = W - PAD - TW, ty = 46;
+    try {
+      var sr = state.img.width / state.img.height;
+      var dw, dh, sx, sy, sw, sh;
+      if (sr >= 1) { sh = state.img.height; sw = sh; sx = (state.img.width - sh) / 2; sy = 0; }
+      else { sw = state.img.width; sh = sw; sx = 0; sy = (state.img.height - sw) / 2; }
+      c.save();
+      roundRect(c, tx, ty, TW, TH, 14); c.clip();
+      c.drawImage(state.img, sx, sy, sw, sh, tx, ty, TW, TH);
+      c.restore();
+    } catch (err) { /* 缩略失败不影响主卡 */ }
+    /* 色行 */
+    state.colors.forEach(function (col, i) {
+      var y = HEADER + i * ROW;
+      var bw = 168, bh = ROW - 34, bx = PAD, by = y + 8;
+      c.save();
+      roundRect(c, bx, by, bw, bh, 14); c.clip();
+      c.fillStyle = hex(col); c.fillRect(bx, by, bw, bh);
+      c.restore();
+      c.fillStyle = "#222222";
+      c.font = "bold 34px 'PingFang SC','Microsoft YaHei',sans-serif";
+      c.fillText(hex(col).toUpperCase(), bx + bw + 34, y + 46);
+      c.fillStyle = "#777777";
+      c.font = "26px 'PingFang SC','Microsoft YaHei',sans-serif";
+      c.fillText("RGB " + col.r + ", " + col.g + ", " + col.b, bx + bw + 34, y + 88);
+      /* 占比条 */
+      var barX = bx + bw + 34, barY = y + 112, barW = 340, barH = 12;
+      c.fillStyle = "#eef0f4";
+      roundRect(c, barX, barY, barW, barH, 6); c.fill();
+      c.fillStyle = hex(col);
+      roundRect(c, barX, barY, Math.max(10, barW * col.share), barH, 6); c.fill();
+      c.fillStyle = "#999999";
+      c.font = "22px 'PingFang SC','Microsoft YaHei',sans-serif";
+      c.textAlign = "right";
+      c.fillText(pctText(col), barX + barW + 80, barY + 24);
+      c.textAlign = "left";
+    });
+    var a = document.createElement("a");
+    var now = new Date();
+    var stamp = now.getFullYear() + ("0" + (now.getMonth() + 1)).slice(-2) + ("0" + now.getDate()).slice(-2) + ("0" + now.getHours()).slice(-2) + ("0" + now.getMinutes()).slice(-2);
+    a.download = "配色卡-" + stamp + ".png";
+    a.href = cv.toDataURL("image/png");
+    a.click();
+    showHint("配色卡 PNG 已开始下载");
+  };
+})();
+</script>
+</body>
+</html>
