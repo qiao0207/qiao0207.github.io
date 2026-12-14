@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>数字合合乐2048</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23FFB13D'/%3E%3Ctext x='16' y='22' font-size='15' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%231F2430'%3E20%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --c-bg:#1F2430; --c-panel:#2E3646; --c-main:#FFB13D; --c-red:#FF5A5F;
+  --c-teal:#3DD6C3; --c-text:#F6F6F4; --c-dim:#8A93A5; --c-cell:#3A4356;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--c-bg);font-family:"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--c-text);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#wrap{width:100%;max-width:420px;height:100%;max-height:720px;margin:0 auto;position:relative;
+  display:flex;flex-direction:column;padding:0 14px}
+/* 顶栏 */
+#top{display:flex;align-items:center;justify-content:space-between;padding:10px 0 6px}
+#logo{font-size:20px;font-weight:800;color:var(--c-main);letter-spacing:1px}
+#scores{display:flex;gap:8px}
+.scorebox{background:var(--c-panel);border-radius:10px;padding:5px 12px;text-align:center;min-width:64px}
+.scorebox .lb{font-size:10px;color:var(--c-dim)}
+.scorebox .vl{font-size:17px;font-weight:800;color:var(--c-text)}
+#muteBtn{background:var(--c-panel);border:none;border-radius:10px;color:var(--c-text);
+  font-size:13px;padding:7px 10px;cursor:pointer}
+#timerRow{display:flex;align-items:center;gap:8px;padding:4px 0 10px}
+#timeBar{flex:1;height:10px;background:var(--c-cell);border-radius:6px;overflow:hidden}
+#timeFill{height:100%;width:100%;background:var(--c-teal);border-radius:6px;transition:width .3s linear}
+#timeTxt{font-size:14px;font-weight:700;color:var(--c-main);min-width:44px;text-align:right}
+#comboTag{font-size:12px;font-weight:800;color:var(--c-red);min-width:56px;text-align:left;opacity:0;transition:opacity .2s}
+/* 盘面 */
+#boardWrap{position:relative;flex:0 0 auto}
+#board{width:100%;aspect-ratio:1/1;background:var(--c-panel);border-radius:14px;padding:8px;position:relative}
+#cells,#tiles{position:absolute;inset:8px}
+.cell{position:absolute;width:calc((100% - 24px)/4);height:calc((100% - 24px)/4);
+  background:var(--c-cell);border-radius:9px}
+.tile{position:absolute;width:calc((100% - 24px)/4);height:calc((100% - 24px)/4);
+  border-radius:9px;display:flex;align-items:center;justify-content:center;
+  font-weight:800;transition:top .12s ease,left .12s ease}
+.tile span{pointer-events:none}
+.tile.pop{animation:pop .18s ease}
+@keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+/* 遮罩 */
+.ov{position:absolute;inset:0;background:rgba(31,36,48,.92);display:none;
+  flex-direction:column;align-items:center;justify-content:center;border-radius:14px;z-index:10;text-align:center}
+.ov.show{display:flex}
+.ov h2{font-size:30px;font-weight:800;margin-bottom:8px}
+.ov .sub{font-size:14px;color:var(--c-dim);margin-bottom:18px}
+.ov .big{font-size:44px;font-weight:800;color:var(--c-main);margin-bottom:4px}
+.ov .cmp{font-size:13px;color:var(--c-dim);margin-bottom:20px}
+.btn{display:block;width:200px;margin:7px auto;border:none;border-radius:12px;
+  padding:12px 0;font-size:15px;font-weight:700;cursor:pointer;color:var(--c-text);
+  background:var(--c-cell)}
+.btn.main{background:var(--c-main);color:var(--c-bg)}
+.btn.ad{background:var(--c-teal);color:var(--c-bg)}
+.adTag{display:inline-block;background:var(--c-red);color:var(--c-text);font-size:10px;
+  border-radius:4px;padding:1px 5px;margin-right:5px;vertical-align:middle}
+/* 底部 */
+#hint{text-align:center;font-size:12px;color:var(--c-dim);padding:10px 0 12px}
+/* 视频广告假层 */
+#adMask{position:absolute;inset:0;background:rgba(0,0,0,.94);z-index:99;display:none;
+  flex-direction:column;align-items:center;justify-content:center}
+#adMask.show{display:flex}
+#adMask h3{font-size:18px;margin-bottom:10px}
+#adMask p{font-size:13px;color:var(--c-dim);margin-bottom:24px}
+#adMask .fake{width:220px;height:120px;background:var(--c-panel);border-radius:12px;
+  display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--c-main);font-weight:800}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="top">
+    <div id="logo">数字合合乐</div>
+    <div id="scores">
+      <div class="scorebox"><div class="lb">得分</div><div class="vl" id="score">0</div></div>
+      <div class="scorebox"><div class="lb">最佳</div><div class="vl" id="best">0</div></div>
+      <button id="muteBtn" aria-label="静音开关">音效开</button>
+    </div>
+  </div>
+  <div id="timerRow">
+    <div id="timeBar"><div id="timeFill"></div></div>
+    <div id="timeTxt">60秒</div>
+    <div id="comboTag">连击x2</div>
+  </div>
+  <div id="boardWrap">
+    <div id="board">
+      <div id="cells"></div>
+      <div id="tiles"></div>
+    </div>
+    <div class="ov" id="ovStart">
+      <h2>数字合合乐</h2>
+      <p class="sub">滑动合并相同数字，60 秒冲高分</p>
+      <button class="btn main" id="btnStart">开始游戏</button>
+    </div>
+    <div class="ov" id="ovEnd">
+      <h2 id="endTitle">时间到！</h2>
+      <div class="big" id="endScore">0</div>
+      <p class="cmp" id="endCmp">最佳 0</p>
+      <button class="btn ad" id="btnRevive"><span class="adTag">视频</span>复活 +30 秒</button>
+      <button class="btn ad" id="btnDouble"><span class="adTag">视频</span>本局得分 ×2</button>
+      <button class="btn main" id="btnAgain">再来一局</button>
+    </div>
+    <div id="adMask">
+      <h3>激励视频</h3>
+      <div class="fake">广告占位演示</div>
+      <p id="adCountdown">3</p>
+    </div>
+  </div>
+  <div id="hint">滑动或方向键移动，相同数字合并得分</div>
+</div>
+<script>
+"use strict";
+/* ===== 8 色与音效 ===== */
+var PAL={bg:"#1F2430",panel:"#2E3646",main:"#FFB13D",red:"#FF5A5F",teal:"#3DD6C3",text:"#F6F6F4",dim:"#8A93A5",cell:"#3A4356"};
+var muted=false,actx=null,bgmNodes=null;
+function ensureAudio(){if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){actx=null;}}
+  if(actx&&actx.state==="suspended"){actx.resume();}}
+function tone(f,dur,type,vol,when){if(muted||!actx)return;try{
+  var o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime+(when||0);
+  o.type=type||"sine";o.frequency.setValueAtTime(f,t);
+  g.gain.setValueAtTime(vol||.18,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+dur+.02);}catch(e){}}
+/* 五类音效：移动 / 合并 / 连击 / 结算 / 按钮 */
+function sMove(){tone(180,.08,"triangle",.10);}
+function sMerge(v){tone(330+v*40,.12,"sine",.16);tone(495+v*60,.10,"sine",.10,.05);}
+function sCombo(){tone(523,.09,"square",.10);tone(659,.09,"square",.10,.07);tone(784,.12,"square",.12,.14);}
+function sEnd(){tone(392,.16,"sine",.16);tone(311,.2,"sine",.14,.14);tone(262,.3,"sine",.12,.3);}
+function sBtn(){tone(660,.06,"sine",.12);}
+/* 循环 BGM（首点才启动） */
+function startBGM(){if(bgmNodes||muted||!actx)return;try{
+  var o=actx.createOscillator(),g=actx.createGain(),lfo=actx.createOscillator(),lg=actx.createGain();
+  o.type="triangle";g.gain.value=.035;
+  var seq=[196,233,262,233],i=0;
+  o.frequency.setValueAtTime(seq[0],actx.currentTime);
+  var iv=setInterval(function(){if(muted)return;i=(i+1)%seq.length;
+    o.frequency.setTargetAtTime(seq[i],actx.currentTime,.03);},450);
+  o.connect(g);g.connect(actx.destination);o.start();
+  bgmNodes={o:o,g:g,iv:iv};}catch(e){}}
+function stopBGM(){if(bgmNodes){try{clearInterval(bgmNodes.iv);bgmNodes.o.stop();}catch(e){}bgmNodes=null;}}
+var muteBtn=document.getElementById("muteBtn");
+function renderMute(){muteBtn.textContent=muted?"音效关":"音效开";}
+muteBtn.addEventListener("click",function(e){e.stopPropagation();muted=!muted;renderMute();
+  if(muted){stopBGM();}else{ensureAudio();startBGM();}sBtn();});
+
+/* ===== 游戏核心 ===== */
+var SIZE=4,GAME_TIME=60,timeLeft=GAME_TIME,timer=null,playing=false;
+var grid=[],score=0,best=0,combo=0,revived=false,doubled=false,firstInputDone=false;
+var tilesEl=document.getElementById("tiles"),cellsEl=document.getElementById("cells");
+var scoreEl=document.getElementById("score"),bestEl=document.getElementById("best");
+var timeFill=document.getElementById("timeFill"),timeTxt=document.getElementById("timeTxt"),comboTag=document.getElementById("comboTag");
+try{best=parseInt(localStorage.getItem("hh2048best")||"0",10)||0;}catch(e){best=0;}
+bestEl.textContent=best;
+/* 8 色映射：数字越大越亮 */
+var TILE_COLOR={2:PAL.cell,4:PAL.panel,8:PAL.dim,16:PAL.teal,32:PAL.main,64:PAL.red,128:PAL.main,256:PAL.teal,512:PAL.red,1024:PAL.main,2048:PAL.red};
+var TILE_TEXT={2:PAL.dim,4:PAL.text,8:PAL.bg,16:PAL.bg,32:PAL.bg,64:PAL.text,128:PAL.bg,256:PAL.bg,512:PAL.bg,1024:PAL.bg,2048:PAL.text};
+function colorFor(v){return TILE_COLOR[v]||PAL.red;}
+function textColorFor(v){return TILE_TEXT[v]||PAL.text;}
+/* 布局格子 */
+var cellPos=[];
+for(var r=0;r<SIZE;r++)for(var c=0;c<SIZE;c++){var d=document.createElement("div");
+  d.className="cell";d.style.left="calc("+c+" * (100% - 24px)/4 + "+(c*8)+"px)";
+  d.style.top="calc("+r+" * (100% - 24px)/4 + "+(r*8)+"px)";cellsEl.appendChild(d);
+  cellPos.push({r:r,c:c});}
+function tileXY(r,c){return{left:"calc("+c+" * (100% - 24px)/4 + "+(c*8)+"px)",
+  top:"calc("+r+" * (100% - 24px)/4 + "+(r*8)+"px)"};}
+function drawTile(t,isNew){var d=document.createElement("div");d.className="tile"+(isNew?" pop":"");
+  var xy=tileXY(t.r,t.c);d.style.left=xy.left;d.style.top=xy.top;
+  d.style.background=colorFor(t.v);d.style.color=textColorFor(t.v);
+  var fs=t.v>=1024?20:t.v>=128?24:28;d.style.fontSize=fs+"px";
+  d.innerHTML="<span>"+t.v+"</span>";t.el=d;tilesEl.appendChild(d);}
+function moveTileEl(t){var xy=tileXY(t.r,t.c);t.el.style.left=xy.left;t.el.style.top=xy.top;}
+function rmTile(t){if(t.el&&t.el.parentNode)t.el.parentNode.removeChild(t.el);}
+function addRandom(){var empty=[];for(var r=0;r<SIZE;r++)for(var c=0;c<SIZE;c++)
+  if(!grid[r][c])empty.push({r:r,c:c});
+  if(!empty.length)return null;var p=empty[Math.floor(Math.random()*empty.length)];
+  var t={r:p.r,c:p.c,v:Math.random()<0.9?2:4};grid[t.r][t.c]=t;drawTile(t,true);return t;}
+function initGrid(){tilesEl.innerHTML="";grid=[];
+  for(var r=0;r<SIZE;r++){grid.push([]);for(var c=0;c<SIZE;c++)grid[r].push(null);}
+  addRandom();addRandom();}
+/* 移动与合并：dir 0上1右2下3左 */
+function slide(dir){if(!playing)return false;
+  var moved=false,mergedScore=0,maxMerge=0,mergeCount=0;
+  var rows=[],ri;
+  for(ri=0;ri<SIZE;ri++)rows.push(ri);
+  function line(r,c,dr,dc){var arr=[];for(var i=0;i<SIZE;i++)arr.push(grid[r+dr*i][c+dc*i]);return arr;}
+  var lines=[];var getRC=[];
+  for(var i=0;i<SIZE;i++){
+    if(dir===0){lines.push(line(0,i,1,0).slice());getRC.push([0,i,1,0]);}
+
+    else if(dir===2){var a=[];for(var j=0;j<SIZE;j++)a.push(grid[SIZE-1-j][i]);lines.push(a);getRC.push([SIZE-1,i,-1,0]);}
+    else if(dir===3){lines.push(line(i,0,0,1).slice());getRC.push([i,0,0,1]);}
+    else{var b=[];for(var j2=0;j2<SIZE;j2++)b.push(grid[i][SIZE-1-j2]);lines.push(b);getRC.push([i,SIZE-1,0,-1]);}
+  }
+  for(var li=0;li<lines.length;li++){
+    var arr=lines[li].filter(function(t){return t;});
+    var rc=getRC[li],out=[];
+    for(var k=0;k<arr.length;k++){
+      if(k+1<arr.length&&arr[k].v===arr[k+1].v){
+        var nv=arr[k].v*2;arr[k].v=nv;rmTile(arr[k+1]);
+        arr[k+1].dead=true;
+        mergedScore+=nv;maxMerge=Math.max(maxMerge,nv);mergeCount++;out.push(arr[k]);
+        k++;}else out.push(arr[k]);}
+    for(var m=0;m<out.length;m++){var t=out[m],nr=rc[0]+rc[2]*m,nc=rc[1]+rc[3]*m;
+      if(t.r!==nr||t.c!==nc){moved=true;t.r=nr;t.c=nc;moveTileEl(t);}}
+    /* 先清空该行全部格位，再落位，避免残影引用 */
+    for(var i2=0;i2<SIZE;i2++){var gr=rc[0]+rc[2]*i2,gc=rc[1]+rc[3]*i2;grid[gr][gc]=null;}
+    for(var m2=0;m2<out.length;m2++){var t2=out[m2];grid[t2.r][t2.c]=t2;
+      if(t2.dead!==true){t2.el.classList.remove("pop");void t2.el.offsetWidth;t2.el.classList.add("pop");}}
+  }
+  if(!moved&&mergedScore===0)return false;
+  if(moved)sMove();
+  if(mergedScore>0){
+    combo++;score+=mergedScore*(combo>=3?2:1);
+    scoreEl.textContent=score;sMerge(Math.min(6,Math.log2(maxMerge)));
+    if(combo>=3){sCombo();comboTag.style.opacity=1;comboTag.textContent="连击x2";
+      clearTimeout(comboTag._t);comboTag._t=setTimeout(function(){comboTag.style.opacity=0;},700);}
+  }else{combo=0;}
+  addRandom();
+  if(!canMove())endGame(false);
+  return true;}
+function canMove(){for(var r=0;r<SIZE;r++)for(var c=0;c<SIZE;c++){var t=grid[r][c];
+  if(!t)return true;
+  if(c+1<SIZE&&grid[r][c+1]&&grid[r][c+1].v===t.v)return true;
+  if(r+1<SIZE&&grid[r+1][c]&&grid[r+1][c].v===t.v)return true;}return false;}
+/* 计时 */
+function tick(){timeLeft--;if(timeLeft<0)timeLeft=0;
+  timeFill.style.width=(timeLeft/GAME_TIME*100)+"%";
+  timeTxt.textContent=timeLeft+"秒";
+  if(timeLeft<=5)timeFill.style.background=PAL.red;
+  if(timeLeft<=0)endGame(true);}
+function startGame(){initGrid();score=0;combo=0;revived=false;doubled=false;timeLeft=GAME_TIME;
+  timeFill.style.width="100%";timeFill.style.background=PAL.teal;timeTxt.textContent=GAME_TIME+"秒";
+  scoreEl.textContent=0;playing=true;
+  document.getElementById("ovStart").classList.remove("show");
+  document.getElementById("ovEnd").classList.remove("show");
+  clearInterval(timer);timer=setInterval(tick,1000);}
+function endGame(byTime){if(!playing)return;playing=false;clearInterval(timer);sEnd();stopBGM();
+  if(score>best){best=score;try{localStorage.setItem("hh2048best",String(best));}catch(e){}bestEl.textContent=best;}
+  document.getElementById("endTitle").textContent=byTime?"时间到！":"盘面满了！";
+  document.getElementById("endScore").textContent=score+(doubled?"(已×2)":"");
+  document.getElementById("endCmp").textContent=score>=best&&score>0?"新纪录！":"最佳 "+best;
+  document.getElementById("btnRevive").style.display=(byTime&&!revived)?"block":"none";
+  document.getElementById("btnDouble").style.display=(score>0&&!doubled)?"block":"none";
+  document.getElementById("ovEnd").classList.add("show");}
+/* 激励视频假层 */
+var adMask=document.getElementById("adMask"),adCd=document.getElementById("adCountdown");
+var adTimer=null;
+function showAd(cb){adMask.classList.add("show");var n=3;adCd.textContent=n;
+  adTimer=setInterval(function(){n--;if(n<=0){clearInterval(adTimer);adMask.classList.remove("show");cb();}else adCd.textContent=n;},800);}
+document.getElementById("btnRevive").addEventListener("click",function(){sBtn();
+  showAd(function(){revived=true;timeLeft=30;playing=true;
+    timeFill.style.width=(30/GAME_TIME*100)+"%";timeFill.style.background=PAL.teal;
+    timeTxt.textContent="30秒";document.getElementById("ovEnd").classList.remove("show");
+    clearInterval(timer);timer=setInterval(tick,1000);startBGM();});});
+document.getElementById("btnDouble").addEventListener("click",function(){sBtn();
+  showAd(function(){doubled=true;score=score*2;scoreEl.textContent=score;
+    if(score>best){best=score;try{localStorage.setItem("hh2048best",String(best));}catch(e){}bestEl.textContent=best;}
+    document.getElementById("endScore").textContent=score+"(已×2)";
+    document.getElementById("btnDouble").style.display="none";});});
+document.getElementById("btnAgain").addEventListener("click",function(){sBtn();ensureAudio();startBGM();startGame();});
+document.getElementById("btnStart").addEventListener("click",function(){sBtn();ensureAudio();startBGM();startGame();});
+/* 输入：滑动 + 键盘 */
+var sx=0,sy=0,tracking=false;
+document.addEventListener("pointerdown",function(e){ensureAudio();if(!firstInputDone){firstInputDone=true;if(playing)startBGM();}
+  sx=e.clientX;sy=e.clientY;tracking=true;},{passive:true});
+document.addEventListener("pointerup",function(e){if(!tracking)return;tracking=false;
+  var dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)<24&&Math.abs(dy)<24)return;
+  var dir;if(Math.abs(dx)>Math.abs(dy))dir=dx>0?1:3;else dir=dy>0?2:0;
+  slide(dir);},{passive:true});
+document.addEventListener("keydown",function(e){var m={ArrowUp:0,ArrowRight:1,ArrowDown:2,ArrowLeft:3};
+  if(m[e.key]!==undefined){e.preventDefault();ensureAudio();
+    if(!firstInputDone){firstInputDone=true;if(playing)startBGM();}slide(m[e.key]);}});
+/* 调试钩子 */
+window.__g={snap:function(){var vals=[];for(var r=0;r<SIZE;r++)for(var c=0;c<SIZE;c++)
+  vals.push(grid[r][c]?grid[r][c].v:0);return{vals:vals,score:score,time:timeLeft,playing:playing};},
+  setTouch:function(){},slide:function(d){return slide(d);}};
+renderMute();
+document.getElementById("ovStart").classList.add("show");
+</script>
+</body>
+</html>
