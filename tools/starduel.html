@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>星球双人快抢对决</title>
+<style>
+:root{
+  --bg:#F5F2EC; --pri:#2F5D8C; --ink:#2C2A26; --mut:#6E6A7A;
+  --red:#C14A3A; --blue:#5B8BC4; --gold:#D9A441; --err:#C0392B;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:"Alibaba PuHuiTi 3.0","PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;font-size:14px;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+/* 每日主题：day%4 四套氛围底 */
+body.theme0{background:#F5F2EC}
+body.theme1{background:#EFEDE4}
+body.theme2{background:#F2EFE9}
+body.theme3{background:#F0EEE7}
+h1,h2,h3,.num{font-weight:700;font-family:"DEMO YiDeiHei","YiDeiHei","PingFang SC","Microsoft YaHei",sans-serif}
+.num{font-variant-numeric:tabular-nums}
+#app{max-width:480px;height:100%;margin:0 auto;display:flex;flex-direction:column;position:relative}
+.screen{display:none;flex:1;flex-direction:column;min-height:0}
+.screen.on{display:flex}
+/* ---------- 首页 ---------- */
+#home{padding:18px 16px;justify-content:flex-start}
+.logo{font-size:34px;letter-spacing:2px;margin-top:6px}
+.logo .dot{color:var(--gold)}
+.sub{color:var(--mut);font-size:12px;margin:6px 0 18px}
+.entries{display:flex;gap:10px}
+.entry{flex:1;border:2px solid var(--ink);border-radius:14px;background:#fff;padding:16px 10px;text-align:center;cursor:pointer;box-shadow:3px 3px 0 rgba(44,42,38,.15);transition:transform .12s}
+.entry:active{transform:scale(.96)}
+.entry .big{font-size:30px}
+.entry .t{font-size:16px;font-weight:700;margin-top:6px}
+.entry .d{font-size:12px;color:var(--mut);margin-top:4px}
+.entry.red .t{color:var(--red)}
+.meta-row{display:flex;align-items:center;justify-content:space-between;margin-top:16px;gap:8px;flex-wrap:wrap}
+.chip{border:1.5px solid var(--ink);border-radius:999px;padding:6px 12px;font-size:12px;background:#fff;cursor:pointer}
+.chip:active{transform:scale(.96)}
+.chip .num{font-weight:700}
+.badge-strip{display:flex;gap:6px;margin-top:14px;overflow-x:auto;padding-bottom:4px}
+.bdg{min-width:44px;text-align:center;font-size:10px;color:var(--mut)}
+.bdg .ic{width:36px;height:36px;line-height:36px;border-radius:50%;border:2px solid var(--ink);margin:0 auto 2px;background:var(--bg);color:var(--mut);font-size:16px}
+.bdg.lit .ic{background:var(--gold);color:#fff}
+.bdg.lit{color:var(--ink);font-weight:700}
+.foot{margin-top:auto;padding-top:10px;font-size:11px;color:var(--mut)}
+/* ---------- 对局 ---------- */
+#hud{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;gap:8px}
+.pips{display:flex;gap:5px}
+.pip{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink);background:#fff}
+.pip.r.won{background:var(--red)}
+.pip.b.won{background:var(--blue)}
+#taskName{font-size:16px;font-weight:700}
+#timer{font-size:20px;font-weight:700;min-width:44px;text-align:right}
+#timer.warn{color:var(--err);animation:breath 1s infinite}
+@keyframes breath{0%,100%{opacity:1}50%{opacity:.45}}
+#board{flex:1;display:flex;min-height:0;position:relative}
+.half{flex:1;position:relative;display:flex;flex-direction:column;padding:6px;min-width:0}
+.half.r{background:rgba(193,74,58,.05)}
+.half.b{background:rgba(91,139,196,.05)}
+#divider{width:2px;background:var(--ink);position:absolute;left:50%;top:0;bottom:0;transform:translateX(-1px)}
+.half .tag{font-size:12px;font-weight:700;margin-bottom:4px}
+.half.r .tag{color:var(--red)}
+.half.b .tag{color:var(--blue)}
+.half .score{font-size:26px;font-weight:700}
+.half .zone{flex:1;position:relative;display:flex;flex-wrap:wrap;align-content:center;gap:6px;justify-content:center}
+.cell{width:26%;aspect-ratio:1;border:2px solid var(--ink);border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer;transition:transform .1s}
+.cell:active{transform:scale(.94)}
+.cell.ok{background:var(--gold);border-color:var(--gold)}
+.cell.bad{background:var(--err);border-color:var(--err)}
+.cell.odd{outline:3px solid var(--gold)}
+.diffshade{background:var(--gold)!important;font-size:0}
+.cell.dd{font-size:0}
+.cell.dd::after{content:"";width:60%;height:60%;border-radius:50%;background:var(--gold)}
+.cell.dd.odd2::after{background:#c1923a}
+.flashbtn{width:86%;height:78%;margin:0 auto;border:3px solid var(--ink);border-radius:16px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;font-weight:700;cursor:pointer;transition:transform .1s,background .15s}
+.flashbtn:active{transform:scale(.96)}
+.flashbtn.lit{background:var(--gold);box-shadow:0 0 18px rgba(217,164,65,.6)}
+.flashbtn.lock{opacity:.45}
+.lockmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--err);font-weight:700;pointer-events:none}
+/* 中央信号灯（抢点亮） */
+#signal{position:absolute;left:50%;top:14%;transform:translateX(-50%);width:54px;height:54px;border-radius:50%;border:3px solid var(--ink);background:#fff;z-index:5;display:flex;align-items:center;justify-content:center;font-size:22px}
+#signal.lit{background:var(--gold);box-shadow:0 0 22px rgba(217,164,65,.8)}
+.confetti{position:absolute;top:0;width:8px;height:12px;z-index:8;pointer-events:none}
+/* 回合结算条 */
+#roundbar{position:absolute;left:0;right:0;bottom:0;background:var(--ink);color:#fff;padding:10px 12px;z-index:9;display:none;align-items:center;justify-content:space-between;gap:8px}
+#roundbar.on{display:flex}
+#roundMsg{font-size:14px;font-weight:700}
+#comebackBtn{border:none;border-radius:10px;background:var(--gold);color:var(--ink);font-size:13px;font-weight:700;padding:8px 12px;cursor:pointer}
+#comebackBtn:active{transform:scale(.96)}
+/* ---------- 结算 ---------- */
+#settle{position:fixed;inset:0;background:rgba(44,42,38,.75);z-index:30;display:none;align-items:center;justify-content:center}
+#settle.on{display:flex}
+.panel{width:82%;max-width:340px;background:var(--bg);border:3px solid var(--ink);border-radius:18px;padding:20px;text-align:center;animation:pop .25s}
+@keyframes pop{0%{transform:scale(.8);opacity:0}100%{transform:scale(1);opacity:1}}
+.panel .cup{font-size:44px}
+.panel h2{font-size:22px;margin:8px 0}
+.panel .line{font-size:14px;margin:4px 0;color:var(--ink)}
+.btnrow{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.btn{border:2px solid var(--ink);border-radius:12px;padding:12px;font-size:16px;font-weight:700;background:#fff;cursor:pointer;transition:transform .1s}
+.btn:active{transform:scale(.96)}
+.btn.gold{background:var(--gold)}
+.btn.pri{background:var(--pri);color:#fff}
+/* ---------- 广告演示位 ---------- */
+#ad{position:fixed;inset:0;background:rgba(44,42,38,.9);z-index:50;display:none;align-items:center;justify-content:center}
+#ad.on{display:flex}
+.adbox{width:80%;max-width:320px;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:22px;text-align:center}
+.adbox .tv{font-size:40px;margin:8px 0}
+.adbox .tip{font-size:12px;color:var(--mut)}
+.adbox .cnt{font-size:20px;font-weight:700;margin-top:8px}
+.adclose{margin-top:12px;font-size:12px;color:var(--mut)}
+/* 恢复横幅 */
+#restore{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:40;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:10px 14px;display:none;gap:10px;align-items:center;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+#restore.on{display:flex}
+#restore button{border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer}
+#rYes{background:var(--pri);color:#fff}
+#rNo{background:var(--bg);border:1.5px solid var(--ink)!important}
+/* 静音键 */
+#muteBtn{position:fixed;right:10px;top:10px;z-index:35;width:36px;height:36px;border-radius:50%;border:2px solid var(--ink);background:#fff;font-size:15px;cursor:pointer}
+#muteBtn:active{transform:scale(.94)}
+.toast{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13px;border-radius:10px;padding:8px 14px;z-index:60;display:none}
+.toast.on{display:block}
+</style>
+</head>
+<body class="theme0">
+<div id="app">
+  <!-- 首页 -->
+  <div class="screen on" id="home">
+    <div class="logo num">星球<span class="dot">双人</span>快抢对决</div>
+    <div class="sub">同一台手机左右开打 · 三局两胜 · 单局最快 24 秒</div>
+    <div class="entries">
+      <div class="entry red" id="goPvp">
+        <div class="big">🤜🤛</div>
+        <div class="t">双人对战</div>
+        <div class="d">一人红方一人蓝方<br>各守半屏</div>
+      </div>
+      <div class="entry" id="goAi">
+        <div class="big">🤖</div>
+        <div class="t">挑战小宝 AI</div>
+        <div class="d">没对手也能练<br>三档强度</div>
+      </div>
+    </div>
+    <div class="meta-row">
+      <div class="chip">今日免费场次 <span class="num" id="freeLeft">3/3</span></div>
+      <div class="chip">星章 <span class="num" id="starCount">0</span> ⭐ · 胜场 <span class="num" id="winCount">0</span></div>
+      <div class="chip" id="themeChip">今日主题：竞技场·<span id="themeName">星尘</span></div>
+      <div class="chip" id="aiLvlChip">AI 强度：中</div>
+    </div>
+    <div class="badge-strip" id="badgeStrip"></div>
+    <div class="foot">点「双人对战」把手机递给朋友就行 · 不用联网不用注册</div>
+  </div>
+
+  <!-- 对局 -->
+  <div class="screen" id="game">
+    <div id="hud">
+      <div class="pips"><span class="pip r" id="pipR0"></span><span class="pip r" id="pipR1"></span></div>
+      <div id="taskName">准备…</div>
+      <div class="pips"><span class="pip b" id="pipB0"></span><span class="pip b" id="pipB1"></span></div>
+    </div>
+    <div id="board">
+      <div class="half r" id="halfR">
+        <div class="tag">红方 <span class="score num" id="scoreR">0</span></div>
+        <div class="zone" id="zoneR"></div>
+      </div>
+      <div id="divider"></div>
+      <div class="half b" id="halfB">
+        <div class="tag">蓝方 <span class="score num" id="scoreB">0</span></div>
+        <div class="zone" id="zoneB"></div>
+      </div>
+      <div id="signal">🔔</div>
+      <div id="roundbar">
+        <div id="roundMsg"></div>
+        <button id="comebackBtn">📺 看广告补 5% 时间翻盘</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 结算 -->
+<div id="settle"><div class="panel">
+  <div class="cup">🏆</div>
+  <h2 id="settleTitle">红方封王！</h2>
+  <div class="line num" id="settleLine">回合 2 : 0 · 用时 27 秒</div>
+  <div class="line num">星章 +2 ⭐（当前 <span id="settleStars">0</span>）</div>
+  <div class="btnrow">
+    <button class="btn gold" id="doubleBtn">📺 看广告 星章翻倍</button>
+    <button class="btn pri" id="againBtn">再来一局</button>
+    <button class="btn" id="homeBtn">回首页</button>
+  </div>
+</div></div>
+
+<!-- 广告演示位（激励视频/插屏 占位） -->
+<div id="ad"><div class="adbox">
+  <div style="font-weight:700;font-size:16px">激励视频 · 演示位</div>
+  <div class="tv">📺</div>
+  <div class="tip" id="adTip">此处接入激励视频广告</div>
+  <div class="cnt num" id="adCnt">3</div>
+  <div class="adclose" id="adClose" style="visibility:hidden">点击关闭</div>
+</div></div>
+
+<div id="restore">
+  <span>检测到上一局没打完</span>
+  <button id="rYes">继续上局</button>
+  <button id="rNo">新开一局</button>
+</div>
+<button id="muteBtn">🔊</button>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ============ 存档（随退无损） ============ */
+var LS="sduel_v1";
+function loadAll(){try{return JSON.parse(localStorage.getItem(LS))||{}}catch(e){return {}}}
+var D=loadAll();
+D.stars=D.stars||0; D.wins=D.wins||0; D.free=D.free||{}; D.mute=!!D.mute; D.badgeLog=D.badgeLog||[];
+D.adLog=D.adLog||[]; D.aiLvl=D.aiLvl||1; D.interCount=D.interCount||0;
+function save(){try{localStorage.setItem(LS,JSON.stringify(D))}catch(e){}}
+function today(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+function freeUsed(){D.free=D.free||{};if(D.free.day!==today()){D.free={day:today(),n:0}}return D.free.n}
+function useFree(){freeUsed();D.free.n++;save()}
+function adLog(spot){D.adLog.push({spot:spot,ts:Date.now()});if(D.adLog.length>200)D.adLog=D.adLog.slice(-200);save()}
+/* ============ 音效（WebAudio 合成，五类+循环BGM+静音） ============ */
+var AC=null,bgmTimer=null,bgmStep=0;
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC}
+function tone(f,dur,type,vol,delay,slide){
+  if(D.mute)return;var c=ac();if(!c)return;
+  var t=c.currentTime+(delay||0);var o=c.createOscillator(),g=c.createGain();
+  o.type=type||"sine";o.frequency.setValueAtTime(f,t);
+  if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+dur);
+  g.gain.setValueAtTime(vol||0.18,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+dur+0.02);
+}
+function sfx(kind){ // 五类：操作/爽点/成长/失败/氛围
+  if(kind==="tap"){tone(660,0.06,"square",0.14)}                         // 嗒
+  else if(kind==="ding"){tone(880,0.12,"sine",0.2);tone(1320,0.1,"sine",0.12,0.05)} // 叮
+  else if(kind==="up"){tone(523,0.1,"sine",0.2);tone(659,0.1,"sine",0.2,0.09);tone(784,0.16,"sine",0.22,0.18)} // 上行音阶
+  else if(kind==="horn"){tone(392,0.5,"sawtooth",0.22);tone(494,0.5,"sawtooth",0.16,0.02);tone(587,0.7,"sawtooth",0.2,0.1)} // 号角
+  else if(kind==="thud"){tone(160,0.3,"sine",0.3,0,80)}                  // 闷响
+  else if(kind==="flip"){tone(300,0.18,"triangle",0.18,0,700)}           // 翻局
+  else if(kind==="drum"){tone(200,0.12,"sine",0.26,0,120);tone(200,0.12,"sine",0.26,0.15,120)} // 鼓点
+  else if(kind==="bell"){tone(1046,0.1,"sine",0.18);tone(1568,0.12,"sine",0.14,0.08)} // 叮铃
+  else if(kind==="bad"){tone(220,0.15,"square",0.15,0,110)}
+}
+function bgmStart(){
+  if(bgmTimer||D.mute)return;var c=ac();if(!c)return;
+  var bass=[110,110,131,98],hat=0;
+  bgmTimer=setInterval(function(){
+    if(D.mute)return;
+    var s=bgmStep%8;
+    if(s%2===0)tone(bass[(bgmStep>>1)%4],0.22,"triangle",0.055);
+    if(s%4===2)tone(220+Math.random()*40,0.1,"square",0.03);
+    hat=(hat+1)%2;if(hat)tone(4000,0.02,"square",0.012);
+    bgmStep++;
+  },250); // 音量远低于30%
+}
+function bgmStop(){if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null}}
+/* ============ 静音键 ============ */
+var muteBtn=document.getElementById("muteBtn");
+function drawMute(){muteBtn.textContent=D.mute?"🔇":"🔊"}
+muteBtn.addEventListener("click",function(){D.mute=!D.mute;save();drawMute();if(D.mute){bgmStop()}else{bgmStart();sfx("ding")}});
+drawMute();
+/* ============ 徽章（8枚） ============ */
+var BADGES=[
+ {n:"首胜之星",w:2,i:"⭐"},{n:"连胜三局",w:5,i:"🔥"},{n:"竞技新秀",w:10,i:"🎽"},{n:"半屏快手",w:16,i:"⚡"},
+ {n:"对决好手",w:25,i:"🎯"},{n:"星场常客",w:40,i:"🛡️"},{n:"冠军挑战者",w:60,i:"🏅"},{n:"星际拳王",w:100,i:"👑"}
+];
+function litCount(){var c=0;BADGES.forEach(function(b){if(D.wins>=b.w)c++});return c}
+function drawBadges(){
+  var s=document.getElementById("badgeStrip");s.innerHTML="";
+  BADGES.forEach(function(b){
+    var lit=D.wins>=b.w;
+    var d=document.createElement("div");d.className="bdg"+(lit?" lit":"");
+    d.innerHTML='<div class="ic">'+b.i+'</div>'+b.n;s.appendChild(d);
+  });
+}
+function checkBadge(){
+  var before=D.badgeLog.length;
+  BADGES.forEach(function(b){if(D.wins>=b.w&&D.badgeLog.indexOf(b.n)<0){D.badgeLog.push(b.n);sfx("drum");toast("徽章点亮："+b.n)}});
+  if(D.badgeLog.length!==before)save();
+  drawBadges();
+}
+/* ============ 每日主题 ============ */
+var THEMES=["星尘","月岩","极光","陨铁"];
+(function(){
+  var day=Math.floor(Date.now()/86400000)%4;
+  document.body.className="theme"+day;
+  document.getElementById("themeName").textContent=THEMES[day];
+})();
+/* ============ 广告演示位 ============ */
+var adEl=document.getElementById("ad"),adCnt=document.getElementById("adCnt"),adClose=document.getElementById("adClose"),adTip=document.getElementById("adTip");
+var adCb=null,adTick=null;
+function showAd(spot,tip,cb){
+  adTip.textContent=tip||"此处接入激励视频广告";adCb=cb||null;
+  adEl.classList.add("on");adClose.style.visibility="hidden";
+  var n=3;adCnt.textContent=n;
+  adLog(spot);
+  clearInterval(adTick);
+  adTick=setInterval(function(){
+    n--;adCnt.textContent=n;
+    if(n<=0){clearInterval(adTick);adClose.style.visibility="visible";
+      adClose.onclick=function(){adEl.classList.remove("on");if(adCb){var f=adCb;adCb=null;f()}};}
+  },700);
+}
+document.getElementById("ad").addEventListener("click",function(e){if(e.target===adEl&&adClose.style.visibility==="visible"){adEl.classList.remove("on");if(adCb){var f=adCb;adCb=null;f()}}});
+/* ============ 工具 ============ */
+var toastEl=document.getElementById("toast"),toastT=null;
+function toast(m){toastEl.textContent=m;toastEl.classList.add("on");clearTimeout(toastT);toastT=setTimeout(function(){toastEl.classList.remove("on")},1600)}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function confetti(halfEl,color){
+  for(var i=0;i<8;i++){ // 粒子 6-10 粒
+    var p=document.createElement("div");p.className="confetti";
+    p.style.background=color;p.style.left=(10+Math.random()*80)+"%";
+    halfEl.appendChild(p);
+    var dy=-(40+Math.random()*50),dx=(Math.random()*40-20);
+    p.animate([{transform:"translate(0,0) rotate(0)",opacity:1},{transform:"translate("+dx+"px,"+dy+"px) rotate(200deg)",opacity:0}],{duration:600+Math.random()*200,easing:"ease-out"}).onfinish=function(){p.remove()};
+  }
+}
+function shakeScreen(){document.getElementById("app").animate([{transform:"translate(0,0)"},{transform:"translate(3px,0)"},{transform:"translate(-3px,0)"},{transform:"translate(0,0)"}],{duration:200})}
+/* ============ 游戏状态 ============ */
+var TASKS=[
+ {k:"tap",n:"速点同类"},
+ {k:"diff",n:"找不同"},
+ {k:"flash",n:"抢点亮"}
+];
+var CATS=[
+ {name:"水果",items:["🍎","🍌","🍇","🍊","🍓","🍉"],fill:["🥕","🍔","⚽","🎈","🔑","📚"]},
+ {name:"动物",items:["🐱","🐶","🐰","🐸","🦊"],fill:["🍎","⚽","🌻","🚗","📱","🍌"]},
+ {name:"交通工具",items:["🚗","🚌","🚲","✈️","🚀"],fill:["🍕","🐱","⭐","🍩","🏃","🌞"]},
+ {name:"食物",items:["🍕","🍔","🍟","🍩","🍰"],fill:["🍎","🐱","⚽","🎈","🚗","🌳"]}
+];
+var ROUND_MS=12000;           // 单回合 12 秒 → 单局 2~3 回合 24-36 秒 + 平局加赛 ≤12 秒 + 结算 3 秒，全落 10-60 秒
+var AI_CFG=[{iv:1600,acc:0.72,rt:900},{iv:950,acc:0.88,rt:450},{iv:560,acc:0.97,rt:220}];
+var G=null; // 对局态
+function newGame(mode){
+  G={mode:mode,round:0,scores:[0,0],used:[],flashWins:[0,0],replay:null,comeback:[false,false],bonus:[0,0],aiLvl:D.aiLvl,t0:Date.now(),playing:false};
+  document.getElementById("pipR0").className="pip r";document.getElementById("pipR1").className="pip r";
+  document.getElementById("pipB0").className="pip b";document.getElementById("pipB1").className="pip b";
+  showScreen("game");saveState();nextRound();
+}
+function saveState(){
+  if(G&&G.playing){
+    D.saved={mode:G.mode,round:G.round,scores:G.scores,used:G.used,flashWins:G.flashWins,comeback:G.comeback,bonus:G.bonus,aiLvl:G.aiLvl};
+  }else{D.saved=null}
+  save();
+}
+function showScreen(id){
+  ["home","game"].forEach(function(s){document.getElementById(s).classList.toggle("on",s===id)});
+}
+function pickTask(){
+  var pool=TASKS.filter(function(t){return G.used.indexOf(t.k)<0});
+  if(!pool.length)pool=TASKS.slice();
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+function nextRound(){
+  G.round++;
+  var task=G.replay?G.replay:pickTask();
+  if(!G.replay)G.used.push(task.k);
+  G.replay=null;
+  G.task=task;G.playing=true;
+  document.getElementById("taskName").textContent="第"+G.round+"回合 · "+task.n;
+  document.getElementById("roundbar").classList.remove("on");
+  setScore(0,0);
+  if(task.k==="tap")startTap();else if(task.k==="diff")startDiff();else startFlash();
+  startTimer(ROUND_MS+G.bonus[0],ROUND_MS+G.bonus[1]);
+  aiPlay();
+  saveState();
+}
+function setScore(r,b){document.getElementById("scoreR").textContent=r;document.getElementById("scoreB").textContent=b}
+/* ---------- 计时器（支持双方不同时长=翻盘补偿） ---------- */
+var timerI=null,endR=0,endB=0,tStart=0;
+function startTimer(msR,msB){
+  tStart=Date.now();endR=tStart+msR;endB=tStart+(msB||msR);
+  var tm=document.getElementById("timer");
+  if(!tm){tm=document.createElement("div");tm.id="timer";document.getElementById("hud").appendChild(tm)}
+  clearInterval(timerI);
+  timerI=setInterval(function(){
+    var now=Date.now();
+    var rem=Math.max(0,Math.ceil(((G.mode==="ai"?Math.min(endR,endB):Math.max(endR,endB))-now)/1000));
+    tm.textContent=rem;
+    tm.classList.toggle("warn",rem<=3);
+    if(rem<=3&&rem>0)sfx("tap"); // 最后3秒滴答（呼吸红光由 CSS warn 动画承担）
+    if(now>=endR&&now>=endB){clearInterval(timerI);endRound()}
+  },100);
+}
+/* ---------- 任务一：速点同类 ---------- */
+function startTap(){
+  var cat=CATS[Math.floor(Math.random()*CATS.length)];
+  document.getElementById("halfR").querySelector(".tag").childNodes[0].textContent="红方·点"+cat.name+" ";
+  document.getElementById("halfB").querySelector(".tag").childNodes[0].textContent="蓝方·点"+cat.name+" ";
+  [["zoneR",0],["zoneB",1]].forEach(function(p){
+    var zone=document.getElementById(p[0]);zone.innerHTML="";
+    var items=shuffle(cat.items.concat(cat.fill).slice(0,9));
+    items.forEach(function(em){
+      var c=document.createElement("div");c.className="cell";c.textContent=em;
+      c.addEventListener("pointerdown",function(ev){tapHit(p[1],em,cat,c)});
+      zone.appendChild(c);
+    });
+  });
+  G._tapTarget=cat.name;G._tapEmoji=cat.items;
+}
+function tapHit(side,em,cat,cell){
+  if(!G||!G.playing)return;
+  if(G._tapEmoji.indexOf(em)>=0){
+    if(cell.classList.contains("ok"))return;
+    cell.classList.add("ok");G.score[side]++;sfx("tap");
+  }else{
+    if(cell.classList.contains("bad"))return;
+    cell.classList.add("bad");G.score[side]=Math.max(0,G.score[side]-1);sfx("bad");
+    setTimeout(function(){cell.classList.remove("bad")},400);
+  }
+  setScore(G.score[0],G.score[1]);
+}
+/* ---------- 任务二：找不同 ---------- */
+function startDiff(){
+  document.getElementById("halfR").querySelector(".tag").childNodes[0].textContent="红方·找不同 ";
+  document.getElementById("halfB").querySelector(".tag").childNodes[0].textContent="蓝方·找不同 ";
+  [["zoneR",0],["zoneB",1]].forEach(function(p){
+    spawnDiff(p[0],p[1]);
+  });
+}
+function spawnDiff(zoneId,side){
+  var zone=document.getElementById(zoneId);zone.innerHTML="";
+  var idx=Math.floor(Math.random()*9);
+  for(var i=0;i<9;i++){
+    var c=document.createElement("div");c.className="cell dd"+(i===idx?" odd2":"");
+    c.addEventListener("pointerdown",function(ev){
+      if(!G||!G.playing)return;
+      if(this.classList.contains("odd2")){this.classList.add("odd");G.score[side]++;sfx("ding");setScore(G.score[0],G.score[1]);setTimeout(function(){spawnDiff(zoneId,side)},350)}
+      else{G.score[side]=Math.max(0,G.score[side]-1);sfx("bad");setScore(G.score[0],G.score[1]);this.animate([{transform:"translateX(0)"},{transform:"translateX(-3px)"},{transform:"translateX(3px)"},{transform:"translateX(0)"}],{duration:180})}
+    });
+    zone.appendChild(c);
+  }
+}
+/* ---------- 任务三：抢点亮 ---------- */
+var flashT=null,signalOn=false,lockR=0,lockB=0;
+function startFlash(){
+  document.getElementById("halfR").querySelector(".tag").childNodes[0].textContent="红方·抢点亮 ";
+  document.getElementById("halfB").querySelector(".tag").childNodes[0].textContent="蓝方·抢点亮 ";
+  G._flashTotal=3;G._flashDone=0;G.flashWins=[0,0];signalOn=false;lockR=0;lockB=0;
+  [["zoneR",0],["zoneB",1]].forEach(function(p){
+    var zone=document.getElementById(p[0]);zone.innerHTML="";
+    var b=document.createElement("div");b.className="flashbtn";b.innerHTML=" 🖐️<br>看灯亮就拍";
+    b.addEventListener("pointerdown",function(){flashHit(p[1],b)});
+    zone.appendChild(b);
+  });
+  scheduleSignal(1500+Math.random()*2000);
+}
+function scheduleSignal(d){
+  clearTimeout(flashT);
+  flashT=setTimeout(function(){
+    signalOn=true;
+    document.getElementById("signal").classList.add("lit");sfx("ding");
+    setTimeout(function(){ // 0.8 秒后无人抢 → 作废进入下一次
+      if(signalOn){resolveSignal(-1)}
+    },800);
+  },d);
+}
+function flashHit(side,btn){
+  if(!G||!G.playing)return;
+  var now=Date.now();
+  if(side===0&&now<lockR)return;
+  if(side===1&&now<lockB)return;
+  if(!signalOn){ // 抢跑：锁 1 秒
+    if(side===0)lockR=now+1000;else lockB=now+1000;
+    btn.classList.add("lock");sfx("bad");
+    setTimeout(function(){btn.classList.remove("lock")},1000);
+    return;
+  }
+  resolveSignal(side);
+}
+function resolveSignal(winner){
+  signalOn=false;
+  document.getElementById("signal").classList.remove("lit");
+  if(winner>=0){G.flashWins[winner]++;sfx("up");confetti(document.getElementById(winner===0?"halfR":"halfB"),winner===0?"#C14A3A":"#5B8BC4")}
+  G._flashDone=(G._flashDone||0)+1;
+  document.getElementById("halfR").querySelector(".score").textContent=G.flashWins[0];
+  document.getElementById("halfB").querySelector(".score").textContent=G.flashWins[1];
+  G.score=[G.flashWins[0],G.flashWins[1]];
+  var left=3-G._flashDone;
+  if(left>0&&Date.now()<endR){scheduleSignal(1200+Math.random()*1800)}
+  else{endRound()}
+}
+/* ---------- AI ---------- */
+var aiI=null,aiSignalT=null;
+function aiPlay(){
+  if(G.mode!=="ai")return;
+  var cfg=AI_CFG[G.aiLvl]||AI_CFG[1];
+  clearInterval(aiI);
+  if(G.task.k==="tap"||G.task.k==="diff"){
+    aiI=setInterval(function(){
+      if(!G||!G.playing)return;
+      if(Math.random()<cfg.acc){
+        if(G.task.k==="tap"){
+          var cells=document.querySelectorAll("#zoneB .cell:not(.ok)");
+          var target=null;
+          for(var i=0;i<cells.length;i++){if(G._tapEmoji.indexOf(cells[i].textContent)>=0){target=cells[i];break}}
+          if(target)tapHit(1,target.textContent,G._tapTargetObject||{name:G._tapTarget,items:G._tapEmoji},target);
+        }else{
+          var odd=document.querySelector("#zoneB .cell.odd2");
+          if(odd)odd.dispatchEvent(new Event("pointerdown"));
+        }
+      }
+    },cfg.iv);
+  }else{
+    // 抢点亮：信号亮起后按反应时拍
+    var origResolve=resolveSignal;
+    aiSignalT=setInterval(function(){
+      if(!G||!G.playing){return}
+    },200);
+  }
+}
+/* 抢点亮 AI：包装 resolveSignal 前给 AI 机会 */
+var _resolveSignal=resolveSignal;
+resolveSignal=function(winner){
+  if(winner===-1&&G&&G.mode==="ai"&&G.playing&&Math.random()<(0.6+G.aiLvl*0.15)){
+    winner=1;sfx("ding"); // AI 抢到（含作废前的反应窗口）
+    confetti(document.getElementById("halfB"),"#5B8BC4");
+    G.flashWins[1]++;G._flashDone=(G._flashDone||0)+1;
+    document.getElementById("halfB").querySelector(".score").textContent=G.flashWins[1];
+    G.score=[G.flashWins[0],G.flashWins[1]];
+    signalOn=false;document.getElementById("signal").classList.remove("lit");
+    var left=3-G._flashDone;
+    if(left>0&&Date.now()<endR){scheduleSignal(1200+Math.random()*1800)}else{endRound()}
+    return;
+  }
+  _resolveSignal(winner);
+};
+/* ---------- 回合结束与胜负 ---------- */
+function endRound(){
+  clearInterval(timerI);clearTimeout(flashT);clearInterval(aiI);
+  if(!G||!G.playing)return;
+  G.playing=false;
+  var r=G.score[0],b=G.score[1];
+  if(r===b&&!G._retried){
+    G._retried=true;G.replay=G.task; // 平局同任务加赛一次
+    document.getElementById("roundMsg").textContent="平局！同任务加赛";
+    var rb=document.getElementById("roundbar");rb.classList.add("on");
+    document.getElementById("comebackBtn").style.display="none";
+    setTimeout(function(){nextRound()},1200);
+    saveState();return;
+  }
+  G._retried=false;
+  var w=r>b?0:(b>r?1:0);
+  if(r===b){w=Math.random()<0.5?0:1} // 加赛后仍平（理论不达）兜底
+  G.scores[w]++;sfx(w===0?"up":"up");
+  confetti(document.getElementById(w===0?"halfR":"halfB"),w===0?"#C14A3A":"#5B8BC4");
+  setTimeout(shakeScreen,60);
+  var pipId=w===0?("pipR"+(G.scores[0]-1)):("pipB"+(G.scores[1]-1));
+  var pip=document.getElementById(pipId);if(pip)pip.classList.add("won");
+  var name=w===0?"红方":"蓝方";
+  // 落后方翻盘卡（每局各 1 次、主动点击）
+  var loser=1-w,showCb=false;
+  if(G.scores[loser]<2&&G.scores[w]<2&&!G.comeback[loser])showCb=true;
+  var rb=document.getElementById("roundbar");
+  document.getElementById("roundMsg").textContent=name+"拿下第"+G.round+"回合 "+G.scores[0]+":"+G.scores[1];
+  document.getElementById("comebackBtn").style.display=showCb?"block":"none";
+  if(showCb){
+    var loserName=loser===0?"红方":"蓝方";
+    document.getElementById("comebackBtn").textContent="📺 "+loserName+"看广告 · 下回合 +5% 时间";
+    document.getElementById("comebackBtn").onclick=function(){
+      showAd("comeback","落后方翻盘 · 下回合时间+5%",function(){
+        G.comeback[loser]=true;G.bonus[loser]=Math.round(ROUND_MS*0.05);saveState();
+        toast(loserName+"获得翻盘补偿：下回合 +0.6 秒");
+        rb.classList.remove("on");
+        setTimeout(function(){nextRound()},300);
+      });
+    };
+    rb.classList.add("on");
+    setTimeout(function(){if(G&&!G.playing&&rb.classList.contains("on")){rb.classList.remove("on");advance()}},3000);
+  }else{
+    setTimeout(function(){advance()},1200);
+  }
+  function advance(){
+    if(G.scores[0]>=2||G.scores[1]>=2){settle()}else{nextRound()}
+  }
+}
+/* ---------- 结算 ---------- */
+var doubled=false;
+function settle(){
+  bgmStop();sfx("horn");
+  var w=G.scores[0]>=2?0:1;
+  var dur=Math.round((Date.now()-G.t0)/1000);
+  document.getElementById("settleTitle").textContent=(w===0?"红方":"蓝方")+"封王！";
+  document.getElementById("settleLine").textContent="回合 "+G.scores[0]+" : "+G.scores[1]+" · 用时 "+dur+" 秒";
+  if(G.mode==="ai"&&w===1){
+    document.getElementById("settleTitle").textContent="小宝 AI 获胜";
+  }
+  D.stars+=2;D.wins+=(G.mode==="ai"&&w===1)?0:1;
+  doubled=false;
+  document.getElementById("settleStars").textContent=D.stars;
+  document.getElementById("doubleBtn").style.display="block";
+  save();checkBadge();
+  document.getElementById("settle").classList.add("on");
+  D.saved=null;save();
+  // 插屏：平均每2局≤1次，操作中绝不弹（结算后弹）
+  D.interCount++;
+  if(D.interCount>=2){D.interCount=0;save();setTimeout(function(){showAd("interstitial","插屏广告 · 演示位",null)},800)}
+  if(G.mode==="ai")drawAiChip();
+}
+document.getElementById("doubleBtn").addEventListener("click",function(){
+  showAd("double_star","双倍星章",function(){
+    if(doubled)return;doubled=true;
+    D.stars+=2;save();checkBadge();
+    document.getElementById("settleStars").textContent=D.stars;
+    document.getElementById("doubleBtn").style.display="none";
+    toast("星章翻倍 +2");
+  });
+});
+document.getElementById("againBtn").addEventListener("click",function(){
+  document.getElementById("settle").classList.remove("on");
+  startFromGate(G?G.mode:"ai");
+});
+document.getElementById("homeBtn").addEventListener("click",function(){
+  document.getElementById("settle").classList.remove("on");
+  G=null;saveState();drawHome();showScreen("home");bgmStart();
+});
+/* ---------- 免费场次闸门 ---------- */
+function startFromGate(mode){
+  freeUsed();
+  if(D.free.n>=3){
+    showAd("continue","每日 3 场免费已用完 · 看广告续 1 场",function(){
+      D.free.n=2; // 续场后仍剩 1 场可用（本条广告续场 100% 生效）
+      save();drawHome();toast("续场成功，开打！");begin(mode);
+    });
+    return;
+  }
+  begin(mode);
+}
+function begin(mode){
+  useFree();drawHome();
+  document.getElementById("settle").classList.remove("on");
+  newGame(mode);
+  bgmStart();
+}
+/* ---------- 首页 ---------- */
+function drawAiChip(){
+  document.getElementById("aiLvlChip").textContent="AI 强度："+["易","中","难"][D.aiLvl];
+  document.getElementById("aiLvlChip").onclick=function(){
+    D.aiLvl=(D.aiLvl+1)%3;save();drawAiChip();sfx("tap");
+  };
+}
+function drawHome(){
+  freeUsed();
+  document.getElementById("freeLeft").textContent=Math.max(0,3-D.free.n)+"/3";
+  document.getElementById("starCount").textContent=D.stars;
+  document.getElementById("winCount").textContent=D.wins;
+  drawBadges();drawAiChip();
+}
+document.getElementById("goPvp").addEventListener("click",function(){sfx("tap");startFromGate("pvp")});
+document.getElementById("goAi").addEventListener("click",function(){sfx("tap");startFromGate("ai")});
+/* ---------- 随退无损：恢复上局 ---------- */
+function offerRestore(){
+  if(D.saved&&D.saved.mode){
+    document.getElementById("restore").classList.add("on");
+    document.getElementById("rYes").onclick=function(){
+      document.getElementById("restore").classList.remove("on");
+      var s=D.saved;D.saved=null;
+      newGame(s.mode);
+      G.round=s.round-1;G.scores=s.scores;G.used=s.used;G.flashWins=s.flashWins;G.comeback=s.comeback;G.bonus=s.bonus;G.aiLvl=s.aiLvl;
+      // 回填已赢回合的旗标
+      for(var i=0;i<s.scores[0];i++){var p=document.getElementById("pipR"+i);if(p)p.classList.add("won")}
+      for(var j=0;j<s.scores[1];j++){var p2=document.getElementById("pipB"+j);if(p2)p2.classList.add("won")}
+      saveState();nextRound();
+    };
+    document.getElementById("rNo").onclick=function(){
+      document.getElementById("restore").classList.remove("on");
+      D.saved=null;save();
+    };
+  }
+}
+/* ---------- 测试钩子（自测用，不影响玩法） ---------- */
+window.__duel={
+  state:function(){return G},
+  forceWin:function(side){G.score=[side===0?9:1,side===0?1:9];endRound()},
+  settleNow:function(){G.scores=[2,0];settle()},
+  info:function(){return {stars:D.stars,wins:D.wins,free:D.free.n,mute:D.mute,badges:litCount()}}
+};
+/* ---------- 启动 ---------- */
+drawHome();
+document.addEventListener("visibilitychange",function(){if(document.hidden){saveState();bgmStop()}else{if(!D.mute)bgmStart()}});
+window.addEventListener("pagehide",saveState);
+offerRestore();
+</script>
+</body>
+</html>
