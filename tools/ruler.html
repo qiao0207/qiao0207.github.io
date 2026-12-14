@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>屏幕比例尺 - 在线像素标尺与测距</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #f4f5f7; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  #toolbar {
+    position: fixed; top: 0; left: 0; right: 0; height: 48px; z-index: 50;
+    display: flex; align-items: center; gap: 8px; padding: 0 12px;
+    background: #1f2937; color: #e5e7eb; font-size: 13px; flex-wrap: nowrap; overflow-x: auto;
+  }
+  #toolbar::-webkit-scrollbar { display: none; }
+  #toolbar .grp { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+  #toolbar .sep { width: 1px; height: 22px; background: #374151; flex: none; }
+  #toolbar .grow { flex: 1; }
+  #dpiLabel { color: #93c5fd; font-variant-numeric: tabular-nums; }
+  #calState { color: #fbbf24; font-size: 12px; white-space: nowrap; }
+  #calState.ok { color: #34d399; }
+  button {
+    border: 1px solid #4b5563; background: #374151; color: #e5e7eb;
+    padding: 5px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; white-space: nowrap;
+  }
+  button:hover { background: #4b5563; }
+  button.on { background: #2563eb; border-color: #2563eb; color: #fff; }
+  button.warn { border-color: #92400e; background: #78350f; color: #fde68a; }
+  #rulerCanvas { position: fixed; z-index: 30; background: #fafafa; box-shadow: 2px 2px 8px rgba(0,0,0,.15); }
+  #rulerCanvas.h { top: 48px; left: 0; height: 56px; width: 100%; }
+  #rulerCanvas.v { top: 48px; left: 0; width: 56px; height: calc(100% - 48px); }
+  #measureCanvas { position: fixed; inset: 0; z-index: 20; display: none; }
+  #measureCanvas.on { display: block; cursor: crosshair; }
+  #readout {
+    position: fixed; z-index: 60; background: rgba(31,41,55,.92); color: #fff;
+    font-size: 12px; padding: 4px 8px; border-radius: 4px; pointer-events: none;
+    font-variant-numeric: tabular-nums; display: none; white-space: nowrap;
+  }
+  #marksPanel {
+    position: fixed; right: 12px; bottom: 12px; z-index: 55; max-width: 300px; max-height: 40vh;
+    overflow-y: auto; background: #fff; border: 1px solid #d1d5db; border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.18); padding: 10px 12px; font-size: 13px; display: none;
+  }
+  #marksPanel h3 { font-size: 13px; margin-bottom: 6px; color: #111827; }
+  #marksPanel .mk { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px dashed #e5e7eb; color: #374151; font-variant-numeric: tabular-nums; }
+  #marksPanel .mk:last-child { border-bottom: none; }
+  #marksPanel .mk button { padding: 1px 6px; font-size: 11px; border-radius: 4px; }
+  #marksPanel .mk .val { flex: 1; }
+  #hint {
+    position: fixed; left: 50%; transform: translateX(-50%); top: 56px; z-index: 55;
+    background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; border-radius: 8px;
+    padding: 8px 14px; font-size: 13px; max-width: 90vw; text-align: center;
+  }
+  #hint.hide { display: none; }
+  #footnote {
+    position: fixed; right: 8px; bottom: 4px; z-index: 40; font-size: 11px; color: #9ca3af;
+  }
+  /* 校准弹窗 */
+  #calMask {
+    position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.45);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  #calMask.show { display: flex; }
+  #calBox {
+    background: #fff; border-radius: 12px; padding: 18px 20px; width: 480px; max-width: 96vw;
+    max-height: 92vh; overflow-y: auto; font-size: 14px; color: #1f2937;
+  }
+  #calBox h2 { font-size: 17px; margin-bottom: 8px; }
+  #calBox p { line-height: 1.6; color: #4b5563; margin-bottom: 8px; }
+  #calBox .step { background: #f3f4f6; border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+  #calLineWrap { position: relative; height: 60px; margin: 6px 0; touch-action: none; }
+  #calLineWrap canvas { position: absolute; inset: 0; }
+  .calRow { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+  .calRow label { color: #374151; white-space: nowrap; }
+  .calRow input[type=number] {
+    width: 110px; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px;
+  }
+  .calRow input[type=range] { flex: 1; min-width: 140px; }
+  #calDpiEcho { color: #2563eb; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #calBox .btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+  #calBox .btns .primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+  #calBox .refObjs { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
+  #calBox .refObjs button { font-size: 12px; padding: 3px 8px; border-radius: 999px; }
+  #calBox .refObjs button.on { background: #dbeafe; border-color: #2563eb; color: #1d4ed8; }
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <div class="grp">
+    <button id="btnH" class="on">横向标尺</button>
+    <button id="btnV">纵向标尺</button>
+  </div>
+  <div class="sep"></div>
+  <div class="grp">
+    <button id="btnCal">校准</button>
+    <button id="btnResetCal" class="warn">恢复默认</button>
+  </div>
+  <div class="sep"></div>
+  <div class="grp">
+    <button id="btnMeasure">测距</button>
+    <button id="btnClear">清除标记</button>
+  </div>
+  <div class="sep"></div>
+  <div class="grp"><span>DPI：<span id="dpiLabel">96</span></span></div>
+  <div class="grow"></div>
+  <span id="calState">未校准：默认按 96DPI 估算，建议先校准</span>
+</div>
+
+<canvas id="rulerCanvas" class="h"></canvas>
+<canvas id="measureCanvas"></canvas>
+<div id="readout"></div>
+
+<div id="hint">点击任意两点测像素距离（按当前 DPI 换算厘米 / 英寸）；按 ESC 或「清除标记」撤销。标尺刻度默认按 96DPI 估算，请先点「校准」对齐实物。</div>
+
+<div id="marksPanel">
+  <h3>测量记录</h3>
+  <div id="markList"></div>
+</div>
+
+<div id="footnote"></div>
+
+<div id="calMask">
+  <div id="calBox">
+    <h2>校准：用实物对齐</h2>
+    <p>拿一张<b>银行卡</b>（ISO 标准长边 85.6mm）贴在屏幕上，拖动下面的线段（或输入像素长度）让它和卡片一样长，点「应用校准」。也可以用硬币、A4 纸等已知长度的实物。</p>
+    <div class="refObjs" id="refObjs">
+      <button data-cm="8.56" class="on">银行卡 8.56cm</button>
+      <button data-cm="2.5">1元硬币 2.5cm</button>
+      <button data-cm="29.7">A4纸长边 29.7cm</button>
+      <button data-cm="2.54">1英寸 2.54cm</button>
+    </div>
+    <div class="step">
+      <div class="calRow">
+        <label>实物长度：</label>
+        <input type="number" id="calCm" value="8.56" step="0.01" min="0.1"> cm
+      </div>
+      <div class="calRow">
+        <label>线段像素长：</label>
+        <input type="number" id="calPx" value="340" step="1" min="10"> px
+      </div>
+      <div class="calRow">
+        <label>拖动微调：</label>
+        <input type="range" id="calSlider" min="20" max="800" value="340">
+      </div>
+      <div id="calLineWrap"><canvas id="calLine"></canvas></div>
+      <p>换算结果：DPI = <span id="calDpiEcho">96</span>（1cm ≈ <span id="calPxPerCmEcho">37.8</span> px）</p>
+    </div>
+    <div class="btns">
+      <button id="calCancel">取消</button>
+      <button id="calApply" class="primary">应用校准</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 存储探测与降级 ---------- */
+  var storageOK = false;
+  try {
+    var __t = '__ruler_probe__';
+    window.localStorage.setItem(__t, '1');
+    window.localStorage.removeItem(__t);
+    storageOK = true;
+  } catch (e) { storageOK = false; }
+  var mem = {};
+  function save(k, v) { if (storageOK) { try { window.localStorage.setItem(k, String(v)); } catch (e) {} } else { mem[k] = String(v); } }
+  function load(k, d) {
+    if (storageOK) { try { var v = window.localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
+    return (k in mem) ? mem[k] : d;
+  }
+  if (!storageOK) {
+    document.getElementById('footnote').textContent = '当前浏览器无法保存设置（隐私模式），校准值仅本次会话有效';
+  }
+
+  /* ---------- 状态 ---------- */
+  var DEFAULT_PX_PER_CM = 96 / 2.54;   // CSS 标准 96DPI
+  var pxPerCm = parseFloat(load('ruler_pxPerCm', '')) || DEFAULT_PX_PER_CM;
+  var calibrated = load('ruler_calibrated', '') === '1';
+  var orientation = 'h';               // 'h' 横向 | 'v' 纵向
+  var measureOn = false;
+  var segments = [];                   // [{ax,ay,bx,by,px}]
+  var pendingPoint = null;             // 测距第一个点
+  var mousePos = null;
+
+  var dpiLabel = document.getElementById('dpiLabel');
+  var calState = document.getElementById('calState');
+  var hint = document.getElementById('hint');
+  var readout = document.getElementById('readout');
+  var rulerCv = document.getElementById('rulerCanvas');
+  var measureCv = document.getElementById('measureCanvas');
+  var marksPanel = document.getElementById('marksPanel');
+  var markList = document.getElementById('markList');
+
+  function updateCalState() {
+    dpiLabel.textContent = Math.round(pxPerCm * 2.54);
+    if (calibrated) {
+      calState.textContent = '已校准（保存于本机）';
+      calState.className = 'ok';
+    } else {
+      calState.textContent = '未校准：默认按 96DPI 估算，建议先校准';
+      calState.className = '';
+    }
+  }
+
+  /* ---------- 标尺绘制 ---------- */
+  var RULER_SIZE = 56;
+  function setupCanvas(cv, w, h) {
+    var dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    cv.style.width = w + 'px';
+    cv.style.height = h + 'px';
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return ctx;
+  }
+
+  function drawRuler() {
+    var w = window.innerWidth;
+    var h = window.innerHeight - 48;
+    var isH = orientation === 'h';
+    var cw = isH ? w : RULER_SIZE;
+    var ch = isH ? RULER_SIZE : h;
+    rulerCv.className = isH ? 'h' : 'v';
+    var ctx = setupCanvas(rulerCv, cw, ch);
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.fillStyle = '#fafafa';
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.strokeStyle = '#111827';
+    ctx.fillStyle = '#374151';
+    ctx.font = '10px system-ui, sans-serif';
+    ctx.textBaseline = 'top';
+    var pxPerIn = pxPerCm * 2.54;
+    var len = isH ? cw : ch;
+
+    function tick(pos, size, major, label, row) {
+      var x1, y1, x2, y2;
+      if (isH) {
+        x1 = x2 = pos; y1 = row * 28; y2 = y1 + size;
+      } else {
+        y1 = y2 = pos; x1 = row * 28; x2 = x1 + size;
+      }
+      ctx.beginPath();
+      ctx.moveTo(x1 + .5, y1 + .5);
+      ctx.lineTo(x2 + .5, y2 + .5);
+      ctx.lineWidth = major ? 1.4 : 1;
+      ctx.stroke();
+      if (label !== null && label !== undefined) {
+        if (isH) { ctx.fillText(label, pos + 3, row * 28 + 2); }
+        else { ctx.save(); ctx.translate(row * 28 + 2, pos + 3); ctx.rotate(-Math.PI / 2); ctx.fillText(label, 2, 0); ctx.restore(); }
+      }
+    }
+
+    /* 上半行：厘米 */
+    var row = 0;
+    var mm = pxPerCm / 10;
+    for (var p = 0; p <= len; p += 0.5) {
+      var pos = Math.round(p);
+      var nmm = Math.round(pos / mm);
+      if (nmm % 10 === 0) tick(pos, 16, true, String(nmm / 10), row);
+      else if (nmm % 5 === 0) tick(pos, 11, false, null, row);
+      else tick(pos, 7, false, null, row);
+      if (pos / mm > len / mm + 1) break;
+    }
+    /* 下半行：英寸 */
+    row = 1;
+    var sixteenth = pxPerIn / 16;
+    for (var q = 0; q <= len; q += Math.max(sixteenth, 2)) {
+      var pos2 = Math.round(q);
+      var n16 = Math.round(pos2 / sixteenth);
+      if (n16 % 16 === 0) tick(pos2, 16, true, String(n16 / 16) + '"', row);
+      else if (n16 % 4 === 0) tick(pos2, 11, false, null, row);
+      else tick(pos2, 7, false, null, row);
+      if (pos2 / sixteenth > len / sixteenth + 1) break;
+    }
+    /* 分隔线 */
+    ctx.strokeStyle = '#d1d5db';
+    ctx.beginPath();
+    if (isH) { ctx.moveTo(0, 28.5); ctx.lineTo(cw, 28.5); }
+    else { ctx.moveTo(28.5, 0); ctx.lineTo(28.5, ch); }
+    ctx.stroke();
+  }
+
+  /* ---------- 测距层 ---------- */
+  function drawMeasure() {
+    var w = window.innerWidth, h = window.innerHeight;
+    var ctx = setupCanvas(measureCv, w, h);
+    ctx.clearRect(0, 0, w, h);
+    if (!measureOn) return;
+    var pxPerIn = pxPerCm * 2.54;
+    ctx.font = '12px system-ui, sans-serif';
+    segments.forEach(function (s, i) {
+      ctx.strokeStyle = '#e11d48';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(s.ax, s.ay);
+      ctx.lineTo(s.bx, s.by);
+      ctx.stroke();
+      [[s.ax, s.ay], [s.bx, s.by]].forEach(function (pt) {
+        ctx.fillStyle = '#e11d48';
+        ctx.beginPath();
+        ctx.arc(pt[0], pt[1], 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(pt[0], pt[1], 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      var mx = (s.ax + s.bx) / 2, my = (s.ay + s.by) / 2;
+      var cm = s.px / pxPerCm, inch = s.px / pxPerIn;
+      var txt = (i + 1) + ': ' + s.px + 'px = ' + cm.toFixed(2) + 'cm = ' + inch.toFixed(2) + 'in';
+      var tw = ctx.measureText(txt).width;
+      ctx.fillStyle = 'rgba(31,41,55,.92)';
+      ctx.fillRect(mx - tw / 2 - 6, my - 22, tw + 12, 18);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(txt, mx - tw / 2, my - 17);
+    });
+    if (pendingPoint) {
+      ctx.strokeStyle = '#e11d48';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pendingPoint.x, pendingPoint.y);
+      if (mousePos) ctx.lineTo(mousePos.x, mousePos.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#e11d48';
+      ctx.beginPath();
+      ctx.arc(pendingPoint.x, pendingPoint.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function renderMarks() {
+    if (!segments.length && !pendingPoint) { marksPanel.style.display = 'none'; return; }
+    marksPanel.style.display = 'block';
+    markList.innerHTML = '';
+    var pxPerIn = pxPerCm * 2.54;
+    segments.forEach(function (s, i) {
+      var row = document.createElement('div');
+      row.className = 'mk';
+      var val = document.createElement('span');
+      val.className = 'val';
+      val.textContent = (i + 1) + ') ' + s.px + 'px / ' + (s.px / pxPerCm).toFixed(2) + 'cm / ' + (s.px / pxPerIn).toFixed(2) + 'in';
+      var del = document.createElement('button');
+      del.textContent = '删除';
+      del.addEventListener('click', function () {
+        segments.splice(i, 1);
+        renderMarks(); drawMeasure();
+      });
+      row.appendChild(val); row.appendChild(del);
+      markList.appendChild(row);
+    });
+    if (pendingPoint) {
+      var row2 = document.createElement('div');
+      row2.className = 'mk';
+      row2.innerHTML = '<span class="val" style="color:#e11d48">…请点第二个点（ESC 取消）</span>';
+      markList.appendChild(row2);
+    }
+  }
+
+  function clearAll() {
+    segments = [];
+    pendingPoint = null;
+    renderMarks(); drawMeasure();
+  }
+
+  measureCv.addEventListener('click', function (ev) {
+    var x = ev.clientX, y = ev.clientY;
+    if (!pendingPoint) {
+      pendingPoint = { x: x, y: y };
+    } else {
+      var dx = x - pendingPoint.x, dy = y - pendingPoint.y;
+      var px = Math.round(Math.sqrt(dx * dx + dy * dy));
+      segments.push({ ax: pendingPoint.x, ay: pendingPoint.y, bx: x, by: y, px: px });
+      pendingPoint = null;
+    }
+    renderMarks(); drawMeasure();
+  });
+
+  document.addEventListener('mousemove', function (ev) {
+    mousePos = { x: ev.clientX, y: ev.clientY };
+    if (measureOn && pendingPoint) drawMeasure();
+    readout.style.display = 'block';
+    readout.style.left = (ev.clientX + 14) + 'px';
+    readout.style.top = (ev.clientY + 14) + 'px';
+    var pxPerIn = pxPerCm * 2.54;
+    readout.textContent = mousePos.x + ', ' + mousePos.y + ' px ｜ ' +
+      (mousePos.x / pxPerCm).toFixed(1) + ', ' + (mousePos.y / pxPerCm).toFixed(1) + ' cm';
+  });
+  document.addEventListener('mouseleave', function () { mousePos = null; readout.style.display = 'none'; });
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') {
+      if (pendingPoint) { pendingPoint = null; renderMarks(); drawMeasure(); }
+      else if (calMask.classList.contains('show')) { closeCal(); }
+    }
+  });
+
+  /* ---------- 工具栏事件 ---------- */
+  var btnH = document.getElementById('btnH');
+  var btnV = document.getElementById('btnV');
+  var btnCal = document.getElementById('btnCal');
+  var btnResetCal = document.getElementById('btnResetCal');
+  var btnMeasure = document.getElementById('btnMeasure');
+  var btnClear = document.getElementById('btnClear');
+
+  function setOrientation(o) {
+    orientation = o;
+    btnH.classList.toggle('on', o === 'h');
+    btnV.classList.toggle('on', o === 'v');
+    drawRuler();
+  }
+  btnH.addEventListener('click', function () { setOrientation('h'); });
+  btnV.addEventListener('click', function () { setOrientation('v'); });
+
+  btnMeasure.addEventListener('click', function () {
+    measureOn = !measureOn;
+    btnMeasure.classList.toggle('on', measureOn);
+    measureCv.classList.toggle('on', measureOn);
+    hint.classList.toggle('hide', measureOn);
+    pendingPoint = null;
+    if (!measureOn) { readout.style.display = 'none'; }
+    drawMeasure(); renderMarks();
+  });
+  btnClear.addEventListener('click', clearAll);
+  btnResetCal.addEventListener('click', function () {
+    pxPerCm = DEFAULT_PX_PER_CM;
+    calibrated = false;
+    save('ruler_pxPerCm', ''); save('ruler_calibrated', '');
+    updateCalState(); drawRuler(); drawMeasure(); renderMarks();
+  });
+
+  /* ---------- 校准弹窗 ---------- */
+  var calMask = document.getElementById('calMask');
+  var calCm = document.getElementById('calCm');
+  var calPx = document.getElementById('calPx');
+  var calSlider = document.getElementById('calSlider');
+  var calLine = document.getElementById('calLine');
+  var calDpiEcho = document.getElementById('calDpiEcho');
+  var calPxPerCmEcho = document.getElementById('calPxPerCmEcho');
+  var refObjs = document.getElementById('refObjs');
+  var calInitPx = null;
+
+  function drawCalLine() {
+    var wrap = document.getElementById('calLineWrap');
+    var w = wrap.clientWidth, h = wrap.clientHeight;
+    var ctx = setupCanvas(calLine, w, h);
+    ctx.clearRect(0, 0, w, h);
+    var px = parseInt(calPx.value, 10) || 0;
+    var y = h / 2;
+    ctx.strokeStyle = '#e11d48';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(10, y);
+    ctx.lineTo(10 + px, y);
+    ctx.stroke();
+    ctx.fillStyle = '#e11d48';
+    ctx.beginPath(); ctx.arc(10, y, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(10 + px, y, 5, 0, Math.PI * 2); ctx.fill();
+    var end = 10 + px;
+    if (end > w) { /* 线段超出可视区，压缩回 */ }
+  }
+
+  function echoDpi() {
+    var cm = parseFloat(calCm.value);
+    var px = parseInt(calPx.value, 10);
+    if (cm > 0 && px > 0) {
+      var dpi = px / cm * 2.54;
+      calDpiEcho.textContent = dpi.toFixed(1);
+      calPxPerCmEcho.textContent = (px / cm).toFixed(2);
+    }
+  }
+
+  calPx.addEventListener('input', function () {
+    calSlider.value = calPx.value;
+    drawCalLine(); echoDpi();
+  });
+  calSlider.addEventListener('input', function () {
+    calPx.value = calSlider.value;
+    drawCalLine(); echoDpi();
+  });
+  calCm.addEventListener('input', echoDpi);
+
+  /* 校准线拖拽（鼠标 + 触摸） */
+  function calDragStart(ev) {
+    var wrap = document.getElementById('calLineWrap');
+    var rect = calLine.getBoundingClientRect();
+    var startX = (ev.touches ? ev.touches[0].clientX : ev.clientX) - rect.left;
+    var startPx = parseInt(calPx.value, 10) || 0;
+    var basePx = startX - 10;
+    function move(ev2) {
+      var cur = (ev2.touches ? ev2.touches[0].clientX : ev2.clientX) - rect.left;
+      var np = Math.max(20, Math.min(800, Math.round(startPx + (cur - startX))));
+      calPx.value = np; calSlider.value = np;
+      drawCalLine(); echoDpi();
+      ev2.preventDefault();
+    }
+    function up() {
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', up);
+      calLine.removeEventListener('touchmove', move);
+      calLine.removeEventListener('touchend', up);
+    }
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+    calLine.addEventListener('touchmove', move, { passive: false });
+    calLine.addEventListener('touchend', up);
+    ev.preventDefault();
+  }
+  calLine.addEventListener('mousedown', calDragStart);
+  calLine.addEventListener('touchstart', calDragStart, { passive: false });
+
+  refObjs.addEventListener('click', function (ev) {
+    var b = ev.target.closest('button');
+    if (!b) return;
+    Array.prototype.forEach.call(refObjs.children, function (x) { x.classList.remove('on'); });
+    b.classList.add('on');
+    calCm.value = b.getAttribute('data-cm');
+    echoDpi();
+  });
+
+  function openCal() {
+    calMask.classList.add('show');
+    if (calInitPx === null) calInitPx = parseInt(calPx.value, 10);
+    drawCalLine(); echoDpi();
+  }
+  function closeCal() { calMask.classList.remove('show'); }
+  btnCal.addEventListener('click', openCal);
+  document.getElementById('calCancel').addEventListener('click', closeCal);
+  document.getElementById('calApply').addEventListener('click', function () {
+    var cm = parseFloat(calCm.value);
+    var px = parseInt(calPx.value, 10);
+    if (!(cm > 0) || !(px > 0)) return;
+    pxPerCm = px / cm;
+    calibrated = true;
+    save('ruler_pxPerCm', pxPerCm);
+    save('ruler_calibrated', '1');
+    updateCalState(); drawRuler(); drawMeasure(); renderMarks();
+    closeCal();
+  });
+
+  /* ---------- 初始化 ---------- */
+  var resizeTimer = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { drawRuler(); drawMeasure(); if (calMask.classList.contains('show')) drawCalLine(); }, 120);
+  });
+  calMask.addEventListener('click', function (ev) { if (ev.target === calMask) closeCal(); });
+
+  updateCalState();
+  setOrientation('h');
+  drawRuler();
+  drawMeasure();
+})();
+</script>
+</body>
+</html>
