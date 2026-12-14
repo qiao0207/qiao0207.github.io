@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>一跳冲天</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233DD6C3'/%3E%3Ccircle cx='16' cy='19' r='8' fill='%23FFB13D'/%3E%3C/svg%3E">
+<style>
+:root{
+  --c-bg:#1F2430; --c-panel:#2E3646; --c-main:#FFB13D; --c-red:#FF5A5F;
+  --c-teal:#3DD6C3; --c-text:#F6F6F4; --c-dim:#8A93A5; --c-cell:#3A4356;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--c-bg);font-family:"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--c-text);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#wrap{width:100%;max-width:420px;height:100%;max-height:720px;margin:0 auto;position:relative;
+  display:flex;flex-direction:column;padding:0 14px}
+#top{display:flex;align-items:center;justify-content:space-between;padding:10px 0 6px}
+#logo{font-size:20px;font-weight:800;color:var(--c-teal);letter-spacing:1px}
+#scores{display:flex;gap:8px}
+.scorebox{background:var(--c-panel);border-radius:10px;padding:5px 12px;text-align:center;min-width:64px}
+.scorebox .lb{font-size:10px;color:var(--c-dim)}
+.scorebox .vl{font-size:17px;font-weight:800;color:var(--c-text)}
+#muteBtn{background:var(--c-panel);border:none;border-radius:10px;color:var(--c-text);
+  font-size:13px;padding:7px 10px;cursor:pointer}
+#timerRow{display:flex;align-items:center;gap:8px;padding:4px 0 10px}
+#timeBar{flex:1;height:10px;background:var(--c-cell);border-radius:6px;overflow:hidden}
+#timeFill{height:100%;width:100%;background:var(--c-teal);border-radius:6px;transition:width .3s linear}
+#timeTxt{font-size:14px;font-weight:700;color:var(--c-main);min-width:44px;text-align:right}
+#comboTag{font-size:12px;font-weight:800;color:var(--c-red);min-width:64px;text-align:left;opacity:0;transition:opacity .2s}
+#stage{position:relative;flex:1;display:flex;align-items:center}
+#board{position:relative;width:100%;height:100%;max-height:520px}
+canvas{width:100%;height:100%;display:block;border-radius:14px;background:var(--c-bg)}
+.ov{position:absolute;inset:0;background:rgba(31,36,48,.92);display:none;
+  flex-direction:column;align-items:center;justify-content:center;border-radius:14px;z-index:10;text-align:center}
+.ov.show{display:flex}
+.ov h2{font-size:30px;font-weight:800;margin-bottom:8px}
+.ov .sub{font-size:14px;color:var(--c-dim);margin-bottom:18px;padding:0 20px;line-height:1.6}
+.ov .big{font-size:44px;font-weight:800;color:var(--c-main);margin-bottom:4px}
+.ov .cmp{font-size:13px;color:var(--c-dim);margin-bottom:20px}
+.btn{display:block;width:200px;margin:7px auto;border:none;border-radius:12px;
+  padding:12px 0;font-size:15px;font-weight:700;cursor:pointer;color:var(--c-text);
+  background:var(--c-cell)}
+.btn.main{background:var(--c-main);color:var(--c-bg)}
+.btn.ad{background:var(--c-teal);color:var(--c-bg)}
+.adTag{display:inline-block;background:var(--c-red);color:var(--c-text);font-size:10px;
+  border-radius:4px;padding:1px 5px;margin-right:5px;vertical-align:middle}
+#hint{text-align:center;font-size:12px;color:var(--c-dim);padding:10px 0 12px;margin-top:auto}
+#adMask{position:absolute;inset:0;background:rgba(0,0,0,.94);z-index:99;display:none;
+  flex-direction:column;align-items:center;justify-content:center}
+#adMask.show{display:flex}
+#adMask h3{font-size:18px;margin-bottom:10px}
+#adMask p{font-size:13px;color:var(--c-dim);margin-bottom:24px}
+#adMask .fake{width:220px;height:120px;background:var(--c-panel);border-radius:12px;
+  display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--c-main);font-weight:800}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="top">
+    <div id="logo">一跳冲天</div>
+    <div id="scores">
+      <div class="scorebox"><div class="lb">得分</div><div class="vl" id="score">0</div></div>
+      <div class="scorebox"><div class="lb">最佳</div><div class="vl" id="best">0</div></div>
+      <button id="muteBtn" aria-label="静音开关">音效开</button>
+    </div>
+  </div>
+  <div id="timerRow">
+    <div id="timeBar"><div id="timeFill"></div></div>
+    <div id="timeTxt">60秒</div>
+    <div id="comboTag">完美连击x2</div>
+  </div>
+  <div id="stage">
+    <div id="board">
+      <canvas id="cv" width="392" height="520"></canvas>
+      <div class="ov" id="ovStart">
+        <h2>一跳冲天</h2>
+        <p class="sub">按住蓄力，松开起跳。落在平台得分，落正中心是完美连击，60 秒冲上天</p>
+        <button class="btn main" id="btnStart">开始游戏</button>
+      </div>
+      <div class="ov" id="ovEnd">
+        <h2 id="endTitle">时间到！</h2>
+        <div class="big" id="endScore">0</div>
+        <p class="cmp" id="endCmp">最佳 0</p>
+        <button class="btn ad" id="btnRevive"><span class="adTag">视频</span>复活 +30 秒</button>
+        <button class="btn ad" id="btnDouble"><span class="adTag">视频</span>本局得分 ×2</button>
+        <button class="btn main" id="btnAgain">再来一局</button>
+      </div>
+      <div id="adMask">
+        <h3>激励视频</h3>
+        <div class="fake">广告占位演示</div>
+        <p id="adCountdown">3</p>
+      </div>
+    </div>
+  </div>
+  <div id="hint">按住屏幕蓄力，松手起跳；落平台边缘得 1 分，正中心完美 +2 分</div>
+</div>
+<script>
+"use strict";
+/* ===== 音频（首点才响） ===== */
+var muted=false,actx=null,bgmNodes=null;
+function ensureAudio(){if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){actx=null;}}
+  if(actx&&actx.state==="suspended"){actx.resume();}}
+function tone(f,dur,type,vol,when){if(muted||!actx)return;try{
+  var o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime+(when||0);
+  o.type=type||"sine";o.frequency.setValueAtTime(f,t);
+  g.gain.setValueAtTime(vol||.18,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+dur+.02);}catch(e){}}
+/* 五类音效：蓄力 / 起跳 / 落地(普通+完美) / 掉落 / 按钮 */
+function sCharge(){tone(220,.06,"triangle",.07);}
+function sJump(p){tone(300+p*260,.12,"triangle",.14);}
+function sLand(){tone(200,.08,"sine",.14);tone(260,.06,"sine",.08,.05);}
+function sPerfect(){tone(523,.08,"square",.10);tone(659,.08,"square",.10,.06);tone(784,.14,"square",.12,.12);}
+function sFall(){tone(330,.14,"sawtooth",.12);tone(220,.18,"sawtooth",.10,.12);tone(147,.3,"sawtooth",.10,.26);}
+function sBtn(){tone(660,.06,"sine",.12);}
+function startBGM(){if(bgmNodes||muted||!actx)return;try{
+  var o=actx.createOscillator(),g=actx.createGain();
+  o.type="triangle";g.gain.value=.032;
+  var seq=[174,208,233,208],i=0;
+  o.frequency.setValueAtTime(seq[0],actx.currentTime);
+  var iv=setInterval(function(){if(muted)return;i=(i+1)%seq.length;
+    o.frequency.setTargetAtTime(seq[i],actx.currentTime,.04);},500);
+  o.connect(g);g.connect(actx.destination);o.start();
+  bgmNodes={o:o,iv:iv};}catch(e){}}
+function stopBGM(){if(bgmNodes){try{clearInterval(bgmNodes.iv);bgmNodes.o.stop();}catch(e){}bgmNodes=null;}}
+var muteBtn=document.getElementById("muteBtn");
+function renderMute(){muteBtn.textContent=muted?"音效关":"音效开";}
+muteBtn.addEventListener("click",function(e){e.stopPropagation();muted=!muted;renderMute();
+  if(muted){stopBGM();}else{ensureAudio();if(playing)startBGM();}sBtn();});
+
+/* ===== 游戏核心 ===== */
+var cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+var W=cv.width,H=cv.height,GROUND=H-90,PLAYER_SX=110;
+var GAME_TIME=60,timeLeft=GAME_TIME,timer=null;
+var playing=false,state="idle",power=0,charging=false,chargingUp=true;
+var plats=[],camX=0,player=null,combo=0,perfectStreak=0;
+var score=0,best=0,revived=false,doubled=false,firstInputDone=false;
+var scoreEl=document.getElementById("score"),bestEl=document.getElementById("best");
+var timeFill=document.getElementById("timeFill"),timeTxt=document.getElementById("timeTxt"),comboTag=document.getElementById("comboTag");
+try{best=parseInt(localStorage.getItem("jtnzbest")||"0",10)||0;}catch(e){best=0;}
+bestEl.textContent=best;
+var PAL={bg:"#1F2430",panel:"#2E3646",main:"#FFB13D",red:"#FF5A5F",teal:"#3DD6C3",text:"#F6F6F4",dim:"#8A93A5",cell:"#3A4356"};
+
+function newPlat(x,w){return{x:x,w:w};}
+function resetWorld(){
+  plats=[];var p0=newPlat(20,90);plats.push(p0);
+  var x=p0.x+p0.w+120;plats.push(newPlat(x,80));plats.push(newPlat(x+80+140,70));
+  camX=0;player={x:60,w:16,vy:0,vx:0,y:GROUND,air:false,onPlat:p0,from:0,to:1};
+  combo=0;perfectStreak=0;power=0;charging=false;}
+/* 平台生成：间距 110-230，宽 46-110 */
+function genNext(){var last=plats[plats.length-1];
+  var gap=110+Math.random()*120;var w=46+Math.random()*64;
+  plats.push(newPlat(last.x+last.w+gap,w));
+  if(plats.length>10)plats.shift();}
+function jump(){var p=player;
+  p.air=true;p.vy=-8.2-power*3.4;p.vx=3.0+power*6.8;
+  p.jumpFromPlat=p.onPlat;sJump(power);charging=false;}
+function landOn(plat,exactCenter){
+  player.air=false;player.y=GROUND;player.vy=0;player.vx=0;
+  var last=plats[plats.length-1];
+  if(plat===last){genNext();}
+  /* 相机推进：让新平台进入视野，玩家对准下一跳 */
+  player.onPlat=plat;
+  var center=plat.x+plat.w/2;
+  player.x=center-player.w/2;
+  if(exactCenter){perfectStreak++;combo=Math.min(5,perfectStreak);
+    var pts=2*(combo>=2?2:1);score+=pts;sPerfect();
+    comboTag.style.opacity=1;comboTag.textContent="完美连击x"+(combo>=2?2:1);
+    clearTimeout(comboTag._t);comboTag._t=setTimeout(function(){comboTag.style.opacity=0;},700);}
+  else{perfectStreak=0;combo=0;score+=1;sLand();}
+  scoreEl.textContent=score;}
+function die(){state="dead";sFall();stopBGM();
+  setTimeout(function(){endGame(false);},500);}
+function tickPhysics(){
+  if(state!=="playing")return;
+  var p=player;
+  if(charging){power+=chargingUp?0.016:-0.016;
+    if(power>=1){power=1;chargingUp=false;}if(power<=0){power=0;chargingUp=true;}
+    if(Math.random()<0.15)sCharge();}
+  if(p.air){
+    p.vy+=0.34;p.x+=p.vx;p.y+=p.vy;
+    if(p.vy>0&&p.y>=GROUND){
+      /* 落点判定：找覆盖 p.x 的平台 */
+      var landed=null;
+      for(var i=0;i<plats.length;i++){var pl=plats[i];
+        if(p.x+18>pl.x&&p.x-2<pl.x+pl.w){landed=pl;break;}}
+      if(landed){
+        var cx=landed.x+landed.w/2;
+        var near=Math.abs((p.x+8)-cx)<=Math.max(10,landed.w*0.18);
+        landOn(landed,near);
+      }else{die();return;}
+    }
+    if(p.x+18<plats[0].x-30){die();return;}
+  }
+  /* 相机缓动：玩家保持屏幕 x=PLAYER_SX */
+  var targetCam=p.x-PLAYER_SX+8;
+  if(targetCam<0)targetCam=0;
+  camX+=(targetCam-camX)*0.12;}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle=PAL.bg;ctx.fillRect(0,0,W,H);
+  /* 远景装饰点 */
+  ctx.fillStyle=PAL.panel;
+  for(var i=0;i<14;i++){var sx2=(i*173-camX*0.25)%(W+60);if(sx2<0)sx2+=W+60;
+    ctx.beginPath();ctx.arc(sx2,60+(i%5)*36,2.2,0,7);ctx.fill();}
+  /* 平台（世界坐标→屏幕） */
+  for(var j=0;j<plats.length;j++){var pl=plats[j];
+    var x=pl.x-camX;if(x+pl.w<0||x>W)continue;
+    ctx.fillStyle=PAL.cell;
+    ctx.fillRect(x,GROUND,pl.w,52);
+    ctx.fillStyle=PAL.teal;
+    ctx.fillRect(x,GROUND,pl.w,5);
+    /* 中心标记 */
+    ctx.fillStyle=PAL.red;
+    ctx.fillRect(x+pl.w/2-3,GROUND,6,8);}
+  /* 玩家（球） */
+  if(player){
+    var px=player.x-camX,py=player.y;
+    ctx.fillStyle=PAL.main;
+    ctx.beginPath();ctx.arc(px+8,py-14,13,0,7);ctx.fill();
+    /* 蓄力时压扁 */
+    if(charging){ctx.fillStyle=PAL.main;
+      ctx.beginPath();ctx.ellipse(px+8,py-8,13+power*5,11-power*3,0,0,7);ctx.fill();}
+  }
+  /* 蓄力条 */
+  if(charging||power>0&&state==="playing"){
+    ctx.fillStyle=PAL.cell;ctx.fillRect(PLAYER_SX-40-camX*0+30,GROUND-160,90,10);
+    ctx.fillStyle=power>0.75?PAL.red:PAL.teal;
+    ctx.fillRect(PLAYER_SX-40+30,GROUND-160,90*power,10);
+    ctx.strokeStyle=PAL.dim;ctx.lineWidth=1;ctx.strokeRect(PLAYER_SX-40+30,GROUND-160,90,10);}
+  /* 分数飘字 */
+  for(var k=0;k<floats.length;k++){var f=floats[k];
+    ctx.globalAlpha=f.life;ctx.fillStyle=PAL.teal;
+    ctx.font="bold 20px sans-serif";ctx.fillText("+"+f.v,f.x-camX,f.y);
+    ctx.globalAlpha=1;f.life-=0.02;f.y-=0.7;}
+  floats=floats.filter(function(f){return f.life>0;});
+  /* 完美提示 */
+  if(state==="playing"&&perfectStreak>=2){
+    ctx.fillStyle=PAL.red;ctx.font="bold 16px sans-serif";
+    ctx.fillText("完美 x"+perfectStreak,W-110,40);}
+}
+var floats=[];
+function addFloat(v,x){floats.push({v:v,x:x,y:GROUND-50,life:1});}
+var origLand=landOn;
+landOn=function(plat,exactCenter){var s0=score;
+  origLand(plat,exactCenter);
+  if(score>s0)addFloat(score-s0,player.x+8);};
+function loop(){tickPhysics();draw();requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+/* 计时 */
+function tick(){timeLeft--;if(timeLeft<0)timeLeft=0;
+  timeFill.style.width=(timeLeft/GAME_TIME*100)+"%";
+  timeTxt.textContent=timeLeft+"秒";
+  if(timeLeft<=5)timeFill.style.background=PAL.red;
+  if(timeLeft<=0){state="timeup";endGame(true);}}
+function startGame(){resetWorld();score=0;revived=false;doubled=false;timeLeft=GAME_TIME;
+  timeFill.style.width="100%";timeFill.style.background=PAL.teal;timeTxt.textContent=GAME_TIME+"秒";
+  scoreEl.textContent=0;playing=true;state="playing";floats=[];
+  document.getElementById("ovStart").classList.remove("show");
+  document.getElementById("ovEnd").classList.remove("show");
+  clearInterval(timer);timer=setInterval(tick,1000);}
+function endGame(byTime){if(!playing)return;playing=false;state="idle";clearInterval(timer);stopBGM();
+  if(score>best){best=score;try{localStorage.setItem("jtnzbest",String(best));}catch(e){}bestEl.textContent=best;}
+  document.getElementById("endTitle").textContent=byTime?"时间到！":"掉下去了！";
+  document.getElementById("endScore").textContent=score+(doubled?"(已×2)":"");
+  document.getElementById("endCmp").textContent=score>=best&&score>0?"新纪录！":"最佳 "+best;
+  document.getElementById("btnRevive").style.display=(byTime&&!revived)?"block":"none";
+  document.getElementById("btnDouble").style.display=(score>0&&!doubled)?"block":"none";
+  document.getElementById("ovEnd").classList.add("show");}
+/* 激励视频假层 */
+var adMask=document.getElementById("adMask"),adCd=document.getElementById("adCountdown");
+function showAd(cb){adMask.classList.add("show");var n=3;adCd.textContent=n;
+  var iv=setInterval(function(){n--;if(n<=0){clearInterval(iv);adMask.classList.remove("show");cb();}else adCd.textContent=n;},800);}
+document.getElementById("btnRevive").addEventListener("click",function(e){e.stopPropagation();sBtn();
+  showAd(function(){revived=true;timeLeft=30;playing=true;state="playing";
+    timeFill.style.width=(30/GAME_TIME*100)+"%";timeFill.style.background=PAL.teal;
+    timeTxt.textContent="30秒";document.getElementById("ovEnd").classList.remove("show");
+    resetWorld();clearInterval(timer);timer=setInterval(tick,1000);startBGM();});});
+document.getElementById("btnDouble").addEventListener("click",function(e){e.stopPropagation();sBtn();
+  showAd(function(){doubled=true;score=score*2;scoreEl.textContent=score;
+    if(score>best){best=score;try{localStorage.setItem("jtnzbest",String(best));}catch(e){}bestEl.textContent=best;}
+    document.getElementById("endScore").textContent=score+"(已×2)";
+    document.getElementById("btnDouble").style.display="none";});});
+document.getElementById("btnAgain").addEventListener("click",function(e){e.stopPropagation();sBtn();ensureAudio();startBGM();startGame();});
+document.getElementById("btnStart").addEventListener("click",function(e){e.stopPropagation();sBtn();ensureAudio();startBGM();startGame();});
+/* 输入：按住蓄力松开起跳 */
+function beginCharge(){ensureAudio();
+  if(!firstInputDone){firstInputDone=true;if(playing)startBGM();}
+  if(state==="playing"&&!player.air){charging=true;chargingUp=true;power=0;}}
+function endCharge(){if(charging&&state==="playing"&&!player.air){jump();power=0;}}
+document.getElementById("board").addEventListener("pointerdown",function(e){
+  if(e.target.closest(".ov")||e.target.closest("#adMask")||e.target.id==="muteBtn")return;
+  e.preventDefault();beginCharge();},{passive:false});
+document.addEventListener("pointerup",function(){endCharge();},{passive:true});
+document.addEventListener("keydown",function(e){
+  if(e.code==="Space"||e.code==="ArrowUp"){e.preventDefault();
+    if(!e.repeat)beginCharge();}});
+document.addEventListener("keyup",function(e){
+  if(e.code==="Space"||e.code==="ArrowUp")endCharge();});
+/* 调试钩子 */
+window.__g={snap:function(){return{score:score,time:timeLeft,playing:playing,state:state,
+  plats:plats.length,air:player?player.air:false,perfect:perfectStreak};},
+  setPower:function(v){power=v;},jump:function(){if(state==="playing"&&!player.air)jump();},
+  aimPower:function(){var i0=plats.indexOf(player.onPlat);var next=plats[i0+1];
+    if(!next)return 0.5;
+    var target=(next.x+next.w/2)-(player.x+8);
+    for(var q=0;q<=1.001;q+=0.01){var d=(3+6.8*q)*(48.2+20*q);if(d>=target)return Math.min(1,q);}
+    return 1;},
+
+  forceLand:function(){player.vy=1;player.y=GROUND;},
+  stats:function(){return{score:score,best:best};}};
+renderMute();
+document.getElementById("ovStart").classList.add("show");
+</script>
+</body>
+</html>
