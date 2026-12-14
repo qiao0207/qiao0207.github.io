@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>随机密码生成器 — 纯本地</title>
+<style>
+:root{
+  --bg:#0d1220; --card:#151b2e; --card2:#1b2340; --line:#2a3554;
+  --tx:#e8ecf6; --sub:#8e9ab8; --acc:#5b8cff; --acc2:#7c5bff;
+  --ok:#34c98e; --warn:#f5a623; --bad:#ff5d6c; --mono:'SF Mono','Cascadia Code',Consolas,'Courier New',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:32px 16px 48px}
+.wrap{width:100%;max-width:680px}
+.badge{display:inline-flex;align-items:center;gap:6px;background:rgba(52,201,142,.12);border:1px solid rgba(52,201,142,.35);color:var(--ok);font-size:12px;padding:5px 12px;border-radius:99px;margin-bottom:14px}
+h1{font-size:24px;margin-bottom:4px}
+.hint{color:var(--sub);font-size:13px;margin-bottom:22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.label{font-size:14px;color:var(--tx);font-weight:600}
+.len-num{font-family:var(--mono);font-size:20px;color:var(--acc);min-width:52px;text-align:right;font-weight:700}
+input[type=range]{width:100%;margin:14px 0 4px;-webkit-appearance:none;appearance:none;height:6px;border-radius:3px;background:var(--line);outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));border:3px solid var(--card);box-shadow:0 0 0 1px var(--acc);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));border:3px solid var(--card);box-shadow:0 0 0 1px var(--acc);cursor:pointer}
+.marks{display:flex;justify-content:space-between;color:var(--sub);font-size:11px;font-family:var(--mono)}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:16px}
+.opt{display:flex;align-items:center;gap:9px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;cursor:pointer;user-select:none;transition:border-color .15s}
+.opt:hover{border-color:var(--acc)}
+.opt input{display:none}
+.box{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--sub);flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.opt.on .box{background:var(--acc);border-color:var(--acc)}
+.opt.on .box::after{content:'✓';font-size:12px;color:#fff;font-weight:700}
+.opt .t{font-size:13px}
+.opt .s{font-size:11px;color:var(--sub);font-family:var(--mono)}
+.strength{margin-top:16px}
+.st-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.st-name{font-size:13px;font-weight:700}
+.st-bits{font-size:12px;color:var(--sub);font-family:var(--mono)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:4px;transition:width .25s,background .25s;background:var(--bad)}
+.qty{display:flex;gap:8px;align-items:center;margin-bottom:14px}
+.qty .label{margin-right:4px}
+.seg{display:flex;background:var(--card2);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{background:none;border:none;color:var(--sub);font-size:13px;padding:8px 18px;cursor:pointer;font-family:inherit}
+.seg button.on{background:var(--acc);color:#fff;font-weight:600}
+.gen-btn{width:100%;padding:15px;border:none;border-radius:12px;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--acc),var(--acc2));cursor:pointer;font-family:inherit;transition:opacity .15s}
+.gen-btn:disabled{opacity:.4;cursor:not-allowed}
+.gen-btn:not(:disabled):hover{opacity:.92}
+.err{color:var(--bad);font-size:13px;margin-top:10px;display:none}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 14px}
+.item .pw{flex:1;font-family:var(--mono);font-size:15px;word-break:break-all;line-height:1.45;color:var(--tx)}
+.item .tag{flex-shrink:0;font-size:11px;padding:3px 8px;border-radius:99px;font-weight:600}
+.copy{flex-shrink:0;background:var(--card2);border:1px solid var(--line);color:var(--acc);font-size:13px;padding:8px 14px;border-radius:9px;cursor:pointer;font-family:inherit;transition:all .15s;white-space:nowrap}
+.copy:hover{border-color:var(--acc)}
+.copy.ok{color:var(--ok);border-color:var(--ok)}
+.foot{color:var(--sub);font-size:12px;text-align:center;margin-top:18px;line-height:1.7}
+@media(max-width:520px){.opts{grid-template-columns:1fr 1fr}.item{flex-wrap:wrap}.item .pw{min-width:100%;order:-1}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="badge">🔒 全程浏览器本地生成 · 不联网、不传服务器 · 免登录、无水印</div>
+  <h1>随机密码生成器</h1>
+  <div class="hint">密码由浏览器加密级随机源（crypto.getRandomValues）生成，任何字符都不会离开你的设备。</div>
+
+  <div class="card">
+    <div class="row">
+      <span class="label">密码长度</span>
+      <span class="len-num" id="lenNum">16 位</span>
+    </div>
+    <input type="range" id="len" min="8" max="64" value="16" step="1">
+    <div class="marks"><span>8</span><span>16</span><span>32</span><span>48</span><span>64</span></div>
+
+    <div class="opts" id="opts">
+      <label class="opt on" data-set="upper"><input type="checkbox" checked><span class="box"></span><span class="t">大写字母 <span class="s">A-Z</span></span></label>
+      <label class="opt on" data-set="lower"><input type="checkbox" checked><span class="box"></span><span class="t">小写字母 <span class="s">a-z</span></span></label>
+      <label class="opt on" data-set="digits"><input type="checkbox" checked><span class="box"></span><span class="t">数字 <span class="s">0-9</span></span></label>
+      <label class="opt on" data-set="symbols"><input type="checkbox" checked><span class="box"></span><span class="t">符号 <span class="s">!@#$…</span></span></label>
+      <label class="opt" data-set="noAmb"><input type="checkbox"><span class="box"></span><span class="t">排除易混字符 <span class="s">I l 1 O 0</span></span></label>
+    </div>
+
+    <div class="strength">
+      <div class="st-row">
+        <span class="st-name" id="stName">强度：—</span>
+        <span class="st-bits" id="stBits">熵值 — 位</span>
+      </div>
+      <div class="bar"><i id="stBar" style="width:0%"></i></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="qty">
+      <span class="label">生成数量</span>
+      <div class="seg" id="seg">
+        <button data-n="5">5 条</button>
+        <button class="on" data-n="10">10 条</button>
+        <button data-n="20">20 条</button>
+      </div>
+    </div>
+    <button class="gen-btn" id="gen">🔄 一键生成</button>
+    <div class="err" id="err">请至少勾选一种字符集</div>
+    <div class="list" id="list" style="margin-top:14px"></div>
+  </div>
+
+  <div class="foot">随机源：window.crypto.getRandomValues（拒绝采样去偏）· 熵值 = 长度 × log₂(字符池大小)<br>页面无任何外部请求，断网也能用 · 密码仅显示在页面上，不做任何存储</div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var SETS={
+  upper:'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+  lower:'abcdefghijklmnopqrstuvwxyz',
+  digits:'0123456789',
+  symbols:'!@#$%^&*()-_=+[]{};:,.?/~'
+};
+var AMB='Il1O0';
+var onSets={upper:1,lower:1,digits:1,symbols:1};
+var noAmb=false, qty=10;
+
+function randInt(n){ // 无偏随机整数 [0,n)
+  var max=Math.floor(4294967296/n)*n, buf=new Uint32Array(1), v;
+  do{ crypto.getRandomValues(buf); v=buf[0]; }while(v>=max);
+  return v%n;
+}
+function setsArr(){
+  var sets=[];
+  Object.keys(onSets).forEach(function(k){
+    if(!onSets[k])return;
+    var s=SETS[k];
+    if(noAmb) s=s.split('').filter(function(c){return AMB.indexOf(c)<0}).join('');
+    if(s) sets.push(s);
+  });
+  return sets;
+}
+function genOne(len){
+  var sets=setsArr();
+  if(!sets.length) return null;
+  var all=sets.join(''), out=[];
+  sets.forEach(function(s){ out.push(s.charAt(randInt(s.length))); }); // 每个选中字符集至少含 1 位
+  while(out.length<len) out.push(all.charAt(randInt(all.length)));
+  for(var i=out.length-1;i>0;i--){ var j=randInt(i+1), t=out[i]; out[i]=out[j]; out[j]=t; }
+  return out.slice(0,len).join('');
+}
+function poolSize(){
+  var sets=setsArr();
+  return sets.join('').length;
+}
+function strengthOf(bits){
+  if(bits>=100) return {name:'极强', color:'var(--ok)', pct:100};
+  if(bits>=80)  return {name:'很强', color:'#5fd39c', pct:85};
+  if(bits>=60)  return {name:'强',   color:'var(--acc)', pct:66};
+  if(bits>=40)  return {name:'一般', color:'var(--warn)', pct:45};
+  return {name:'弱', color:'var(--bad)', pct:22};
+}
+var $=function(id){return document.getElementById(id)};
+var lenEl=$('len'), listEl=$('list'), errEl=$('err'), genBtn=$('gen');
+
+function renderStrength(){
+  var n=poolSize(), on=Object.keys(onSets).some(function(k){return onSets[k]});
+  var st;
+  if(!on||n===0){ st={name:'—',color:'var(--sub)',pct:0}; $('stBits').textContent='熵值 — 位'; }
+  else{
+    var bits=parseInt(lenEl.value,10)*Math.log2(n);
+    st=strengthOf(bits);
+    $('stBits').textContent='熵值 '+Math.round(bits)+' 位 · 字符池 '+n;
+  }
+  $('stName').textContent='强度：'+st.name;
+  $('stName').style.color=st.color;
+  var bar=$('stBar'); bar.style.width=st.pct+'%'; bar.style.background=st.color;
+}
+function curSt(){
+  var n=poolSize();
+  if(!n) return null;
+  var bits=parseInt(lenEl.value,10)*Math.log2(n);
+  return strengthOf(bits);
+}
+function renderList(){
+  listEl.innerHTML='';
+  if(genBtn.disabled) return;
+  var st=curSt(), L=parseInt(lenEl.value,10);
+  for(var i=0;i<qty;i++){
+    var pw=genOne(L);
+    if(!pw) break;
+    var row=document.createElement('div'); row.className='item';
+    var p=document.createElement('span'); p.className='pw'; p.textContent=pw;
+    var tag=document.createElement('span'); tag.className='tag';
+    tag.style.cssText='color:'+st.color+';background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1)';
+    tag.textContent=st.name+' '+Math.round(L*Math.log2(poolSize()))+'位';
+    var btn=document.createElement('button'); btn.className='copy'; btn.textContent='复制';
+    btn.addEventListener('click',function(){ copyBtn(this); });
+    row.appendChild(p); row.appendChild(tag); row.appendChild(btn);
+    listEl.appendChild(row);
+  }
+}
+function copyBtn(btn){
+  var pw=btn.parentNode.querySelector('.pw').textContent;
+  function done(ok){ btn.textContent=ok?'已复制 ✓':'复制失败'; btn.classList.add('ok');
+    setTimeout(function(){ btn.textContent='复制'; btn.classList.remove('ok'); },1600); }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(pw).then(function(){done(true)},function(){done(fallback(pw))});
+  }else done(fallback(pw));
+}
+function fallback(t){
+  var ta=document.createElement('textarea'); ta.value=t;
+  ta.style.cssText='position:fixed;opacity:0';
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  var ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
+  document.body.removeChild(ta); return ok;
+}
+function refresh(){ renderStrength(); renderList(); }
+
+lenEl.addEventListener('input',function(){ $('lenNum').textContent=this.value+' 位'; refresh(); });
+document.querySelectorAll('#opts .opt').forEach(function(el){
+  el.addEventListener('click',function(ev){
+    ev.preventDefault();
+    var set=el.getAttribute('data-set');
+    if(set==='noAmb'){ noAmb=!noAmb; el.classList.toggle('on',noAmb); }
+    else{
+      var nxt=!onSets[set]; var rest=Object.keys(onSets).filter(function(k){return k!==set&&onSets[k]}).length;
+      if(!nxt&&rest===0) return; // 至少保留一个字符集
+      onSets[set]=nxt; el.classList.toggle('on',nxt);
+    }
+    var any=Object.keys(onSets).some(function(k){return onSets[k]});
+    genBtn.disabled=!any; errEl.style.display=any?'none':'block';
+    refresh();
+  });
+});
+$('seg').addEventListener('click',function(ev){
+  var b=ev.target.closest('button'); if(!b) return;
+  qty=parseInt(b.getAttribute('data-n'),10);
+  document.querySelectorAll('#seg button').forEach(function(x){x.classList.toggle('on',x===b)});
+  renderList();
+});
+genBtn.addEventListener('click',renderList);
+refresh();
+})();
+</script>
+</body>
+</html>
