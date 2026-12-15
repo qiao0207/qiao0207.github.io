@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>记忆翻牌配对</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='4' width='24' height='24' rx='5' fill='%233a6fe8'/%3E%3Ctext x='16' y='23' font-size='16' text-anchor='middle' fill='%23fff'%3E?%3C/text%3E%3C/svg%3E">
+<style>
+html,body{margin:0;padding:0;height:100%;background:#e8e4d8;overflow:hidden;}
+#cvBox{position:relative;height:100dvh;aspect-ratio:420/720;max-width:100vw;margin:0 auto;}
+canvas{width:100%;height:100%;display:block;touch-action:none;}
+#hud{position:absolute;inset:0;pointer-events:none;}
+#muteBtn{position:absolute;top:10px;right:10px;pointer-events:auto;width:58px;height:34px;border-radius:8px;border:2px solid #4a3b2a;background:rgba(255,252,240,.85);font-size:13px;font-weight:bold;color:#4a3b2a;cursor:pointer;padding:0;}
+</style>
+</head>
+<body>
+<div id="cvBox">
+<canvas id="cv" width="420" height="720"></canvas>
+<div id="hud"><button id="muteBtn" aria-label="音效开关">音效开</button></div>
+</div>
+<script>
+'use strict';
+/* ========= 记忆翻牌配对 · 蜡笔手绘风 =========
+   卡牌五态：①默认(背面) ②悬停(鼠标悬停抬起) ③按下(翻开动画中) ④选中(翻开待配对) ⑤禁用(已配对消失)
+   IAA 三卡点：①开局提示(看广告亮一对) ②超时复活(+30秒) ③结算得分×2 */
+const W=420,H=720;
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+
+/* ---------- 存档 ---------- */
+const LS='flipMatchSave_v1';
+let save;
+try{save=JSON.parse(localStorage.getItem(LS)||'null')||{};}catch(e){save={};}
+save.best=save.best||0; save.muted=!!save.muted; save.wins=save.wins||0;
+function persist(){try{localStorage.setItem(LS,JSON.stringify(save));}catch(e){}}
+
+/* ---------- 8 色（8 对卡牌，每对一个颜色） ---------- */
+const PAIRS=[
+ {s:'star',  c:'#f5c542',n:'星星'},
+ {s:'heart', c:'#e8443a',n:'爱心'},
+ {s:'sun',   c:'#f08c1e',n:'太阳'},
+ {s:'cloud', c:'#3a6fe8',n:'云朵'},
+ {s:'fish',  c:'#2fa8a0',n:'小鱼'},
+ {s:'flower',c:'#e858a8',n:'花朵'},
+ {s:'moon',  c:'#8a4fd0',n:'月亮'},
+ {s:'apple', c:'#3aa84f',n:'苹果'},
+];
+
+/* ---------- 状态 ---------- */
+let state='menu';      // menu | play | ad | over
+let overKind='win';    // over: win | lose
+let adKind='';         // hint | revive | double
+let cards=[],first=-1,second=-1,resolving=false;
+let score=0,combo=1,matched=0,timeLeft=60,adT=0,doubled=false,revived=false,overT=0;
+let lastT=0,shake=0;
+const GRID={x0:28,y0:158,cw:82,ch:100,gx:12,gy:12};
+
+/* ---------- 输入 ---------- */
+let mouseX=-1,mouseY=-1;
+function firstGesture(){initAudio();if(audio&&audio.state==='suspended')audio.resume();}
+window.addEventListener('pointerdown',firstGesture,{once:false});
+window.addEventListener('keydown',firstGesture,{once:false});
+cv.addEventListener('pointermove',e=>{
+  const r=cv.getBoundingClientRect();
+  mouseX=(e.clientX-r.left)/r.width*W; mouseY=(e.clientY-r.top)/r.height*H;
+});
+cv.addEventListener('pointerleave',()=>{mouseX=-1;mouseY=-1;});
+cv.addEventListener('pointerdown',e=>{
+  const r=cv.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width*W, y=(e.clientY-r.top)/r.height*H;
+  mouseX=x;mouseY=y;
+  if(state==='menu'){ startGame(); return;}
+  if(state==='ad')return;
+  if(state==='over'){
+    if(inZone(x,y,BTN.ad2))startAd(overKind==='lose'?'revive':'double');
+    else if(inZone(x,y,BTN.again))startGame();
+    return;
+  }
+  /* play：点卡牌 */
+  const i=cardAt(x,y);
+  if(i>=0)clickCard(i);
+});
+function inZone(x,y,z){return z&&x>=z.x&&x<=z.x+z.w&&y>=z.y&&y<=z.y+z.h;}
+function cardAt(x,y){
+  const g=GRID;
+  for(let r=0;r<4;r++)for(let c=0;c<4;c++){
+    const cx=g.x0+c*(g.cw+g.gx),cy=g.y0+r*(g.ch+g.gy);
+    if(x>=cx&&x<=cx+g.cw&&y>=cy&&y<=cy+g.ch)return r*4+c;
+  }
+  return -1;
+}
+
+/* ---------- 音频（首点才响） ---------- */
+let audio=null,master=null;
+function initAudio(){
+  if(audio)return;
+  try{audio=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return;}
+  master=audio.createGain();
+  master.gain.value=save.muted?0:0.6;
+  master.connect(audio.destination);
+  startBGM();
+}
+function tone(f0,f1,dur,type,vol,when){
+  if(!audio)return;
+  const t=when||audio.currentTime;
+  const o=audio.createOscillator(),g=audio.createGain();
+  o.type=type;o.frequency.setValueAtTime(f0,t);
+  if(f1&&f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  g.gain.setValueAtTime(vol,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.02);
+}
+function noise(dur,vol){
+  if(!audio)return;
+  const n=audio.sampleRate*dur,buf=audio.createBuffer(1,n,audio.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+  const s=audio.createBufferSource(),g=audio.createGain(),f=audio.createBiquadFilter();
+  f.type='lowpass';f.frequency.value=900;
+  s.buffer=buf;g.gain.value=vol;
+  s.connect(f);f.connect(g);g.connect(master);s.start();
+}
+/* 五类音效：翻牌 / 配对成功 / 配对失败 / 道具(提示+广告) / 结束(胜败) */
+function sfxFlip(){tone(500,640,0.08,'square',0.13);}
+function sfxMatch(){if(!audio)return;const t=audio.currentTime;[659,880,1047].forEach((f,i)=>tone(f,f,0.12,'triangle',0.18,t+i*0.07));}
+function sfxMiss(){tone(220,160,0.2,'sawtooth',0.14);}
+function sfxPow(){tone(300,1100,0.32,'sawtooth',0.15);}
+function sfxWin(){if(!audio)return;const t=audio.currentTime;[523,659,784,1047].forEach((f,i)=>tone(f,f,0.18,'triangle',0.2,t+i*0.13));}
+function sfxLose(){if(!audio)return;const t=audio.currentTime;[440,349,262].forEach((f,i)=>tone(f,f,0.22,'triangle',0.18,t+i*0.16));}
+const MELODY=[[392,1],[523,1],[440,1],[392,1],[330,1],[392,2],[0,1],[440,1],[523,1],[587,1],[523,1],[440,2],[0,1],[392,1],[330,1],[294,1],[330,1],[392,2],[0,2]];
+let bgmIdx=0,bgmNext=0;
+function startBGM(){
+  bgmNext=audio.currentTime+0.1;bgmIdx=0;
+  setInterval(()=>{
+    if(!audio||audio.state!=='running'||state==='ad')return;
+    const beat=0.24;
+    while(bgmNext<audio.currentTime+0.35){
+      const m=MELODY[bgmIdx%MELODY.length];
+      if(m[0]>0)tone(m[0],m[0],m[1]*beat*0.85,'triangle',0.08,bgmNext);
+      bgmNext+=m[1]*beat;bgmIdx++;
+    }
+  },110);
+}
+const muteBtn=document.getElementById('muteBtn');
+function syncMute(){muteBtn.textContent=save.muted?'音效关':'音效开';if(master)master.gain.value=save.muted?0:0.6;}
+muteBtn.addEventListener('click',e=>{e.stopPropagation();save.muted=!save.muted;persist();syncMute();});
+syncMute();
+
+/* ---------- 蜡笔笔触（风格族共用） ---------- */
+function jit(a){return (Math.random()*2-1)*a;}
+function crayonStroke(fn,color,w,passes){
+  ctx.strokeStyle=color;ctx.lineCap='round';ctx.lineJoin='round';
+  for(let p=0;p<(passes||2);p++){
+    ctx.lineWidth=w+p;ctx.globalAlpha=p?0.35:0.9;
+    ctx.beginPath();fn(jit);ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+}
+function crayonRect(x,y,w,h,color,fillA){
+  ctx.globalAlpha=(fillA===undefined?0.75:fillA);ctx.fillStyle=color;ctx.fillRect(x,y,w,h);ctx.globalAlpha=1;
+  crayonStroke(j=>{ctx.moveTo(x+j(1.6),y+j(1.6));ctx.lineTo(x+w+j(1.6),y+j(1.6));ctx.lineTo(x+w+j(1.6),y+h+j(1.6));ctx.lineTo(x+j(1.6),y+h+j(1.6));ctx.closePath();},color,3);
+}
+function crayonCircle(x,y,r,color,fillA){
+  ctx.globalAlpha=(fillA===undefined?0.8:fillA);ctx.fillStyle=color;
+  ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.globalAlpha=1;
+  crayonStroke(j=>{for(let a=0;a<=12;a++){const t=a/12*Math.PI*2,px=x+Math.cos(t)*r+j(1.2),py=y+Math.sin(t)*r+j(1.2);a?ctx.lineTo(px,py):ctx.moveTo(px,py);}},color,2.5);
+}
+function crayonLine(x1,y1,x2,y2,color,w){crayonStroke(j=>{ctx.moveTo(x1+j(1.4),y1+j(1.4));ctx.lineTo(x2+j(1.4),y2+j(1.4));},color,w);}
+
+/* ---------- 背景：作业本纸 ---------- */
+function drawPaper(){
+  ctx.fillStyle='#fbf6e9';ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='#bcd3e8';ctx.lineWidth=1.4;ctx.globalAlpha=0.7;
+  for(let y=22;y<H;y+=44){ctx.beginPath();ctx.moveTo(12+jit(2),y+jit(1));ctx.lineTo(W-12+jit(2),y+jit(1));ctx.stroke();}
+  ctx.strokeStyle='#e8a0a0';ctx.lineWidth=2;ctx.globalAlpha=0.65;
+  ctx.beginPath();ctx.moveTo(42+jit(1.5),0);ctx.lineTo(42+jit(1.5),H);ctx.stroke();
+  ctx.globalAlpha=1;
+}
+
+/* ---------- 卡牌 ---------- */
+function newDeck(){
+  cards=[];
+  for(let p=0;p<8;p++)cards.push({p:p,st:'down',ft:0,hover:false},{p:p,st:'down',ft:0,hover:false});
+  /* 洗牌 */
+  for(let i=cards.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=cards[i];cards[i]=cards[j];cards[j]=t;}
+  first=-1;second=-1;resolving=false;
+}
+function startGame(){
+  newDeck();score=0;combo=1;matched=0;timeLeft=60;doubled=false;revived=false;
+  state='play';
+}
+function cardRect(i){
+  const g=GRID,r=Math.floor(i/4),c=i%4;
+  return {x:g.x0+c*(g.cw+g.gx),y:g.y0+r*(g.ch+g.gy),w:g.cw,h:g.ch};
+}
+function clickCard(i){
+  if(state!=='play'||resolving)return;
+  const cd=cards[i];
+  if(cd.st!=='down')return;                 /* 已翻/已配对 → 禁用态不响应 */
+  cd.st='flip';cd.ft=0;sfxFlip();
+  if(first<0){first=i;return;}
+  second=i;resolving=true;
+  const a=cards[first],b=cards[second];
+  setTimeout(()=>{
+    if(a.p===b.p){
+      a.st='gone';b.st='gone';
+      score+=100*combo;matched++;combo=Math.min(combo+1,8);
+      sfxMatch();
+      if(matched===8)winGame();
+    }else{
+      combo=1;sfxMiss();shake=5;
+      setTimeout(()=>{a.st='down';b.st='down';a.ft=0;b.ft=0;resolving=false;},450);
+      first=-1;second=-1;
+      return;
+    }
+    first=-1;second=-1;resolving=false;
+  },420);
+}
+function winGame(){
+  state='over';overKind='win';
+  const bonus=Math.ceil(timeLeft)*10;
+  score+=bonus;save.wins++;
+  if(score>save.best){save.best=score;}
+  persist();sfxWin();
+}
+function loseGame(){
+  state='over';overKind='lose';
+  if(score>save.best){save.best=score;}
+  persist();sfxLose();
+}
+/* ---------- IAA 三卡点 ---------- */
+const BTN={};
+function layoutButtons(){
+  if(state==='menu'){
+    BTN.start={x:110,y:560,w:200,h:56,label:'开始挑战'};
+  }else if(state==='over'){
+    if(overKind==='lose'&&!revived)BTN.ad2={x:80,y:520,w:260,h:52,label:'▶ 看广告复活 +30 秒'};
+    else BTN.ad2=null;
+    if(overKind==='win'&&!doubled)BTN.ad2={x:80,y:520,w:260,h:52,label:'▶ 看广告得分 ×2'};
+    BTN.again={x:110,y:600,w:200,h:52,label:'再来一局'};
+  }
+}
+function startAd(kind){
+  adKind=kind;adT=3;state='ad';sfxPow();
+}
+function finishAd(){
+  if(adKind==='hint'){hintPair();}
+  else if(adKind==='revive'){timeLeft+=30;revived=true;state='play';}
+  else if(adKind==='double'){score*=2;doubled=true;if(score>save.best){save.best=score;}persist();}
+  if(adKind!=='double'){state='play';}
+  adKind='';
+}
+let hint={a:-1,b:-1,t:0};
+function hintPair(){
+  const open=[];
+  for(let p=0;p<8;p++){
+    const idx=[];
+    cards.forEach((c,i)=>{if(c.p===p&&c.st==='down')idx.push(i);});
+    if(idx.length===2)open.push(idx);
+  }
+  if(!open.length)return;
+  const pick=open[Math.floor(Math.random()*open.length)];
+  hint={a:pick[0],b:pick[1],t:1.6};
+  cards[pick[0]].st='flip';cards[pick[0]].ft=0;
+  cards[pick[1]].st='flip';cards[pick[1]].ft=0;
+  setTimeout(()=>{
+    if(cards[pick[0]].st==='up'){cards[pick[0]].st='flip';}
+    if(cards[pick[1]].st==='up'){cards[pick[1]].st='flip';}
+  },1400);
+}
+
+/* ---------- 更新 ---------- */
+function update(dt){
+  if(shake>0)shake=Math.max(0,shake-dt*20);
+  if(state==='ad'){adT-=dt;if(adT<=0)finishAd();return;}
+  if(state!=='play'&&state!=='over')return;
+  /* 翻转动画推进 */
+  for(const c of cards){
+    if(c.st==='flip'){
+      c.ft+=dt/0.22;
+      if(c.ft>=1){
+        c.ft=0;
+        if(hint.t>0&&(cards[hint.a]===c||cards[hint.b]===c))c.st='up';
+        else c.st=(c===cards[first]||c===cards[second])?'up':'down';
+      }
+    }
+  }
+  if(hint.t>0){hint.t-=dt;
+    if(hint.t<=0){
+      if(cards[hint.a]&&cards[hint.a].st==='up')cards[hint.a].st='flip';
+      if(cards[hint.b]&&cards[hint.b].st==='up')cards[hint.b].st='flip';
+      hint={a:-1,b:-1,t:0};
+    }
+  }
+  if(state==='play'){
+    timeLeft-=dt;
+    if(timeLeft<=0){timeLeft=0;loseGame();}
+  }
+  if(state==='over')overT+=dt;
+}
+
+/* ---------- 绘制 ---------- */
+function drawShape(s,x,y,r,c){
+  ctx.save();ctx.translate(x,y);
+  if(s==='star'){crayonStroke(j=>{for(let a=0;a<=10;a++){const t=a/10*Math.PI*2-Math.PI/2,rr=a%2?r*0.45:r;const px=Math.cos(t)*rr+j(1.5),py=Math.sin(t)*rr+j(1.5);a?ctx.lineTo(px,py):ctx.moveTo(px,py);}},c,3);ctx.globalAlpha=0.35;ctx.fillStyle=c;ctx.fill();ctx.globalAlpha=1;}
+  else if(s==='heart'){crayonStroke(j=>{ctx.moveTo(0,r*0.8+j(1.5));ctx.quadraticCurveTo(-r*1.3,-r*0.3+j(1.5),0,-r*0.5+j(1.5));ctx.quadraticCurveTo(r*1.3,-r*0.3+j(1.5),0,r*0.8+j(1.5));},c,3);ctx.globalAlpha=0.35;ctx.fillStyle=c;ctx.fill();ctx.globalAlpha=1;}
+  else if(s==='sun'){crayonCircle(0,0,r*0.6,c,0.4);crayonStroke(j=>{for(let a=0;a<8;a++){const t=a/8*Math.PI*2;ctx.moveTo(Math.cos(t)*r*0.75,Math.sin(t)*r*0.75);ctx.lineTo(Math.cos(t)*r*1.1+j(1.5),Math.sin(t)*r*1.1+j(1.5));}},c,3,1);}
+  else if(s==='cloud'){crayonStroke(j=>{ctx.moveTo(-r,-r*0.2+j(1.5));ctx.quadraticCurveTo(-r*0.9,-r*0.9+j(1.5),-r*0.2,-r*0.55+j(1.5));ctx.quadraticCurveTo(r*0.2,-r*1.1+j(1.5),r*0.7,-r*0.5+j(1.5));ctx.quadraticCurveTo(r*1.2,-r*0.1+j(1.5),r,-r*0.2+j(1.5));},c,3,1);ctx.globalAlpha=0.3;ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(0,-r*0.35,r,r*0.5,0,0,7);ctx.fill();ctx.globalAlpha=1;}
+  else if(s==='fish'){crayonStroke(j=>{ctx.moveTo(-r*1.1,0+j(1.5));ctx.quadraticCurveTo(0,-r*0.9+j(1.5),r*0.9,0+j(1.5));ctx.quadraticCurveTo(0,r*0.9+j(1.5),-r*1.1,0+j(1.5));ctx.closePath();},c,3,1);crayonStroke(j=>{ctx.moveTo(-r*1.1,0+j(1.5));ctx.lineTo(-r*1.5,-r*0.5+j(1.5));ctx.lineTo(-r*1.5,r*0.5+j(1.5));ctx.closePath();},c,3,1);crayonCircle(r*0.3,-r*0.15,r*0.14,'#4a3b2a',1);}
+  else if(s==='flower'){for(let a=0;a<6;a++){const t=a/6*Math.PI*2;crayonCircle(Math.cos(t)*r*0.62,Math.sin(t)*r*0.62,r*0.42,c,0.5);}crayonCircle(0,0,r*0.34,'#fbf6e9',1);crayonCircle(0,0,r*0.34,c,0.15);}
+  else if(s==='moon'){crayonCircle(0,0,r,c,0.4);ctx.globalAlpha=1;ctx.fillStyle='#fbf6e9';ctx.beginPath();ctx.arc(r*0.5,-r*0.25,r*0.85,0,7);ctx.fill();ctx.globalAlpha=0.9;crayonStroke(j=>{ctx.arc(0,0,r,0,7);},c,3,1);}
+  else if(s==='apple'){crayonCircle(0,r*0.12,r*0.8,c,0.4);crayonStroke(j=>{ctx.moveTo(0,-r*0.6+j(1.5));ctx.quadraticCurveTo(r*0.15,-r*1.0+j(1.5),r*0.1,-r*1.15+j(1.5));},'#6b4a2a',3,1);crayonStroke(j=>{ctx.moveTo(r*0.12,-r*0.95+j(1.5));ctx.quadraticCurveTo(r*0.5,-r*1.15+j(1.5),r*0.62,-r*0.85+j(1.5));},c,3,1);}
+  ctx.restore();
+}
+function drawCard(i){
+  const cd=cards[i],rc=cardRect(i);
+  const g=GRID;
+  const hover=cd.st==='down'&&!resolving&&mouseX>=rc.x&&mouseX<=rc.x+rc.w&&mouseY>=rc.y&&mouseY<=rc.y+rc.h;
+  let lift=0,glow=null,scale=1,alpha=1;
+  /* 五态视觉参数 */
+  if(cd.st==='down'&&hover){lift=-4;glow='#f5c542';}                    /* ②悬停 */
+  if(cd.st==='flip'&&cd.ft>0&&cd.ft<1){scale=0.94;}                      /* ③按下(翻开中) */
+  if(cd.st==='up'){lift=-4;glow=PAIRS[cd.p].c;}                          /* ④选中 */
+  if(hint.t>0&&(i===hint.a||i===hint.b)){glow='#f5c542';lift=-4;}        /* 提示高亮 */
+  if(cd.st==='gone'){alpha=0.16;}                                        /* ⑤禁用(已配对) */
+  const cx=rc.x+rc.w/2,cy=rc.y+rc.h/2+lift;
+  ctx.save();ctx.globalAlpha=alpha;
+  if(cd.st==='flip'){
+    const sx=Math.abs(Math.cos(Math.PI*cd.ft));
+    ctx.translate(cx,cy);ctx.scale(Math.max(sx,0.08),1);ctx.translate(-cx,-cy);
+  }
+  if(glow){crayonRect(rc.x-4,cy-rc.h/2-4+ (cy-rc.h/2-rc.y)*0,rc.w+8,rc.h+8,glow,0.25);}
+  const showFront=(cd.st==='up'||cd.st==='gone'||(cd.st==='flip'&&cd.ft>=0.5));
+  if(!showFront){
+    /* 背面：①默认 */
+    crayonRect(rc.x,cy-rc.h/2,rc.w,rc.h,'#3a6fe8',0.85);
+    ctx.font='bold 34px "Comic Sans MS","Chalkboard SE",sans-serif';
+    ctx.fillStyle='#fbf6e9';ctx.globalAlpha=alpha*0.9;
+    ctx.textAlign='center';ctx.fillText('?',cx,cy+13);ctx.textAlign='left';
+    ctx.globalAlpha=alpha;
+    crayonRect(rc.x+7,cy-rc.h/2+7,rc.w-14,rc.h-14,'#2d56b8',0);
+  }else{
+    /* 正面 */
+    crayonRect(rc.x,cy-rc.h/2,rc.w,rc.h,'#fffdf5',0.95);
+    drawShape(PAIRS[cd.p].s,cx,cy-4,22,PAIRS[cd.p].c);
+    if(cd.st==='gone'){
+      ctx.font='bold 20px "Comic Sans MS","Chalkboard SE",sans-serif';
+      ctx.fillStyle='#3aa84f';ctx.globalAlpha=alpha;ctx.textAlign='center';
+      ctx.fillText('✓',cx+rc.w/2-14,cy-rc.h/2+20);ctx.textAlign='left';
+    }
+  }
+  ctx.restore();
+}
+function drawHUD(){
+  ctx.font='bold 22px "Comic Sans MS","Chalkboard SE",sans-serif';
+  ctx.fillStyle='#4a3b2a';
+  ctx.fillText('得分 '+score,14,34);
+  ctx.font='15px "Comic Sans MS","Chalkboard SE",sans-serif';
+  ctx.fillText('最高 '+save.best+(combo>1?'  连击 ×'+combo:''),14,56);
+  /* 计时条 */
+  const tw=170,tx=W-tw-16;
+  crayonRect(tx,16,tw,16,timeLeft>10?'#3aa84f':'#e8443a',0.8);
+  ctx.fillStyle='#4a3b2a';ctx.font='bold 14px "Comic Sans MS","Chalkboard SE",sans-serif';
+  ctx.fillText(Math.ceil(timeLeft)+' 秒',tx+4,46);
+  crayonCircle(tx-2,66,10,'#f5c542',0.9);
+  ctx.fillText('配对 '+matched+'/8',tx+14,72);
+}
+function drawBtn(b){
+  if(!b)return;
+  crayonRect(b.x,b.y,b.w,b.h,'#3aa84f',0.92);
+  ctx.font='bold 20px "Comic Sans MS","Chalkboard SE",sans-serif';
+  ctx.fillStyle='#fbf6e9';ctx.textAlign='center';
+  ctx.fillText(b.label,b.x+b.w/2,b.y+b.h/2+7);
+  ctx.textAlign='left';
+}
+function drawMenu(){
+  ctx.fillStyle='rgba(251,246,233,0.6)';ctx.fillRect(0,0,W,H);
+  ctx.textAlign='center';
+  ctx.font='bold 48px "Comic Sans MS","Chalkboard SE",sans-serif';
+  ctx.fillStyle='#e8443a';ctx.globalAlpha=0.92;
+  ctx.fillText('记忆翻牌配对',W/2+jit(2),140+jit(2));
+  ctx.globalAlpha=0.3;ctx.fillStyle='#3a6fe8';
+  ctx.fillText('记忆翻牌配对',W/2+jit(4),140+jit(4));
+  ctx.globalAlpha=1;
+  ctx.font='16px "Comic Sans MS","Chalkboard SE",sans-serif';ctx.fillStyle='#4a3b2a';
+  ctx.fillText('翻出 8 对相同图案 · 60 秒 · 连击分更高',W/2,190);
+  /* 八色图例 */
+  for(let i=0;i<8;i++){
+    crayonCircle(70+i*40,240,14,PAIRS[i].c,0.85);
+  }
+  ctx.fillText('最高分 '+save.best+' · 通关 '+save.wins+' 次',W/2,300);
+  /* 演示卡 */
+  const t=Date.now()/900;
+  const fx=140+Math.abs(Math.sin(t))*140;
+  crayonRect(fx-41,340,82,100,'#3a6fe8',0.85);
+  crayonRect(fx-34,347,68,86,'#2d56b8',0);
+  drawShape('star',210+0,390,22,'#f5c542');
+  ctx.fillText('点「开始挑战」或直接点屏幕',W/2,530);
+  ctx.textAlign='left';
+  layoutButtons();drawBtn(BTN.start);
+}
+function drawOver(){
+  ctx.fillStyle='rgba(58,43,26,0.45)';ctx.fillRect(0,0,W,H);
+  crayonRect(50,200,320,300,'#fbf6e9',0.95);
+  ctx.textAlign='center';
+  ctx.fillStyle=overKind==='win'?'#3aa84f':'#e8443a';
+  ctx.font='bold 34px "Comic Sans MS","Chalkboard SE",sans-serif';
+  ctx.fillText(overKind==='win'?'全部配对！':'时间到！',W/2,260);
+  ctx.fillStyle='#4a3b2a';ctx.font='20px "Comic Sans MS","Chalkboard SE",sans-serif';
+  ctx.fillText('得分 '+score+(doubled?'（已×2）':''),W/2,305);
+  ctx.fillText('最高 '+save.best,W/2,335);
+  if(overKind==='win'){ctx.fillStyle='#d8a012';ctx.fillText('剩余时间奖励已计入',W/2,365);}
+  else if(revived){ctx.fillText('已复活一次',W/2,365);}
+  ctx.textAlign='left';
+  layoutButtons();drawBtn(BTN.ad2);drawBtn(BTN.again);
+}
+function drawAd(){
+  ctx.fillStyle='rgba(58,43,26,0.6)';ctx.fillRect(0,0,W,H);
+  crayonRect(60,250,300,180,'#fffdf5',0.97);
+  ctx.textAlign='center';ctx.fillStyle='#4a3b2a';
+  ctx.font='bold 22px "Comic Sans MS","Chalkboard SE",sans-serif';
+  ctx.fillText('广告位预留（IAA）',W/2,300);
+  ctx.font='15px "Comic Sans MS","Chalkboard SE",sans-serif';
+  ctx.fillText(adKind==='hint'?'看完奖励：点亮一对':adKind==='revive'?'看完奖励：复活 +30 秒':'看完奖励：得分 ×2',W/2,330);
+  const p=1-adT/3;
+  crayonRect(90,350,240,14,'#bcd3e8',0.8);
+  crayonRect(90,350,240*p,14,'#f08c1e',0.9);
+  ctx.fillText(Math.ceil(adT)+' 秒',W/2,395);
+  ctx.textAlign='left';
+}
+function render(){
+  ctx.save();
+  if(shake>0)ctx.translate(jit(shake),jit(shake));
+  drawPaper();
+  if(state==='menu'){ctx.restore();drawMenu();return;}
+  for(let i=0;i<16;i++)drawCard(i);
+  drawHUD();
+  ctx.restore();
+  if(state==='ad')drawAd();
+  if(state==='over')drawOver();
+}
+
+/* ---------- 主循环 ---------- */
+function loop(t){
+  const dt=Math.min(0.033,(t-lastT)/1000||0.016);lastT=t;
+  update(dt);render();
+  requestAnimationFrame(loop);
+}
+newDeck();
+requestAnimationFrame(loop);
+
+/* ---------- 调试钩子（自测用） ---------- */
+window.__g={
+  info(){return {state:state,score:score,matched:matched,time:Math.ceil(timeLeft),
+    up:cards.filter(c=>c.st==='up').length,down:cards.filter(c=>c.st==='down').length,
+    gone:cards.filter(c=>c.st==='gone').length,best:save.best,doubled:doubled,revived:revived,combo:combo};},
+  start:startGame,
+  clickCard:clickCard,
+  autopilot(){ /* 找一对仍在背面的直接翻（测试配对链路） */
+    if(state!=='play'||resolving)return {skipped:true};
+    for(let p=0;p<8;p++){
+      const idx=[];cards.forEach((c,i)=>{if(c.p===p&&c.st==='down')idx.push(i);});
+      if(idx.length===2){clickCard(idx[0]);clickCard(idx[1]);return {flipped:idx};}
+    }
+    return {skipped:true};
+  },
+  flipWrong(){ /* 故意翻两张不配对的（测试失败路径） */
+    if(state!=='play'||resolving)return {skipped:true};
+    let a=-1,b=-1;
+    for(let i=0;i<16&&a<0;i++)if(cards[i].st==='down')a=i;
+    for(let i=0;i<16;i++)if(cards[i].st==='down'&&cards[i].p!==cards[a].p){b=i;break;}
+    if(a>=0&&b>=0){clickCard(a);clickCard(b);return {flipped:[a,b]};}
+    return {skipped:true};
+  },
+  ad(k){startAd(k);},
+  forceLose(){timeLeft=0.3;},
+  finishAll(){ /* 把剩余全部配对（测试胜利路径） */
+    let guard=0;
+    const step=()=>{
+      if(state!=='play'||guard++>40)return;
+      for(let p=0;p<8;p++){
+        const idx=[];cards.forEach((c,i)=>{if(c.p===p&&c.st==='down')idx.push(i);});
+        if(idx.length===2){clickCard(idx[0]);clickCard(idx[1]);break;}
+      }
+      setTimeout(step,520);
+    };
+    step();
+  }
+};
+</script>
+</body>
+</html>
