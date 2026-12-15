@@ -21,7 +21,17 @@ label{font-size:13px;color:var(--sub)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 .row>*{flex:1;min-width:140px}
 select,input[type=text],input[type=number]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff}
-button{cursor:pointer;border:none;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:600}
+button{cursor:pointer;border:none;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:600;transition:transform .08s ease,box-shadow .15s ease,opacity .15s ease;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+button:hover{box-shadow:0 2px 8px rgba(34,50,42,.15)}
+button:active{transform:scale(.95)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.55;cursor:wait}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#progressBar{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--main),var(--accent));transition:width .35s ease;z-index:99;border-radius:0 3px 3px 0}
+#progressBar.done{width:100%!important;opacity:0;transition:width .25s ease,opacity .4s ease .3s}
+.notice{background:#fff6e8;border:1px solid #f0d9ad;color:#8a6116;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:10px}
+svg.btn-ic{width:15px;height:15px;flex:none}
 .btn-main{background:var(--main);color:#fff}
 .btn-main:disabled{background:#a8c4b2}
 .btn-ghost{background:#fff;color:var(--main-dark);border:1px solid var(--main)}
@@ -70,6 +80,7 @@ footer{text-align:center;color:var(--sub);font-size:12px;margin-top:10px}
 </style>
 </head>
 <body>
+<div id="progressBar" class="no-print"></div>
 <div class="wrap">
   <header class="no-print">
     <h1>英语单词默写器</h1>
@@ -88,8 +99,8 @@ footer{text-align:center;color:var(--sub);font-size:12px;margin-top:10px}
       <label><input type="checkbox" id="optZhHint" checked> 卷面显示中文提示</label>
     </div>
     <div class="row" style="margin-bottom:0">
-      <button class="btn-main" id="btnGen">生成默写卷</button>
-      <button class="btn-ghost" id="btnPrint">打印默写卷（A4）</button>
+      <button class="btn-main" id="btnGen"><svg class="btn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span id="btnGenTxt">生成默写卷</span></button>
+      <button class="btn-ghost" id="btnPrint"><svg class="btn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>打印默写卷（A4）</button>
     </div>
     <div class="opts" style="margin-bottom:0">
       <label><input type="checkbox" id="optWithAns"> 打印时附答案页</label>
@@ -113,12 +124,13 @@ footer{text-align:center;color:var(--sub);font-size:12px;margin-top:10px}
       <label><input type="radio" name="speechLang" value="en" checked> 报英文</label>
       <label><input type="radio" name="speechLang" value="zh"> 报中文（写英文）</label>
       <label><input type="checkbox" id="optAutoNext"> 自动逐词报</label>
+      <label><input type="checkbox" id="optSound" checked> 提示音</label>
     </div>
     <div class="speed">语速 <input type="range" id="rate" min="0.5" max="1.5" step="0.05" value="0.9"> <span id="rateVal">0.9</span></div>
     <div class="dict-panel">
       <div class="dict-now" id="dictNow">生成默写卷后点「开始报听写」</div>
       <div class="row" style="margin-bottom:0">
-        <button class="btn-main" id="btnStart">开始报听写</button>
+        <button class="btn-main" id="btnStart"><svg class="btn-ic" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4v16l13-8Z"/></svg><span id="btnStartTxt">开始报听写</span></button>
         <button class="btn-mini" id="btnReplay">重读本词</button>
         <button class="btn-mini" id="btnPrev">上一词</button>
         <button class="btn-mini" id="btnNext">下一词</button>
@@ -135,7 +147,7 @@ footer{text-align:center;color:var(--sub);font-size:12px;margin-top:10px}
   </div>
 
   <div class="ad no-print">广告位预留（基础功能永久免费）</div>
-  <footer class="no-print">本工具在浏览器本地运行，进度保存在本机，无水印可自由打印</footer>
+  <footer class="no-print">本工具在浏览器本地运行，进度保存在本机，无水印可自由打印 · v1.1 质感升级版</footer>
   <div class="toast" id="toast"></div>
 </div>
 
@@ -196,6 +208,39 @@ var BOOKS = {
 
 var LS_PLAN = "wd_ebbinghaus_v1";
 var $ = function(id){return document.getElementById(id)};
+/* ---------- 质感升级 v1.1：提示音 / 进度 / 存储探测 / 按压反馈 ---------- */
+var audioCtx=null, storageOK=(function(){try{localStorage.setItem("__wd_t","1");localStorage.removeItem("__wd_t");return true;}catch(e){return false;}})();
+function soundOn(){var el=$("optSound");return el && el.checked;}
+function tone(freq,dur,delay,gain){
+  if(!soundOn())return;
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return;
+  try{
+    if(!audioCtx)audioCtx=new AC();
+    var t=audioCtx.currentTime+(delay||0);
+    var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type="sine";o.frequency.value=freq;
+    g.gain.setValueAtTime(gain||0.12,t);
+    g.gain.exponentialRampToValueAtTime(0.001,t+(dur||0.1));
+    o.connect(g);g.connect(audioCtx.destination);
+    o.start(t);o.stop(t+(dur||0.1)+0.02);
+  }catch(e){}
+}
+var SND={press:function(){tone(520,0.05,0,0.06);},success:function(){tone(660,0.12);tone(880,0.18,0.12);},error:function(){tone(220,0.28,0,0.15);},start:function(){tone(440,0.1);tone(660,0.15,0.1);}};
+function prog(pct){var b=$("progressBar");b.classList.remove("done");b.style.width=pct+"%";}
+function progDone(){var b=$("progressBar");b.classList.add("done");setTimeout(function(){b.style.width="0";b.classList.remove("done");},800);}
+function btnLoad(btn,txtEl,busy,busyText){
+  if(busy){
+    btn.disabled=true;
+    if(txtEl){if(!txtEl.dataset.old)txtEl.dataset.old=txtEl.textContent;txtEl.textContent=busyText;}
+    if(!btn.querySelector(".spin")){var sp=document.createElement("span");sp.className="spin";btn.insertBefore(sp,btn.firstChild);}
+  }else{
+    btn.disabled=false;
+    var sp=btn.querySelector(".spin");if(sp)sp.remove();
+    if(txtEl&&txtEl.dataset.old){txtEl.textContent=txtEl.dataset.old;}
+  }
+}
+function storageNotice(){return storageOK?"":'<div class="notice">当前浏览器（或隐私模式）不能保存进度，复习计划本次仅临时显示，退出后会丢——换普通模式打开即可长期保存。</div>';}
 var curWords = [], curTag = "", dictIdx = -1, autoTimer = null;
 
 /* ---------- 级联选择 ---------- */
@@ -234,12 +279,18 @@ function getWords(){
   return pool;
 }
 function genPaper(){
+  var btn=$("btnGen"),txt=$("btnGenTxt");
+  btnLoad(btn,txt,true,"生成中…");prog(35);
   curWords = getWords();
-  if(!curWords.length){toast("请先选择单元");return;}
+  if(!curWords.length){btnLoad(btn,txt,false);progDone();SND.error();toast("还没有可选的词——先选好教材版本、年级和单元再点生成");return;}
+  setTimeout(function(){prog(80);renderPaperInner();btnLoad(btn,txt,false);progDone();},120);
+}
+function renderPaperInner(){
   if($("optShuffle").checked){
     for(var i=curWords.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=curWords[i];curWords[i]=curWords[j];curWords[j]=t;}
   }
   curTag = $("bookSel").value+" "+$("gradeSel").value+" "+$("unitSel").value;
+  curWords.__rendered=1;
   $("paperTag").textContent = "（"+curTag+"，共 "+curWords.length+" 词）";
   var zhHint = $("optZhHint").checked;
   var html = curWords.map(function(w,i){
@@ -256,16 +307,20 @@ function genPaper(){
   $("dictCard").style.display="block";
   dictIdx=-1; $("dictNow").textContent="点「开始报听写」逐词报读";
   $("paperCard").scrollIntoView({behavior:"smooth"});
+  SND.start();
 }
 
 /* ---------- 语音报听写 ---------- */
 function speakText(text, lang, rate){
-  if(!window.speechSynthesis){toast("当前浏览器不支持语音，请换 Chrome/Edge");return;}
+  if(!window.speechSynthesis){SND.error();toast("你的浏览器暂时不支持语音报读——用电脑上的 Chrome 或 Edge 打开就能听啦");return;}
   speechSynthesis.cancel();
   var u = new SpeechSynthesisUtterance(text);
   u.lang = (lang==="zh") ? "zh-CN" : "en-US";
   u.rate = rate || 0.9;
+  u.onstart = function(){ progDone(); };
   u.onend = function(){ if($("optAutoNext").checked && dictIdx>=0 && dictIdx<curWords.length-1){ autoTimer=setTimeout(nextWord, 2500);} };
+  u.onerror = function(){ progDone(); SND.error(); toast("语音报读出了点小问题，点「重读本词」再试一次，还是不行就换个浏览器"); };
+  if(!speechSynthesis.getVoices().length){prog(60);$("dictNow").textContent="语音启动中…";}
   speechSynthesis.speak(u);
 }
 function speakCurrent(){
@@ -278,8 +333,8 @@ function speakCurrent(){
 }
 function startDict(){
   if(!curWords.length){toast("先生成默写卷");return;}
-  if(!window.speechSynthesis){toast("当前浏览器不支持语音，请换 Chrome/Edge");return;}
-  dictIdx=0; speakCurrent();
+  if(!window.speechSynthesis){SND.error();toast("你的浏览器暂时不支持语音报读——用电脑上的 Chrome 或 Edge 打开就能听啦");return;}
+  SND.start(); dictIdx=0; speakCurrent();
 }
 function nextWord(){ if(dictIdx<curWords.length-1){dictIdx++; speakCurrent();} else {speechSynthesis.cancel(); $("dictNow").textContent="全部报完，提交批改吧";} }
 function prevWord(){ if(dictIdx>0){dictIdx--; speakCurrent();} }
@@ -299,7 +354,8 @@ function checkPaper(){
   });
   var n=curWords.length;
   $("scoreBox").textContent = "得分："+right+" / "+n+"（"+Math.round(right/n*100)+" 分）";
-  toast("批改完成，已自动排入复习计划");
+  if(right===n){SND.success();toast("全对，太棒了！已自动排好 5 次复习");}
+  else{SND.press();toast("批改好了，错 "+(n-right)+" 个已标红，复习计划也排好了");}
   addPlan(curTag, n);
 }
 
@@ -315,10 +371,11 @@ function addPlan(tag, n){
   p.unshift({id:"p"+Date.now(), tag:tag, words:n, dates:dates, done:[false,false,false,false,false], created:dstr(new Date())});
   if(p.length>60)p=p.slice(0,60);
   savePlans(p); renderPlans();
+  if(!storageOK){$("planList").insertAdjacentHTML("afterbegin",storageNotice());}
 }
 function renderPlans(){
   var p=loadPlans();
-  if(!p.length){$("planList").innerHTML='<p style="color:var(--sub);font-size:13px">还没有计划，提交一次批改就会自动生成。</p>';return;}
+  if(!p.length){$("planList").innerHTML=(storageOK?"":storageNotice())+'<p style="color:var(--sub);font-size:13px">还没有计划，提交一次批改就会自动生成。</p>';return;}
   var today=dstr(new Date());
   $("planList").innerHTML = p.map(function(pl,pi){
     var slots = pl.dates.map(function(d,di){
@@ -365,9 +422,14 @@ function buildPrint(withAns){
   return h;
 }
 function doPrint(){
-  if(!curWords.length){toast("先生成默写卷");return;}
-  $("printArea").innerHTML = buildPrint($("optWithAns").checked);
-  window.print();
+  if(!curWords.length){SND.error();toast("先点「生成默写卷」，再打印哦");return;}
+  var btn=$("btnPrint");
+  btnLoad(btn,null,true);prog(50);
+  setTimeout(function(){
+    $("printArea").innerHTML = buildPrint($("optWithAns").checked);
+    btnLoad(btn,null,false);progDone();SND.press();
+    window.print();
+  },150);
 }
 
 /* ---------- 事件绑定 ---------- */
@@ -396,6 +458,9 @@ function toast(msg){
   clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.style.display="none";},2200);
 }
 
+document.querySelectorAll("button").forEach(function(b){
+  b.addEventListener("pointerdown",function(){SND.press();});
+});
 initSel();
 renderPlans();
 </script>
