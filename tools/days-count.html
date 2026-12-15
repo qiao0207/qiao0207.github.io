@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>纪念日与倒数天数计算器</title>
+<style>
+  :root{
+    --bg:#f5f6fa; --card:#ffffff; --ink:#2b2f36; --sub:#8a909c;
+    --main:#4f6ef2; --main-soft:#eef1ff; --ok:#2fa36b; --warn:#e8a33d;
+    --line:#e8eaf0; --danger:#e05b5b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;padding:24px 16px 60px}
+  .wrap{max-width:720px;margin:0 auto}
+  h1{font-size:22px;margin-bottom:4px}
+  .tip{color:var(--sub);font-size:13px;margin-bottom:20px}
+  .panel{background:var(--card);border-radius:14px;padding:18px;box-shadow:0 2px 10px rgba(30,40,70,.06);margin-bottom:16px}
+  .panel h2{font-size:15px;margin-bottom:12px;color:var(--main)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+  .field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:130px}
+  .field label{font-size:12px;color:var(--sub)}
+  .field input,.field select{border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:14px;background:#fbfcfe;color:var(--ink);outline:none}
+  .field input:focus,.field select:focus{border-color:var(--main)}
+  .btn{border:none;border-radius:8px;padding:10px 18px;font-size:14px;cursor:pointer;background:var(--main);color:#fff}
+  .btn:active{opacity:.85}
+  .btn.ghost{background:var(--main-soft);color:var(--main)}
+  .btn.small{padding:6px 12px;font-size:12px}
+  .quick{border:1px dashed var(--line);border-radius:10px;padding:12px;margin-bottom:14px;background:#fbfcfe}
+  .quick-result{margin-top:10px;font-size:14px;line-height:1.9}
+  .quick-result b{color:var(--main);font-size:16px}
+  .n-day{display:none}
+  .n-day.show{display:flex}
+  .list{display:flex;flex-direction:column;gap:12px}
+  .item{border:1px solid var(--line);border-radius:12px;padding:14px}
+  .item-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .item-name{font-size:16px;font-weight:600}
+  .item-date{font-size:12px;color:var(--sub);margin-top:2px}
+  .del{background:none;border:none;color:var(--sub);cursor:pointer;font-size:16px;line-height:1;padding:4px}
+  .del:hover{color:var(--danger)}
+  .big{display:flex;gap:24px;margin:12px 0 4px;flex-wrap:wrap}
+  .stat .num{font-size:30px;font-weight:700;line-height:1.1}
+  .stat .num.up{color:var(--main)}
+  .stat .num.left{color:var(--ok)}
+  .stat .lab{font-size:12px;color:var(--sub);margin-top:2px}
+  .meta{font-size:13px;color:var(--sub);line-height:1.8}
+  .meta em{font-style:normal;color:var(--warn);font-weight:600}
+  .empty{text-align:center;color:var(--sub);font-size:13px;padding:26px 0}
+  .foot{color:var(--sub);font-size:12px;text-align:center;margin-top:24px}
+  .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:rgba(40,44,52,.92);color:#fff;padding:9px 18px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .25s;pointer-events:none}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>纪念日与倒数天数计算器</h1>
+  <div class="tip">算「已经过去多少天」和「距离下一个纪念日还剩多少天」，支持每年 / 每 N 天重复提醒，数据存在本机浏览器里。</div>
+
+  <div class="panel">
+    <h2>快速计算（不保存）</h2>
+    <div class="row">
+      <div class="field">
+        <label>选一个日期</label>
+        <input type="date" id="q-date">
+      </div>
+      <button class="btn ghost" id="q-btn">算一算</button>
+    </div>
+    <div class="quick-result" id="q-result"></div>
+  </div>
+
+  <div class="panel">
+    <h2>添加纪念日（自动保存到本机）</h2>
+    <div class="row">
+      <div class="field" style="min-width:110px">
+        <label>名称</label>
+        <input type="text" id="a-name" placeholder="如：在一起纪念日" maxlength="20">
+      </div>
+      <div class="field" style="min-width:140px">
+        <label>日期</label>
+        <input type="date" id="a-date">
+      </div>
+      <div class="field" style="min-width:110px">
+        <label>重复提醒</label>
+        <select id="a-repeat">
+          <option value="none">不重复</option>
+          <option value="year">每年</option>
+          <option value="nday">每 N 天</option>
+        </select>
+      </div>
+      <div class="field n-day" id="n-day-field" style="min-width:90px;max-width:110px">
+        <label>N（天）</label>
+        <input type="number" id="a-nday" min="1" max="3650" placeholder="如 100">
+      </div>
+      <button class="btn" id="a-btn">添加</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>我的纪念日</h2>
+    <div class="list" id="list"></div>
+    <div class="empty" id="empty">还没有添加纪念日，上面加一个试试。</div>
+  </div>
+
+  <div class="foot">数据仅保存在当前浏览器（localStorage），清除浏览器数据会丢失。</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  var KEY = 'days_count_items_v1';
+  var DAY = 86400000;
+
+  // ---- 日期工具（全部按本地时区的自然日计算）----
+  function midnight(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function parseDate(str){
+    var p = String(str||'').split('-');
+    if(p.length !== 3) return null;
+    var y = +p[0], m = +p[1], d = +p[2];
+    if(!y || !m || !d || m < 1 || m > 12 || d < 1 || d > 31) return null;
+    var dt = new Date(y, m-1, d);
+    if(dt.getFullYear() !== y || dt.getMonth() !== m-1 || dt.getDate() !== d) return null;
+    return dt;
+  }
+  function fmt(d){
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  // 已过天数：start 在过去为正数，未来为负；今天为 0
+  function daysSince(start, now){ return Math.round((midnight(now) - midnight(start)) / DAY); }
+  // 下一个重复节点：返回 {date, isToday}
+  function nextOccur(start, repeat, n, now){
+    if(repeat === 'none'){
+      var diff = daysSince(start, now);
+      if(diff > 0) return null; // 已过去且不重复，没有"剩余"
+      return {date: start, isToday: diff === 0};
+    }
+    if(repeat === 'year'){
+      var y = now.getFullYear();
+      var cand = new Date(y, start.getMonth(), start.getDate());
+      // 2月29日在平年落到3月1日处理
+      if(cand.getMonth() !== start.getMonth()){ cand = new Date(y, start.getMonth()+1, 1); }
+      if(daysSince(cand, now) < 0) return {date: cand, isToday: false};
+      if(daysSince(cand, now) === 0) return {date: cand, isToday: true};
+      var ny = new Date(y+1, start.getMonth(), start.getDate());
+      if(ny.getMonth() !== start.getMonth()){ ny = new Date(y+1, start.getMonth()+1, 1); }
+      return {date: ny, isToday: false};
+    }
+    // 每N天
+    var diff2 = daysSince(start, now);
+    if(diff2 < 0) return {date: start, isToday: false};
+    if(diff2 === 0) return {date: start, isToday: true};
+    var k = Math.ceil(diff2 / n);
+    if(diff2 % n === 0) return {date: midnight(now), isToday: true};
+    return {date: new Date(midnight(start).getTime() + k*n*DAY), isToday: false};
+  }
+  // 已经过了多少个完整周期（每年→几周年；每N天→第几个N天）
+  function fullCycles(start, repeat, n, now){
+    var diff = daysSince(start, now);
+    if(diff < 0) return 0;
+    if(repeat === 'year'){
+      var ann = new Date(now.getFullYear(), start.getMonth(), start.getDate());
+      if(ann.getMonth() !== start.getMonth()) ann = new Date(now.getFullYear(), start.getMonth()+1, 1);
+      return daysSince(ann, now) >= 0 ? now.getFullYear() - start.getFullYear() : now.getFullYear() - start.getFullYear() - 1;
+    }
+    if(repeat === 'nday') return Math.floor(diff / n);
+    return 0;
+  }
+
+  // ---- 快速计算 ----
+  var qBtn = document.getElementById('q-btn');
+  var qDate = document.getElementById('q-date');
+  var qResult = document.getElementById('q-result');
+  qDate.value = fmt(new Date());
+  qBtn.addEventListener('click', function(){
+    var d = parseDate(qDate.value);
+    if(!d){ qResult.innerHTML = '<span style="color:#e05b5b">日期不对，重新选一下。</span>'; return; }
+    var now = new Date();
+    var since = daysSince(d, now);
+    var html = '<b>' + fmt(d) + '</b>：';
+    if(since > 0){
+      html += '已经过去 <b>' + since + '</b> 天';
+    }else if(since === 0){
+      html += '就是今天';
+    }else{
+      html += '还有 <b>' + (-since) + '</b> 天到这一天';
+    }
+    if(since >= 0){
+      var nx = nextOccur(d, 'year', 1, now);
+      if(nx && !nx.isToday){
+        var left = -daysSince(nx.date, now);
+        html += '；明年同一天还剩 <b>' + left + '</b> 天';
+      }
+    }
+    qResult.innerHTML = html;
+  });
+
+  // ---- 列表 ----
+  var listEl = document.getElementById('list');
+  var emptyEl = document.getElementById('empty');
+  function load(){ try{ return JSON.parse(localStorage.getItem(KEY)) || []; }catch(e){ return []; } }
+  function save(items){ localStorage.setItem(KEY, JSON.stringify(items)); }
+  function toast(msg){
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    setTimeout(function(){ t.classList.remove('show'); }, 1600);
+  }
+
+  function render(){
+    var items = load();
+    var now = new Date();
+    listEl.innerHTML = '';
+    emptyEl.style.display = items.length ? 'none' : 'block';
+    items.forEach(function(it, idx){
+      var start = parseDate(it.date);
+      var div = document.createElement('div');
+      div.className = 'item';
+      if(!start){
+        div.innerHTML = '<div class="item-top"><div><div class="item-name">' + esc(it.name) +
+          '</div><div class="item-date">日期数据有误（' + esc(it.date) + '）</div></div><button class="del" data-i="'+idx+'" title="删除">×</button></div>';
+        listEl.appendChild(div);
+        return;
+      }
+      var since = daysSince(start, now);
+      var nx = nextOccur(start, it.repeat, it.n, now);
+      var left = nx ? -daysSince(nx.date, now) : null;
+      var cyc = fullCycles(start, it.repeat, it.n, now);
+
+      var repeatTxt = it.repeat === 'year' ? '每年重复' : (it.repeat === 'nday' ? '每 ' + it.n + ' 天重复' : '不重复');
+      var topHtml =
+        '<div class="item-top"><div><div class="item-name">' + esc(it.name) + '</div>' +
+        '<div class="item-date">' + fmt(start) + ' · ' + repeatTxt + '</div></div>' +
+        '<button class="del" data-i="' + idx + '" title="删除">×</button></div>';
+
+      var bigHtml = '';
+      if(since > 0){
+        bigHtml += '<div class="stat"><div class="num up">' + since + '</div><div class="lab">已过天数</div></div>';
+      }else if(since === 0){
+        bigHtml += '<div class="stat"><div class="num up">0</div><div class="lab">今天开始</div></div>';
+      }else{
+        bigHtml += '<div class="stat"><div class="num left">' + (-since) + '</div><div class="lab">距开始还剩（天）</div></div>';
+      }
+      if(nx){
+        var lab = left === 0 ? '今天就是节点' : '距下次还剩（天）';
+        bigHtml += '<div class="stat"><div class="num left">' + Math.max(left,0) + '</div><div class="lab">' + lab + '</div></div>';
+      }
+
+      var metaParts = [];
+      if(nx) metaParts.push('下次节点：<em>' + fmt(nx.date) + '</em>');
+      if(it.repeat === 'year' && since >= 0) metaParts.push('下一次是第 <em>' + (cyc + 1) + '</em> 周年');
+      if(it.repeat === 'nday' && since >= 0) metaParts.push('已满 <em>' + cyc + '</em> 个「' + it.n + '天」周期');
+      if(!nx && since > 0) metaParts.push('已过去，未开重复');
+      var metaHtml = '<div class="meta">' + metaParts.join(' · ') + '</div>';
+
+      div.innerHTML = topHtml + '<div class="big">' + bigHtml + '</div>' + metaHtml;
+      listEl.appendChild(div);
+    });
+
+    listEl.querySelectorAll('.del').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var i = +btn.getAttribute('data-i');
+        var items = load();
+        var name = items[i] ? items[i].name : '';
+        items.splice(i, 1);
+        save(items);
+        render();
+        toast('已删除「' + name + '」');
+      });
+    });
+  }
+  function esc(s){
+    return String(s||'').replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  // ---- 添加 ----
+  var repeatSel = document.getElementById('a-repeat');
+  var nField = document.getElementById('n-day-field');
+  repeatSel.addEventListener('change', function(){
+    nField.classList.toggle('show', repeatSel.value === 'nday');
+  });
+  document.getElementById('a-btn').addEventListener('click', function(){
+    var name = document.getElementById('a-name').value.trim();
+    var date = document.getElementById('a-date').value;
+    var repeat = repeatSel.value;
+    var n = parseInt(document.getElementById('a-nday').value, 10);
+    if(!date){ toast('先选个日期'); return; }
+    if(!parseDate(date)){ toast('日期不对，重新选'); return; }
+    if(repeat === 'nday' && (!n || n < 1)){ toast('每 N 天的 N 要填 1 以上的数'); return; }
+    if(!name) name = fmt(parseDate(date)) + ' 的纪念日';
+    var items = load();
+    items.push({ name: name, date: date, repeat: repeat, n: (repeat === 'nday' ? n : null) });
+    save(items);
+    document.getElementById('a-name').value = '';
+    document.getElementById('a-date').value = '';
+    render();
+    toast('已添加并保存到本机');
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
