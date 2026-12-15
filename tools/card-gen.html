@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>生日贺卡生成器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
+    background: linear-gradient(135deg, #fdf2f8 0%, #fefce8 50%, #eff6ff 100%);
+    min-height: 100vh; padding: 24px 16px; color: #374151;
+  }
+  .page { max-width: 1080px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 28px; }
+  header h1 { font-size: 30px; color: #db2777; letter-spacing: 2px; }
+  header p { margin-top: 8px; color: #9ca3af; font-size: 14px; }
+  .layout { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .panel {
+    background: #fff; border-radius: 16px; padding: 22px;
+    box-shadow: 0 6px 24px rgba(219, 39, 119, 0.08);
+  }
+  .panel-left { flex: 1 1 380px; min-width: 340px; }
+  .panel-right { flex: 1 1 420px; min-width: 340px; text-align: center; }
+  .section-title { font-size: 15px; font-weight: 700; color: #db2777; margin-bottom: 12px; }
+  .tpl-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .tpl-item {
+    border: 2px solid #e5e7eb; border-radius: 12px; padding: 8px 6px;
+    cursor: pointer; text-align: center; transition: all .15s; background: #fff;
+  }
+  .tpl-item:hover { border-color: #f9a8d4; }
+  .tpl-item.active { border-color: #db2777; background: #fdf2f8; }
+  .tpl-swatch { width: 100%; height: 44px; border-radius: 8px; margin-bottom: 6px; }
+  .tpl-name { font-size: 12px; color: #6b7280; }
+  .tpl-item.active .tpl-name { color: #db2777; font-weight: 700; }
+  .field { margin-top: 16px; }
+  .field label { display: block; font-size: 13px; color: #6b7280; margin-bottom: 6px; }
+  .field input, .field textarea {
+    width: 100%; border: 1.5px solid #e5e7eb; border-radius: 10px;
+    padding: 10px 12px; font-size: 15px; font-family: inherit; color: #374151;
+    outline: none; transition: border-color .15s; resize: vertical;
+  }
+  .field input:focus, .field textarea:focus { border-color: #db2777; }
+  .field textarea { min-height: 88px; line-height: 1.6; }
+  .export-row { margin-top: 20px; display: flex; gap: 12px; justify-content: center; }
+  button {
+    border: none; border-radius: 999px; padding: 12px 32px;
+    font-size: 15px; font-weight: 700; cursor: pointer; transition: transform .1s, box-shadow .15s;
+    font-family: inherit;
+  }
+  button:active { transform: scale(0.97); }
+  #btnExport {
+    background: linear-gradient(135deg, #db2777, #f472b6); color: #fff;
+    box-shadow: 0 4px 14px rgba(219, 39, 119, 0.35);
+  }
+  #btnExport:hover { box-shadow: 0 6px 18px rgba(219, 39, 119, 0.45); }
+  #btnRandom {
+    background: #fff; color: #db2777; border: 2px solid #f9a8d4; font-weight: 600;
+  }
+  #previewWrap { display: flex; justify-content: center; }
+  #cardCanvas {
+    width: 100%; max-width: 420px; height: auto;
+    border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,0.14);
+  }
+  .hint { font-size: 12px; color: #9ca3af; margin-top: 12px; }
+  .tip {
+    margin-top: 14px; font-size: 12px; color: #9ca3af; text-align: center;
+  }
+  @media (max-width: 760px) {
+    .tpl-grid { grid-template-columns: repeat(2, 1fr); }
+    .layout { flex-direction: column-reverse; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>🎂 生日贺卡生成器</h1>
+    <p>选模板 → 填名字和祝福语 → 一键导出图片，纯本地生成，不上传任何数据</p>
+  </header>
+
+  <div class="layout">
+    <div class="panel panel-left">
+      <div class="section-title">① 选模板</div>
+      <div class="tpl-grid" id="tplGrid"></div>
+
+      <div class="field">
+        <label>寿星的名字</label>
+        <input id="inpName" type="text" maxlength="20" placeholder="例如：小明 / 亲爱的妈妈" value="小明">
+      </div>
+
+      <div class="field">
+        <label>祝福语（每行一句，太长会自动换行）</label>
+        <textarea id="inpMsg" placeholder="写下你的祝福…">祝你生日快乐，天天开心，万事顺遂！</textarea>
+      </div>
+
+      <div class="field">
+        <label>落款（可留空）</label>
+        <input id="inpFrom" type="text" maxlength="20" placeholder="例如：爱你的朋友" value="">
+      </div>
+
+      <div class="export-row">
+        <button id="btnRandom">换一句祝福</button>
+        <button id="btnExport">导出图片</button>
+      </div>
+      <div class="tip">导出的是高清 PNG，可直接保存或发给寿星 💌</div>
+    </div>
+
+    <div class="panel panel-right">
+      <div class="section-title">② 实时预览</div>
+      <div id="previewWrap"><canvas id="cardCanvas" width="1000" height="1400"></canvas></div>
+      <div class="hint">左边改内容，这里立即更新</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- 模板定义 ----------
+var TEMPLATES = [
+  {
+    id: "cake", name: "奶油蛋糕",
+    swatch: "linear-gradient(160deg,#ffe4ec,#fbcfe8)",
+    bg: ["#fff1f5", "#fbcfe8"],
+    titleColor: "#be185d", nameColor: "#db2777", msgColor: "#9d174d", fromColor: "#a855f7",
+    decor: drawCakeDecor
+  },
+  {
+    id: "night", name: "星空烛光",
+    swatch: "linear-gradient(160deg,#1e3a5f,#312e81)",
+    bg: ["#1e2a5e", "#312e81"],
+    titleColor: "#fde047", nameColor: "#fef3c7", msgColor: "#e0e7ff", fromColor: "#fbbf24",
+    decor: drawNightDecor
+  },
+  {
+    id: "garden", name: "清新花环",
+    swatch: "linear-gradient(160deg,#f0fdf4,#bbf7d0)",
+    bg: ["#fefce8", "#dcfce7"],
+    titleColor: "#166534", nameColor: "#15803d", msgColor: "#14532d", fromColor: "#ca8a04",
+    decor: drawGardenDecor
+  },
+  {
+    id: "sunny", name: "极简暖阳",
+    swatch: "linear-gradient(160deg,#fffbeb,#fde68a)",
+    bg: ["#fffdf5", "#fef3c7"],
+    titleColor: "#b45309", nameColor: "#d97706", msgColor: "#78350f", fromColor: "#d97706",
+    decor: drawSunnyDecor
+  }
+];
+
+var BLESSINGS = [
+  "祝你生日快乐，天天开心，万事顺遂！",
+  "又长大一岁啦，愿你所求皆如愿，所行化坦途！",
+  "愿你的生日充满欢笑，新的一岁光芒万丈！",
+  "生日快乐！愿你被这个世界温柔以待！",
+  "愿你眼里有星辰，心中有暖阳，生日快乐！",
+  "吹灭蜡烛那一刻，所有愿望都会实现哦！"
+];
+
+var tplIndex = 0;
+var canvas = document.getElementById("cardCanvas");
+var ctx = canvas.getContext("2d");
+var W = canvas.width, H = canvas.height;
+
+// ---------- 小工具 ----------
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+function gradBg(c1, c2) {
+  var g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  return g;
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function star(cx, cy, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (var i = 0; i < 5; i++) {
+    var a = -Math.PI / 2 + i * 2 * Math.PI / 5;
+    var a2 = a + Math.PI / 5;
+    ctx.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a));
+    ctx.lineTo(cx + r * 0.45 * Math.cos(a2), cy + r * 0.45 * Math.sin(a2));
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+function balloon(x, y, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(x, y, r * 0.78, r, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = color; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, y + r);
+  ctx.quadraticCurveTo(x + r * 0.3, y + r + 18, x, y + r + 34);
+  ctx.stroke();
+}
+
+function flower(x, y, pr, pc, cc) {
+  ctx.fillStyle = pc;
+  for (var i = 0; i < 6; i++) {
+    var a = i * Math.PI / 3;
+    ctx.beginPath();
+    ctx.ellipse(x + pr * Math.cos(a), y + pr * Math.sin(a), pr * 0.62, pr * 0.62, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = cc;
+  ctx.beginPath();
+  ctx.arc(x, y, pr * 0.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// 祝福语按宽度换行
+function wrapText(text, font, maxWidth) {
+  ctx.font = font;
+  var lines = [];
+  text.split("\n").forEach(function (para) {
+    if (!para) { lines.push(""); return; }
+    var cur = "";
+    for (var i = 0; i < para.length; i++) {
+      var test = cur + para[i];
+      if (ctx.measureText(test).width > maxWidth && cur) {
+        lines.push(cur); cur = para[i];
+      } else { cur = test; }
+    }
+    if (cur) lines.push(cur);
+  });
+  return lines;
+}
+
+// ---------- 各模板装饰 ----------
+function drawCakeDecor() {
+  // 漂浮气球
+  balloon(120, 200, 44, "rgba(244,114,182,0.75)");
+  balloon(230, 130, 34, "rgba(251,191,36,0.7)");
+  balloon(880, 190, 44, "rgba(167,139,250,0.7)");
+  balloon(790, 110, 32, "rgba(96,165,250,0.7)");
+  // 彩旗
+  ctx.globalAlpha = 0.8;
+  var flagColors = ["#f472b6", "#fbbf24", "#60a5fa", "#a78bfa", "#34d399"];
+  for (var i = 0; i < 9; i++) {
+    var x = 100 + i * 100, y = 80 + Math.sin(i * 0.9) * 14;
+    ctx.fillStyle = flagColors[i % 5];
+    ctx.beginPath();
+    ctx.moveTo(x, y); ctx.lineTo(x + 56, y); ctx.lineTo(x + 28, y + 46);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // 蛋糕（三层）
+  var cx = W / 2, baseY = H - 120;
+  ctx.save();
+  ctx.shadowColor = "rgba(190,24,93,0.25)"; ctx.shadowBlur = 30; ctx.shadowOffsetY = 12;
+  ctx.fillStyle = "#f9a8d4"; roundRect(cx - 230, baseY - 90, 460, 100, 22); ctx.fill();
+  ctx.fillStyle = "#fbcfe8"; roundRect(cx - 175, baseY - 175, 350, 95, 20); ctx.fill();
+  ctx.fillStyle = "#fce7f3"; roundRect(cx - 120, baseY - 255, 240, 90, 18); ctx.fill();
+  ctx.restore();
+  // 奶油滴
+  ctx.fillStyle = "#fff";
+  for (var i = 0; i < 9; i++) {
+    ctx.beginPath();
+    ctx.arc(cx - 230 + 26 + i * 51, baseY - 90, 12, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // 蜡烛与火苗
+  for (var i = 0; i < 5; i++) {
+    var x = cx - 88 + i * 44;
+    ctx.fillStyle = i % 2 ? "#a78bfa" : "#f472b6";
+    roundRect(x - 5, baseY - 320, 10, 65, 5); ctx.fill();
+    ctx.fillStyle = "#fbbf24";
+    ctx.beginPath();
+    ctx.ellipse(x, baseY - 335, 7, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fef3c7";
+    ctx.beginPath();
+    ctx.ellipse(x, baseY - 331, 3.5, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // 圆点纸屑
+  var dots = ["#f472b6", "#fbbf24", "#60a5fa", "#34d399", "#a78bfa"];
+  for (var i = 0; i < 26; i++) {
+    var x = (Math.sin(i * 37.7) * 0.5 + 0.5) * W;
+    var y = (Math.sin(i * 91.3) * 0.5 + 0.5) * (H - 400);
+    ctx.fillStyle = dots[i % 5];
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    ctx.arc(x, y, 5 + (i % 3) * 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawNightDecor() {
+  // 星星
+  for (var i = 0; i < 60; i++) {
+    var x = (Math.sin(i * 127.1) * 0.5 + 0.5) * W;
+    var y = (Math.sin(i * 311.7) * 0.5 + 0.5) * H;
+    var r = 2 + (i % 4);
+    ctx.fillStyle = "rgba(253,224,71," + (0.3 + (i % 5) * 0.13) + ")";
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  star(150, 170, 26, "#fde047");
+  star(870, 240, 20, "#fef08a");
+  star(220, 420, 15, "#facc15");
+  star(800, 460, 15, "#facc15");
+  // 月亮
+  ctx.fillStyle = "#fde047";
+  ctx.beginPath();
+  ctx.arc(830, 150, 56, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#1e2a5e";
+  ctx.beginPath();
+  ctx.arc(812, 138, 48, 0, Math.PI * 2);
+  ctx.fill();
+  // 底部蜡烛
+  var cx = W / 2, baseY = H - 110;
+  for (var i = 0; i < 3; i++) {
+    var x = cx - 50 + i * 50;
+    var hgt = 90 + i * 14;
+    ctx.fillStyle = ["#f472b6", "#a78bfa", "#60a5fa"][i];
+    roundRect(x - 7, baseY - hgt, 14, hgt, 6); ctx.fill();
+    ctx.fillStyle = "#fde047";
+    ctx.beginPath();
+    ctx.ellipse(x, baseY - hgt - 16, 8, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // 地面
+  ctx.fillStyle = "rgba(253,224,71,0.12)";
+  ctx.beginPath();
+  ctx.ellipse(cx, baseY + 30, 320, 44, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawGardenDecor() {
+  // 四角花环
+  flower(120, 130, 26, "rgba(248,113,113,0.85)", "#fde047");
+  flower(210, 200, 18, "rgba(251,191,36,0.85)", "#fff");
+  flower(880, 130, 26, "rgba(96,165,250,0.85)", "#fde047");
+  flower(790, 200, 18, "rgba(52,211,153,0.85)", "#fff");
+  flower(120, H - 160, 26, "rgba(167,139,250,0.85)", "#fff");
+  flower(210, H - 230, 18, "rgba(248,113,113,0.85)", "#fde047");
+  flower(880, H - 160, 26, "rgba(251,191,36,0.85)", "#fff");
+  flower(790, H - 230, 18, "rgba(96,165,250,0.85)", "#fff");
+  // 叶子
+  ctx.strokeStyle = "rgba(34,197,94,0.6)"; ctx.lineWidth = 5; ctx.lineCap = "round";
+  [[110, 190, 150, 250], [890, 190, 850, 250], [110, H - 200, 150, H - 260], [890, H - 200, 850, H - 260]].forEach(function (p) {
+    ctx.beginPath();
+    ctx.moveTo(p[0], p[1]);
+    ctx.quadraticCurveTo((p[0] + p[2]) / 2 + 30, (p[1] + p[3]) / 2, p[2], p[3]);
+    ctx.stroke();
+  });
+  // 小蝴蝶
+  ctx.fillStyle = "rgba(244,114,182,0.8)";
+  ctx.beginPath();
+  ctx.ellipse(510, 190, 14, 10, 0.4, 0, Math.PI * 2);
+  ctx.ellipse(534, 190, 14, 10, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+  // 内边框
+  ctx.strokeStyle = "rgba(22,101,52,0.35)";
+  ctx.lineWidth = 3;
+  roundRect(70, 70, W - 140, H - 140, 26);
+  ctx.stroke();
+}
+
+function drawSunnyDecor() {
+  // 太阳光芒
+  var cx = W / 2, cy = 200;
+  ctx.strokeStyle = "rgba(217,119,6,0.35)"; ctx.lineWidth = 4;
+  for (var i = 0; i < 12; i++) {
+    var a = i * Math.PI / 6;
+    ctx.beginPath();
+    ctx.moveTo(cx + 105 * Math.cos(a), cy + 105 * Math.sin(a));
+    ctx.lineTo(cx + 150 * Math.cos(a), cy + 150 * Math.sin(a));
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#fbbf24";
+  ctx.beginPath();
+  ctx.arc(cx, cy, 88, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fde68a";
+  ctx.beginPath();
+  ctx.arc(cx - 24, cy - 22, 26, 0, Math.PI * 2);
+  ctx.fill();
+  // 圆点
+  var dots = ["rgba(251,191,36,0.6)", "rgba(217,119,6,0.35)", "rgba(180,83,9,0.25)"];
+  for (var i = 0; i < 22; i++) {
+    var x = (Math.sin(i * 53.7) * 0.5 + 0.5) * W;
+    var y = 400 + (Math.sin(i * 71.3) * 0.5 + 0.5) * (H - 560);
+    ctx.fillStyle = dots[i % 3];
+    ctx.beginPath();
+    ctx.arc(x, y, 6 + (i % 4) * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // 底部山丘曲线
+  ctx.fillStyle = "rgba(251,191,36,0.35)";
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  ctx.quadraticCurveTo(W * 0.3, H - 130, W * 0.55, H - 60);
+  ctx.quadraticCurveTo(W * 0.8, H, W, H - 80);
+  ctx.lineTo(W, H);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// ---------- 主绘制 ----------
+function drawCard() {
+  var tpl = TEMPLATES[tplIndex];
+  var name = document.getElementById("inpName").value.trim() || "亲爱的朋友";
+  var msg = document.getElementById("inpMsg").value.trim() || "祝你生日快乐！";
+  var from = document.getElementById("inpFrom").value.trim();
+
+  // 背景
+  ctx.fillStyle = gradBg(tpl.bg[0], tpl.bg[1]);
+  ctx.fillRect(0, 0, W, H);
+  tpl.decor();
+
+  // 内容区
+  ctx.textAlign = "center";
+  var top = 330;
+
+  // "致 XXX"
+  ctx.font = "600 46px 'PingFang SC','Microsoft YaHei',sans-serif";
+  ctx.fillStyle = tpl.nameColor;
+  ctx.fillText("致  " + name, W / 2, top);
+  top += 24;
+
+  // 分隔小线
+  ctx.strokeStyle = tpl.nameColor; ctx.globalAlpha = 0.5; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 90, top); ctx.lineTo(W / 2 + 90, top);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // 大标题
+  top += 150;
+  ctx.font = "900 110px 'PingFang SC','Microsoft YaHei',sans-serif";
+  ctx.fillStyle = tpl.titleColor;
+  ctx.fillText("生日快乐", W / 2, top);
+
+  // 祝福语
+  var msgFont = "500 44px 'PingFang SC','Microsoft YaHei',sans-serif";
+  var lines = wrapText(msg, msgFont, 720);
+  top += 130;
+  ctx.font = msgFont;
+  ctx.fillStyle = tpl.msgColor;
+  lines.slice(0, 7).forEach(function (line) {
+    ctx.fillText(line, W / 2, top);
+    top += 72;
+  });
+
+  // 落款
+  if (from) {
+    ctx.font = "500 38px 'PingFang SC','Microsoft YaHei',sans-serif";
+    ctx.fillStyle = tpl.fromColor;
+    ctx.fillText("—— " + from, W - 180, H - 320);
+  }
+}
+
+// ---------- 模板选择 UI ----------
+var grid = document.getElementById("tplGrid");
+TEMPLATES.forEach(function (t, i) {
+  var div = document.createElement("div");
+  div.className = "tpl-item" + (i === 0 ? " active" : "");
+  div.innerHTML = '<div class="tpl-swatch" style="background:' + t.swatch + '"></div><div class="tpl-name">' + t.name + '</div>';
+  div.onclick = function () {
+    tplIndex = i;
+    document.querySelectorAll(".tpl-item").forEach(function (el) { el.classList.remove("active"); });
+    div.classList.add("active");
+    drawCard();
+  };
+  grid.appendChild(div);
+});
+
+// ---------- 事件 ----------
+["inpName", "inpMsg", "inpFrom"].forEach(function (id) {
+  document.getElementById(id).addEventListener("input", drawCard);
+});
+
+document.getElementById("btnRandom").onclick = function () {
+  var msgs = BLESSINGS.filter(function (m) { return m !== document.getElementById("inpMsg").value; });
+  document.getElementById("inpMsg").value = msgs[Math.floor(Math.random() * msgs.length)];
+  drawCard();
+};
+
+document.getElementById("btnExport").onclick = function () {
+  drawCard();
+  var name = document.getElementById("inpName").value.trim() || "贺卡";
+  var a = document.createElement("a");
+  a.download = "生日贺卡_" + name + ".png";
+  a.href = canvas.toDataURL("image/png");
+  a.click();
+};
+
+// 首次绘制
+drawCard();
+</script>
+</body>
+</html>
