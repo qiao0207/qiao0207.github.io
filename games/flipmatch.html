@@ -10,7 +10,7 @@ html,body{margin:0;padding:0;height:100%;background:#e8e4d8;overflow:hidden;}
 #cvBox{position:relative;height:100dvh;aspect-ratio:420/720;max-width:100vw;margin:0 auto;}
 canvas{width:100%;height:100%;display:block;touch-action:none;}
 #hud{position:absolute;inset:0;pointer-events:none;}
-#muteBtn{position:absolute;top:10px;right:10px;pointer-events:auto;width:48px;height:48px;border-radius:50%;border:none;background:transparent center/100% 100% no-repeat url(assets/flipmatch/btn_sound.jpg);cursor:pointer;padding:0;transition:transform .12s ease,filter .12s ease;}
+#muteBtn{position:absolute;top:10px;right:10px;pointer-events:auto;width:48px;height:48px;border-radius:50%;border:none;background:transparent center/100% 100% no-repeat;cursor:pointer;padding:0;transition:transform .12s ease,filter .12s ease;}
 #muteBtn:active{transform:scale(.92);filter:brightness(.9);}
 #muteBtn.muted{filter:grayscale(1) brightness(.8);}
 </style>
@@ -56,6 +56,7 @@ const IMG={};
   IMG[n]={im:im,ok:false,fx:null,iw:0,ih:0};
   im.onload=()=>{IMG[n].ok=true;if(n==='fx_flip'||n==='fx_success')keyFX(n);};
 });
+const mb=document.getElementById('muteBtn');if(mb)mb.style.backgroundImage='url('+A_DATA.btn_sound+')';
 /* 特效白底→抠白成透明（接入规范第4条：mix-blend-mode:screen 或先抠白底，canvas 取抠白，效果等同 screen 且不压底色） */
 function keyFX(n){
   const s=IMG[n];
