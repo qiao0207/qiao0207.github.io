@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数学口算出题器</title>
+<style>
+  :root{
+    --blue:#2B5CE6; --green:#34B96F; --orange:#FF8A3D;
+    --bg:#F5F7FB; --card:#FFFFFF; --ink:#1E2A3A; --muted:#7B8698;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{width:100%;max-width:100%;overflow-x:hidden;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg); color:var(--ink); min-height:100vh;
+    padding:16px 14px 40px;
+  }
+  #loadbar{
+    position:fixed;top:0;left:0;height:3px;width:0;
+    background:linear-gradient(90deg,var(--blue),var(--green));
+    transition:width .3s ease;z-index:99;border-radius:0 3px 3px 0;
+  }
+  header{max-width:640px;margin:0 auto 16px;}
+  h1{font-size:22px;font-weight:700;display:flex;align-items:center;gap:8px;}
+  h1 .dot{width:26px;height:26px;border-radius:8px;background:var(--blue);display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:14px;}
+  .sub{color:var(--muted);font-size:13px;margin-top:4px;}
+  .card{
+    background:var(--card);border-radius:var(--radius);
+    box-shadow:0 2px 10px rgba(30,42,58,.06);
+    padding:16px;max-width:640px;margin:0 auto 14px;
+  }
+  .label{font-size:14px;font-weight:600;margin-bottom:8px;display:block;}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;}
+  .chip{
+    border:1.5px solid #D8DEEA;background:#fff;color:var(--ink);
+    border-radius:999px;padding:8px 16px;font-size:14px;cursor:pointer;
+    transition:transform .08s ease, background .12s, border-color .12s;
+    user-select:none;
+  }
+  .chip:active{transform:scale(.94);}
+  .chip.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600;}
+  .chip.on.green{background:var(--green);border-color:var(--green);}
+  .chip.on.orange{background:var(--orange);border-color:var(--orange);}
+  .row2{display:flex;gap:10px;margin-top:12px;}
+  .row2>*{flex:1;}
+  select{
+    width:100%;padding:10px 12px;border:1.5px solid #D8DEEA;border-radius:10px;
+    font-size:14px;background:#fff;color:var(--ink);appearance:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%237B8698'/></svg>");
+    background-repeat:no-repeat;background-position:right 12px center;
+    cursor:pointer;
+  }
+  select:focus{outline:none;border-color:var(--blue);}
+  .switchrow{display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:14px;}
+  .switch{position:relative;width:44px;height:24px;background:#D8DEEA;border-radius:12px;cursor:pointer;transition:background .15s;flex:none;}
+  .switch::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.2);}
+  .switch.on{background:var(--green);}
+  .switch.on::after{left:22px;}
+  .btn{
+    display:block;width:100%;padding:14px;border:none;border-radius:12px;
+    font-size:16px;font-weight:700;color:#fff;cursor:pointer;
+    transition:transform .08s ease, filter .12s;
+  }
+  .btn:active{transform:scale(.97);filter:brightness(.92);}
+  .btn-main{background:var(--blue);}
+  .btn-check{background:var(--green);}
+  .btn-ghost{background:#fff;color:var(--blue);border:1.5px solid var(--blue);margin-top:8px;}
+  .statbar{
+    display:flex;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted);
+    max-width:640px;margin:0 auto 10px;align-items:center;
+  }
+  .statbar b{color:var(--ink);}
+  .quiz{max-width:640px;margin:0 auto;}
+  .q{
+    display:flex;align-items:center;gap:8px;background:var(--card);
+    border-radius:12px;padding:12px 14px;margin-bottom:8px;
+    box-shadow:0 1px 6px rgba(30,42,58,.05);
+    transition:border-color .15s;
+    border:1.5px solid transparent;
+  }
+  .q .num{color:var(--muted);font-size:12px;width:26px;flex:none;}
+  .q .expr{font-size:17px;font-weight:600;flex:1;letter-spacing:1px;}
+  .q input{
+    width:84px;flex:none;padding:8px;border:1.5px solid #D8DEEA;border-radius:8px;
+    font-size:16px;text-align:right;font-weight:600;color:var(--ink);
+  }
+  .q input:focus{outline:none;border-color:var(--blue);}
+  .q input:disabled{background:#F0F2F7;color:var(--muted);}
+  .q.ok{border-color:var(--green);background:#F0FAF4;}
+  .q.bad{border-color:var(--orange);background:#FFF6EF;}
+  .q .mark{width:22px;flex:none;text-align:center;font-size:14px;font-weight:700;}
+  .q .mark.ok{color:var(--green);}
+  .q .mark.bad{color:var(--orange);}
+  .result{
+    display:none;max-width:640px;margin:0 auto 14px;padding:16px;
+    border-radius:var(--radius);background:var(--card);
+    box-shadow:0 2px 10px rgba(30,42,58,.06);font-size:15px;
+  }
+  .result.show{display:block;}
+  .result .big{font-size:20px;font-weight:700;margin-bottom:6px;}
+  .result.good{border-top:4px solid var(--green);}
+  .result.meh{border-top:4px solid var(--orange);}
+  .toast{
+    position:fixed;left:50%;bottom:32px;transform:translateX(-50%) translateY(20px);
+    background:rgba(30,42,58,.92);color:#fff;padding:10px 18px;border-radius:10px;
+    font-size:14px;opacity:0;pointer-events:none;transition:all .25s ease;z-index:100;
+    max-width:80vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  footer{max-width:640px;margin:20px auto 0;text-align:center;color:var(--muted);font-size:12px;}
+</style>
+</head>
+<body>
+<div id="loadbar"></div>
+
+<header>
+  <h1><span class="dot">÷</span>数学口算出题器</h1>
+  <div class="sub">选运算和题量 → 生成 → 填答案 → 核对</div>
+</header>
+
+<div class="card">
+  <span class="label">1. 选择运算类型（可多选）</span>
+  <div class="chips" id="ops">
+    <div class="chip on green" data-op="+" role="button">加法</div>
+    <div class="chip on green" data-op="-" role="button">减法</div>
+    <div class="chip" data-op="×" role="button">乘法</div>
+    <div class="chip" data-op="÷" role="button">除法</div>
+  </div>
+  <div class="row2">
+    <div>
+      <span class="label">2. 题量</span>
+      <select id="count">
+        <option value="10">10 题</option>
+        <option value="20" selected>20 题</option>
+        <option value="30">30 题</option>
+        <option value="50">50 题</option>
+        <option value="100">100 题</option>
+      </select>
+    </div>
+    <div>
+      <span class="label">3. 难度</span>
+      <select id="level">
+        <option value="easy">简单（10 以内）</option>
+        <option value="mid" selected>普通（20 以内）</option>
+        <option value="hard">进阶（100 以内）</option>
+      </select>
+    </div>
+  </div>
+  <div class="switchrow">
+    <span>提示音（生成 / 对 / 错提示音）</span>
+    <div class="switch on" id="soundSwitch" role="button" aria-label="提示音开关"></div>
+  </div>
+</div>
+
+<button class="btn btn-main" id="genBtn">开始出题</button>
+<button class="btn btn-ghost" id="fillBtn" style="display:none;margin:8px auto 0;max-width:640px;">一键填参考答案</button>
+
+<div class="statbar" id="statbar" style="display:none;">
+  <span>共 <b id="stTotal">0</b> 题</span>
+  <span>已答 <b id="stDone">0</b></span>
+  <span>答对 <b id="stRight" style="color:var(--green);">0</b></span>
+  <span>答错 <b id="stWrong" style="color:var(--orange);">0</b></span>
+  <span id="stTimer">用时 0 秒</span>
+</div>
+
+<div class="quiz" id="quiz"></div>
+
+<div class="result" id="result">
+  <div class="big" id="resTitle"></div>
+  <div id="resDetail"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+<footer>数学口算出题器 · 20261216 · 答案核对后橙色题可查看正确答案</footer>
+
+<script>
+(function(){
+  "use strict";
+  var state = { questions: [], startedAt: 0, timerId: null };
+  var $ = function(id){ return document.getElementById(id); };
+  var soundOn = true;
+
+  /* ---------- 加载进度条 ---------- */
+  var bar = $("loadbar"), progress = 0;
+  var barTimer = setInterval(function(){
+    progress = Math.min(progress + Math.random()*18, 92);
+    bar.style.width = progress + "%";
+    if(progress >= 92) clearInterval(barTimer);
+  }, 120);
+  window.addEventListener("load", function(){
+    clearInterval(barTimer);
+    bar.style.width = "100%";
+    setTimeout(function(){ bar.style.width = "0"; }, 400);
+  });
+
+  /* ---------- 提示音（Web Audio，无外部资源） ---------- */
+  var audioCtx = null;
+  function beep(freq, dur, delay){
+    if(!soundOn) return;
+    try{
+      if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      var t = audioCtx.currentTime + (delay || 0);
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "sine"; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.12, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + dur);
+    }catch(e){ /* 音频不可用时静默降级 */ }
+  }
+  function soundGen(){ beep(660, .12); beep(880, .12, .12); }
+  function soundRight(){ beep(784, .1); beep(1046, .15, .1); }
+  function soundWrong(){ beep(330, .18); beep(262, .22, .16); }
+
+  $("soundSwitch").addEventListener("click", function(){
+    soundOn = !soundOn;
+    this.classList.toggle("on", soundOn);
+    toast(soundOn ? "提示音已开启" : "提示音已关闭");
+    if(soundOn) beep(880, .1);
+  });
+
+  /* ---------- 友好报错 toast ---------- */
+  var toastTimer = null;
+  function toast(msg){
+    var t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2200);
+  }
+
+  /* ---------- 运算选择 ---------- */
+  document.querySelectorAll("#ops .chip").forEach(function(chip){
+    chip.addEventListener("click", function(){
+      var ops = document.querySelectorAll("#ops .chip.on");
+      if(this.classList.contains("on") && ops.length === 1){
+        toast("至少保留一种运算哦"); return;
+      }
+      this.classList.toggle("on");
+    });
+  });
+
+  /* ---------- 出题 ---------- */
+  function randInt(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
+
+  function makeQuestion(op, level){
+    var max = level === "easy" ? 10 : (level === "mid" ? 20 : 100);
+    var a, b, ans;
+    if(op === "+"){
+      a = randInt(1, max - 1); b = randInt(1, max - a);
+      ans = a + b;
+    } else if(op === "-"){
+      a = randInt(2, max); b = randInt(1, a - 1);
+      ans = a - b;
+    } else if(op === "×"){
+      if(max <= 20){ a = randInt(1, 9); b = randInt(1, 9); }
+      else { a = randInt(2, 12); b = randInt(2, 12); }
+      ans = a * b;
+    } else {
+      if(max <= 20){ b = randInt(1, 9); ans = randInt(1, 9); a = b * ans; }
+      else { b = randInt(2, 12); ans = randInt(2, 12); a = b * ans; }
+      return { expr: a + " ÷ " + b, ans: ans };
+    }
+    return { expr: a + " " + op + " " + b, ans: ans };
+  }
+
+  function startTimer(){
+    clearInterval(state.timerId);
+    state.timerId = setInterval(function(){
+      var s = Math.floor((Date.now() - state.startedAt) / 1000);
+      $("stTimer").textContent = "用时 " + s + " 秒";
+    }, 1000);
+  }
+
+  function updateStats(){
+    var done = 0, right = 0, wrong = 0;
+    state.questions.forEach(function(q){
+      if(q.el.classList.contains("ok")) { done++; right++; }
+      else if(q.el.classList.contains("bad")) { done++; wrong++; }
+    });
+    $("stTotal").textContent = state.questions.length;
+    $("stDone").textContent = done;
+    $("stRight").textContent = right;
+    $("stWrong").textContent = wrong;
+  }
+
+  $("genBtn").addEventListener("click", function(){
+    var ops = Array.prototype.map.call(
+      document.querySelectorAll("#ops .chip.on"), function(c){ return c.dataset.op; });
+    if(ops.length === 0){ toast("请先选择至少一种运算类型"); return; }
+    var count = parseInt($("count").value, 10);
+    var level = $("level").value;
+    var quiz = $("quiz");
+    quiz.innerHTML = "";
+    state.questions = [];
+    for(var i = 0; i < count; i++){
+      var q = makeQuestion(ops[randInt(0, ops.length - 1)], level);
+      var row = document.createElement("div");
+      row.className = "q";
+      row.innerHTML =
+        '<span class="num">' + (i + 1) + '.</span>' +
+        '<span class="expr">' + q.expr + ' =</span>' +
+        '<input type="text" inputmode="numeric" aria-label="第' + (i+1) + '题答案">' +
+        '<span class="mark"></span>';
+      quiz.appendChild(row);
+      var input = row.querySelector("input");
+      var item = { expr: q.expr, ans: q.ans, el: row, input: input };
+      state.questions.push(item);
+      input.addEventListener("input", function(){
+        this.closest(".q").classList.remove("ok", "bad");
+        var mk = this.closest(".q").querySelector(".mark");
+        mk.textContent = ""; mk.className = "mark";
+        updateStats();
+      });
+      input.addEventListener("keydown", function(e){
+        if(e.key === "Enter"){
+          var rows = document.querySelectorAll("#quiz .q input");
+          var idx = Array.prototype.indexOf.call(rows, this);
+          if(idx > -1 && rows[idx + 1]) rows[idx + 1].focus();
+        }
+      });
+    }
+    $("result").classList.remove("show");
+    $("statbar").style.display = "flex";
+    $("fillBtn").style.display = "block";
+    $("genBtn").textContent = "重新出题";
+    state.startedAt = Date.now();
+    startTimer();
+    updateStats();
+    soundGen();
+    toast("已生成 " + count + " 题，开写！");
+    var first = quiz.querySelector("input");
+    if(first) first.focus();
+  });
+
+  /* ---------- 一键填参考答案（自查用，也方便家长演示） ---------- */
+  $("fillBtn").addEventListener("click", function(){
+    if(state.questions.length === 0){ toast("先点「开始出题」生成题目"); return; }
+    state.questions.forEach(function(q){ q.input.value = q.ans; });
+    toast("已填参考答案，点「核对答案」检查");
+  });
+
+  /* ---------- 核对 ---------- */
+  var checkBtn = document.createElement("button");
+  checkBtn.className = "btn btn-check";
+  checkBtn.style.cssText = "display:none;max-width:640px;margin:12px auto 0;";
+  checkBtn.textContent = "核对答案";
+  checkBtn.addEventListener("click", function(){
+    if(state.questions.length === 0){ toast("先点「开始出题」生成题目"); return; }
+    var answered = 0;
+    state.questions.forEach(function(q){
+      q.el.classList.remove("ok", "bad");
+      var mk = q.el.querySelector(".mark");
+      mk.className = "mark";
+      var v = q.input.value.trim();
+      if(v === ""){
+        mk.textContent = "";
+        q.input.disabled = false;
+        return;
+      }
+      answered++;
+      if(Number(v) === q.ans){
+        q.el.classList.add("ok");
+        mk.textContent = "✓"; mk.classList.add("ok");
+        q.input.disabled = true;
+      } else {
+        q.el.classList.add("bad");
+        mk.textContent = "✗"; mk.classList.add("bad");
+        mk.title = "正确答案：" + q.ans;
+        q.input.disabled = false;
+      }
+    });
+    if(answered === 0){ toast("还没作答，先填几个答案再核对"); return; }
+    var right = 0, done = 0;
+    state.questions.forEach(function(q){
+      if(q.el.classList.contains("ok")) { right++; done++; }
+      else if(q.el.classList.contains("bad")) done++;
+    });
+    var total = state.questions.length;
+    var unanswered = total - done;
+    var sec = Math.floor((Date.now() - state.startedAt) / 1000);
+    var res = $("result");
+    var acc = done ? Math.round(right / done * 100) : 0;
+    if(unanswered > 0){
+      res.className = "result show meh";
+      $("resTitle").textContent = "还有 " + unanswered + " 题没答";
+      $("resDetail").textContent = "已答 " + done + " 题里答对 " + right + " 题（正确率 " + acc + "%），答错的题号旁标了 ✗，悬停可看正确答案。继续加油！";
+      soundWrong();
+    } else if(acc >= 90){
+      res.className = "result show good";
+      $("resTitle").textContent = "太棒了！全对或接近全对 🎉";
+      $("resDetail").textContent = "答对 " + right + " / " + total + " 题，正确率 " + acc + "%，用时 " + sec + " 秒。";
+      soundRight();
+    } else {
+      res.className = "result show meh";
+      $("resTitle").textContent = "完成！正确率 " + acc + "%";
+      $("resDetail").textContent = "答对 " + right + " / " + total + " 题，用时 " + sec + " 秒。橙色的题可以再看看，点「重新出题」再练一轮。";
+      beep(587, .12); beep(494, .15, .12);
+    }
+    updateStats();
+    res.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+  document.body.appendChild(checkBtn);
+
+  /* 观察作答，自动显示核对按钮 */
+  var quizEl = $("quiz");
+  quizEl.addEventListener("input", function(){ checkBtn.style.display = "block"; });
+})();
+</script>
+</body>
+</html>
