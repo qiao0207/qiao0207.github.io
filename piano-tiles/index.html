@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>别踩白块</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; background:#141821; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    user-select:none; -webkit-user-select:none; overflow:hidden; touch-action:manipulation; }
+  #wrap { position:relative; width:100%; max-width:430px; height:100%; margin:0 auto; background:#1a2030; display:flex; flex-direction:column; }
+  #hud { position:absolute; top:0; left:0; right:0; height:64px; display:flex; align-items:center; justify-content:center; z-index:5; pointer-events:none; }
+  #score { font-size:44px; font-weight:700; color:#f2f4f8; letter-spacing:2px; text-shadow:0 2px 8px rgba(0,0,0,.5); }
+  #scoreVal.x2 { color:#ffd257; }
+  #best { position:absolute; top:8px; left:12px; font-size:13px; color:#8fa0bd; pointer-events:none; }
+  #shieldTag { position:absolute; top:30px; left:12px; font-size:13px; color:#57d9a3; display:none; pointer-events:none; }
+  #btnPause { position:absolute; top:8px; right:64px; width:44px; height:44px; z-index:2147483000; pointer-events:auto;
+    background:rgba(255,255,255,.08); border:none; border-radius:10px; color:#cfd8ea; font-size:18px; }
+  /* 音频静音键（AudioKit） */
+  #akMuteBtn { position:fixed; top:8px; right:8px; width:44px; height:44px; z-index:2147483647; border:none; border-radius:10px;
+    background:rgba(0,0,0,.35); color:#fff; font-size:20px; line-height:44px; text-align:center; cursor:pointer; }
+  #board { position:absolute; top:64px; bottom:0; left:0; right:0; overflow:hidden; }
+  .tile { position:absolute; width:25%; }
+  .tile .inner { width:100%; height:100%; border-radius:0 0 6px 6px; }
+  .tile.black .inner { background:#0c0f16; box-shadow:inset 0 0 0 1px #2a3247; }
+  .tile.done .inner { background:#3a4a6b; }
+  .tile.hitline { position:absolute; left:0; right:0; height:3px; background:rgba(255,120,120,.0); }
+  #flash { position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:8; transition:opacity .25s; }
+  /* 覆盖层：五态 */
+  .ov { position:absolute; inset:0; background:rgba(10,14,24,.92); display:none; flex-direction:column; align-items:center; justify-content:center; z-index:10; padding:24px; text-align:center; }
+  .ov.on { display:flex; }
+  .ov h1 { color:#f2f4f8; font-size:30px; margin-bottom:10px; }
+  .ov p { color:#9fb0cf; font-size:15px; line-height:1.7; margin-bottom:6px; }
+  .ov .big { color:#ffd257; font-size:52px; font-weight:700; margin:8px 0; }
+  .btn { margin:8px 0; padding:13px 34px; border:none; border-radius:14px; font-size:17px; font-weight:600; cursor:pointer; min-width:220px; }
+  .btn.primary { background:#5b7cfa; color:#fff; }
+  .btn.gold { background:#f0a93b; color:#2b1a00; }
+  .btn.ghost { background:rgba(255,255,255,.1); color:#cfd8ea; }
+  .btn:active { transform:scale(.96); }
+  .adTag { font-size:12px; color:#7f8db0; margin-top:-2px; }
+  #adOv { position:absolute; inset:0; background:#0b0e15; display:none; flex-direction:column; align-items:center; justify-content:center; z-index:20; }
+  #adOv.on { display:flex; }
+  #adOv .adBox { width:78%; height:46%; background:#1c2438; border-radius:16px; display:flex; align-items:center; justify-content:center; color:#6f7ea3; font-size:15px; }
+  #adCount { color:#ffd257; font-size:22px; margin:16px 0; }
+  #adClose { visibility:hidden; }
+  #tip { position:absolute; bottom:10px; width:100%; text-align:center; color:#5d6c8c; font-size:12px; z-index:5; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud"><div id="score">0</div></div>
+  <div id="best">最高 0</div>
+  <div id="shieldTag">🛡 护盾已装备</div>
+  <button id="btnPause" aria-label="暂停">⏸</button>
+  <div id="board"></div>
+  <div id="flash"></div>
+  <div id="tip">点黑块，别碰白块</div>
+
+  <!-- 态1：开始 -->
+  <div class="ov on" id="ovStart">
+    <h1>别踩白块</h1>
+    <p>点中下落的黑块得分<br>踩到白块或黑块落底即失败</p>
+    <button class="btn primary" id="btnStart">开始游戏</button>
+    <button class="btn gold" id="btnShield">看广告 领护盾</button>
+    <div class="adTag">广告点位：关键道具（失误保护一次）</div>
+    <p style="margin-top:14px;font-size:12px;color:#5d6c8c">最高分 <span id="bestStart">0</span></p>
+  </div>
+
+  <!-- 态4：失败/复活 -->
+  <div class="ov" id="ovFail">
+    <h1>游戏结束</h1>
+    <div class="big" id="failScore">0</div>
+    <button class="btn gold" id="btnRevive">看广告 复活继续</button>
+    <div class="adTag">广告点位：复活（每局一次）</div>
+    <button class="btn ghost" id="btnGiveUp">放弃，看结算</button>
+  </div>
+
+  <!-- 态5：结算 -->
+  <div class="ov" id="ovSettle">
+    <h1>本局结算</h1>
+    <div class="big" id="settleScore">0</div>
+    <p>历史最高 <span id="settleBest">0</span></p>
+    <button class="btn gold" id="btnDouble">看广告 得分×2 入榜</button>
+    <div class="adTag">广告点位：得分翻倍</div>
+    <button class="btn primary" id="btnAgain">再来一局</button>
+    <button class="btn ghost" id="btnHome">回主页</button>
+  </div>
+
+  <!-- 态3：暂停 -->
+  <div class="ov" id="ovPause">
+    <h1>已暂停</h1>
+    <button class="btn primary" id="btnResume">继续游戏</button>
+    <button class="btn ghost" id="btnQuit">结束本局</button>
+  </div>
+
+  <!-- 广告模拟 -->
+  <div id="adOv">
+    <div class="adBox">广告模拟位</div>
+    <div id="adCount">3</div>
+    <button class="btn ghost" id="adClose">关闭广告领奖励</button>
+  </div>
+</div>
+
+<script>
+/* ================= AudioKit：BGM 循环 + 五类音效 + 静音键 + 首点解锁 ================= */
+(function(){
+  var muted = false;
+  try { muted = localStorage.getItem('ak_muted_v1') === '1'; } catch(e){}
+  var ctx = null, bgmTimer = null, step = 0;
+  var SCALE = [261.6,293.7,329.6,392.0,440.0,523.3,587.3,659.3,784.0];
+  var MELODY = [0,2,4,2,5,4,2,0, 1,3,5,3,6,5,3,1];
+  function ac(){ if(!ctx){ try{ ctx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ ctx = null; } } return ctx; }
+  function tone(f,t0,dur,vol,type){
+    var c = ac(); if(!c || muted) return;
+    var o = c.createOscillator(), g = c.createGain();
+    o.type = type||'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, c.currentTime + t0);
+    g.gain.linearRampToValueAtTime(vol, c.currentTime + t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + t0 + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(c.currentTime + t0); o.stop(c.currentTime + t0 + dur + 0.05);
+  }
+  function slide(f1,f2,dur,vol,type){
+    var c = ac(); if(!c || muted) return;
+    var o = c.createOscillator(), g = c.createGain();
+    o.type = type||'sine'; o.frequency.setValueAtTime(f1, c.currentTime);
+    o.frequency.exponentialRampToValueAtTime(f2, c.currentTime + dur);
+    g.gain.setValueAtTime(vol, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(); o.stop(c.currentTime + dur + 0.05);
+  }
+  var sfx = {
+    click: function(){ tone(880,0,0.06,0.12,'square'); },
+    tap:   function(n){ tone(SCALE[n % SCALE.length]*1,0,0.14,0.16,'triangle'); tone(SCALE[n % SCALE.length]*2,0,0.08,0.05,'sine'); },
+    score: function(){ slide(660,990,0.16,0.14,'triangle'); },
+    pass:  function(){ [523.3,659.3,784,1046.5].forEach(function(f,i){ tone(f,i*0.09,0.14,0.13,'triangle'); }); },
+    fail:  function(){ slide(330,180,0.45,0.16,'sawtooth'); },
+    settle:function(){ [523.3,659.3,784].forEach(function(f,i){ tone(f,i*0.12,0.22,0.12,'sine'); }); }
+  };
+  function bgmStep(){
+    if(muted || !ctx) return;
+    var f = SCALE[MELODY[step % MELODY.length]] / 2;
+    tone(f,0,0.22,0.045,'sine'); step++;
+  }
+  function startBgm(){ if(bgmTimer) return; bgmTimer = setInterval(bgmStep, 240); }
+  function unlock(){
+    var c = ac(); if(c && c.state === 'suspended') c.resume();
+    startBgm();
+  }
+  window.addEventListener('pointerdown', unlock, {passive:true});
+  window.AK = { sfx: function(name, arg){ if(sfx[name]) sfx[name](arg); }, unlock: unlock, isMuted: function(){ return muted; } };
+  function paintBtn(){ b.textContent = muted ? '🔇' : '🔊'; }
+  var b = document.createElement('button');
+  b.id = 'akMuteBtn'; b.setAttribute('aria-label','静音');
+  b.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
+  b.addEventListener('click', function(e){
+    e.stopPropagation();
+    muted = !muted;
+    try { localStorage.setItem('ak_muted_v1', muted ? '1':'0'); } catch(err){}
+    paintBtn(); if(!muted){ unlock(); sfx.click(); }
+  });
+  paintBtn();
+  function mount(){ document.body.appendChild(b); }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+})();
+</script>
+<script>
+/* ================= 游戏主逻辑 ================= */
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var board = $('board'), scoreEl = $('score');
+  var COLS = 4, TILE_H_RATIO = 0.25;           /* 块高 = 板宽的 1/4（正方形块） */
+  var ST = { START:1, PLAY:2, PAUSE:3, FAIL:4, SETTLE:5 };
+  var state = ST.START;
+  var rows = [];          /* {col, y(px), hit} 最底目标 = rows 里 y 最小者？ rows 按生成序，目标 = 第一个未 hit */
+  var targetIdx = 0;      /* 当前必须点中的行下标 */
+  var score = 0, best = 0, speed = 0, combo = 0;
+  var shield = false, shieldUsed = false, revived = false, doubled = false;
+  var raf = null, lastT = 0, boardH = 0, boardW = 0, tileH = 0;
+  var adImpressions = window.__adImpressions = [];
+  try { best = parseInt(localStorage.getItem('pt_best_v1')||'0',10) || 0; } catch(e){}
+  $('best').textContent = '最高 ' + best;
+  $('bestStart').textContent = best;
+
+  function setState(s){
+    state = s;
+    $('ovStart').className = 'ov' + (s===ST.START ? ' on' : '');
+    $('ovFail').className  = 'ov' + (s===ST.FAIL  ? ' on' : '');
+    $('ovSettle').className= 'ov' + (s===ST.SETTLE? ' on' : '');
+    $('ovPause').className = 'ov' + (s===ST.PAUSE ? ' on' : '');
+    $('btnPause').style.visibility = (s===ST.PLAY || s===ST.PAUSE) ? 'visible' : 'hidden';
+    $('shieldTag').style.display = (shield && !shieldUsed && (s===ST.PLAY||s===ST.PAUSE)) ? 'block' : 'none';
+  }
+
+  function layout(){
+    boardW = board.clientWidth; boardH = board.clientHeight;
+    tileH = boardW * TILE_H_RATIO;
+    rows.forEach(function(r){ r.el.style.width = (boardW/4) + 'px'; r.el.style.height = tileH + 'px';
+      r.el.style.left = (r.col * boardW/4) + 'px'; r.el.style.top = r.y + 'px'; });
+  }
+  window.addEventListener('resize', layout);
+
+  function spawn(){
+    var col = Math.floor(Math.random()*COLS);
+    var el = document.createElement('div');
+    el.className = 'tile black';
+    var inner = document.createElement('div'); inner.className = 'inner';
+    el.appendChild(inner);
+    el.style.width = (boardW/4)+'px'; el.style.height = tileH+'px';
+    el.style.left = (col*boardW/4)+'px'; el.style.top = (-tileH)+'px';
+    board.appendChild(el);
+    rows.push({col:col, y:-tileH, hit:false, el:el});
+  }
+
+  function startGame(){
+    rows.forEach(function(r){ if(r.el && r.el.parentNode) r.el.parentNode.removeChild(r.el); });
+    rows = []; targetIdx = 0; score = 0; combo = 0; speed = 150;
+    shieldUsed = false; revived = false; doubled = false;
+    scoreEl.textContent = '0'; scoreEl.className = '';
+    layout();
+    for(var i=0;i<4;i++) spawn();
+    /* 初始四行铺满屏幕上方，第一行黑块在底部 3/4 处起 */
+    rows.forEach(function(r,i){ r.y = boardH - tileH*(4-i); r.el.style.top = r.y+'px'; });
+    setState(ST.PLAY);
+    lastT = performance.now();
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(tick);
+  }
+
+  function tileYOf(i){ return rows[i] ? rows[i].y : 0; }
+
+  function tick(t){
+    if(state !== ST.PLAY) return;
+    var dt = Math.min(50, t - lastT); lastT = t;
+    for(var i=0;i<rows.length;i++){
+      var r = rows[i];
+      if(r.hit) continue;
+      r.y += speed * dt/1000;
+      r.el.style.top = r.y + 'px';
+      if(r.y > boardH){ gameOver('miss'); return; }
+    }
+    /* 补行：最顶未消行 y > tileH*1.6 时生成新行 */
+    var topY = Infinity;
+    for(var j=0;j<rows.length;j++){ if(!rows[j].hit && rows[j].y < topY) topY = rows[j].y; }
+    if(topY > 0 && topY >= tileH) spawn();
+    raf = requestAnimationFrame(tick);
+  }
+
+  function hitScore(){
+    score++;
+    combo++;
+    scoreEl.textContent = String(score);
+    AK.sfx('tap', combo);
+    speed = 150 + Math.min(230, score*3.2);
+    if(score % 50 === 0){ AK.sfx('pass'); AK.sfx('score'); }
+  }
+
+  function flash(){
+    var f = $('flash'); f.style.opacity = '0.75';
+    setTimeout(function(){ f.style.opacity = '0'; }, 90);
+  }
+
+  function gameOver(reason){
+    cancelAnimationFrame(raf);
+    flash();
+    AK.sfx('fail');
+    /* 护盾：失败保护一次（关键道具奖励） */
+    if(shield && !shieldUsed){
+      shieldUsed = true;
+      if(reason === 'miss'){ /* 落底黑块自动消除 */
+        for(var i=0;i<rows.length;i++){ if(!rows[i].hit && rows[i].y > boardH - tileH*0.6){ rows[i].hit = true; rows[i].el.className = 'tile done'; targetIdx++; break; } }
+      }
+      state = ST.PLAY; lastT = performance.now(); raf = requestAnimationFrame(tick);
+      setState(ST.PLAY);
+      return;
+    }
+    $('failScore').textContent = String(score);
+    $('btnRevive').style.display = revived ? 'none' : '';
+    setState(ST.FAIL);
+  }
+
+  function endGame(){
+    cancelAnimationFrame(raf);
+    AK.sfx('settle');
+    $('settleScore').textContent = String(score);
+    $('settleBest').textContent = String(best);
+    $('btnDouble').style.display = (doubled || score===0) ? 'none' : '';
+    setState(ST.SETTLE);
+  }
+
+  function commitBest(){
+    if(score > best){ best = score; try{ localStorage.setItem('pt_best_v1', String(best)); }catch(e){} }
+    $('best').textContent = '最高 ' + best;
+    $('bestStart').textContent = best;
+  }
+
+  /* 点击判定 */
+  function onBoardTap(e){
+    if(state !== ST.PLAY) return;
+    var rect = board.getBoundingClientRect();
+    var x = (e.clientX !== undefined ? e.clientX : e.touches && e.touches[0].clientX) - rect.left;
+    var col = Math.floor(x / (boardW/4));
+    col = Math.max(0, Math.min(COLS-1, col));
+    var r = rows[targetIdx];
+    if(!r) return;
+    if(col === r.col){
+      r.hit = true; r.el.className = 'tile done';
+      targetIdx++;
+      hitScore();
+    } else {
+      gameOver('wrong');
+    }
+  }
+  board.addEventListener('pointerdown', onBoardTap);
+
+  /* 暂停/恢复 + 页面失焦自动暂停 */
+  $('btnPause').addEventListener('click', function(){ if(state===ST.PLAY){ cancelAnimationFrame(raf); setState(ST.PAUSE); AK.sfx('click'); } });
+  $('btnResume').addEventListener('click', function(){ if(state===ST.PAUSE){ setState(ST.PLAY); AK.sfx('click'); lastT = performance.now(); raf = requestAnimationFrame(tick); } });
+  $('btnQuit').addEventListener('click', function(){ AK.sfx('click'); endGame(); });
+  document.addEventListener('visibilitychange', function(){ if(document.hidden && state===ST.PLAY){ cancelAnimationFrame(raf); setState(ST.PAUSE); } });
+
+  /* 广告模拟：3 秒倒计时后可关，关即发奖 */
+  var adReward = null;
+  function showAd(slot, onReward){
+    adReward = onReward;
+    adImpressions.push({slot:slot, t:Date.now()});
+    $('adOv').className = 'on';
+    var n = 3; $('adCount').textContent = String(n);
+    $('adClose').style.visibility = 'hidden';
+    var iv = setInterval(function(){
+      n--; $('adCount').textContent = String(n);
+      if(n <= 0){ clearInterval(iv); $('adClose').style.visibility = 'visible'; }
+    }, 1000);
+    AK.sfx('click');
+  }
+  $('adClose').addEventListener('click', function(){
+    $('adOv').className = '';
+    if(adReward){ var cb = adReward; adReward = null; cb(); }
+  });
+
+  /* 卡点1：关键道具（护盾） */
+  $('btnShield').addEventListener('click', function(){
+    showAd('shield', function(){ shield = true; shieldUsed = false; setState(ST.START); });
+  });
+  /* 卡点2：复活 */
+  $('btnRevive').addEventListener('click', function(){
+    showAd('revive', function(){
+      revived = true;
+      rows.forEach(function(r){ if(!r.hit && r.y > boardH - tileH){ r.hit = true; r.el.className='tile done'; } });
+      var idx = 0;
+      while(idx < rows.length && rows[idx].hit) idx++;
+      targetIdx = idx;
+      state = ST.PLAY; setState(ST.PLAY); lastT = performance.now();
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
+    });
+  });
+  $('btnGiveUp').addEventListener('click', function(){ AK.sfx('click'); commitBest(); endGame(); });
+  /* 卡点3：得分×2 */
+  $('btnDouble').addEventListener('click', function(){
+    showAd('double', function(){
+      score = score * 2; doubled = true;
+      scoreEl.textContent = String(score);
+      $('settleScore').textContent = String(score);
+      commitBest();
+      $('settleBest').textContent = String(best);
+      $('btnDouble').style.display = 'none';
+    });
+  });
+
+  $('btnStart').addEventListener('click', function(){ AK.sfx('click'); startGame(); });
+  $('btnAgain').addEventListener('click', function(){ AK.sfx('click'); commitBest(); startGame(); });
+  $('btnHome').addEventListener('click', function(){ AK.sfx('click'); commitBest(); setState(ST.START); });
+
+  layout(); setState(ST.START);
+})();
+</script>
+</body>
+</html>
