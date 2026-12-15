@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>手机壁纸裁切排版器</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='8' y='3' width='16' height='26' rx='3' fill='%234f6ef7'/%3E%3Crect x='10' y='7' width='12' height='14' fill='%23ffffff'/%3E%3Ccircle cx='13' cy='11' r='1.6' fill='%23f7b32b'/%3E%3Cpath d='M10 21l4-4 3 3 3-4 2 5z' fill='%2334a853'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#101418; --panel:#181d24; --card:#1f2630; --line:#2c3542;
+    --txt:#e8edf4; --sub:#8b98a9; --brand:#4f6ef7; --brand2:#3d5be0;
+    --ok:#34a853; --radius:12px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg); color:var(--txt);
+    display:flex; flex-direction:column; align-items:center;
+    min-height:100%;
+  }
+  header{width:100%; max-width:960px; padding:20px 16px 8px;}
+  header h1{font-size:20px; line-height:28px;}
+  header p{font-size:13px; color:var(--sub); margin-top:4px; line-height:20px;}
+  header p b{color:var(--ok); font-weight:600;}
+  main{
+    width:100%; max-width:960px; padding:12px 16px 24px;
+    display:flex; gap:16px; align-items:stretch; flex-wrap:wrap;
+  }
+  /* 预览区 */
+  .stage{
+    flex:1 1 320px; min-width:300px; min-height:520px;
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    display:flex; align-items:center; justify-content:center; position:relative;
+    padding:16px; overflow:hidden;
+  }
+  #view{
+    max-width:100%; max-height:100%; border-radius:8px;
+    touch-action:none; cursor:grab; display:none;
+    box-shadow:0 4px 24px rgba(0,0,0,.5);
+  }
+  #view.dragging{cursor:grabbing;}
+  #empty{
+    text-align:center; color:var(--sub); font-size:14px; line-height:24px;
+    user-select:none;
+  }
+  #empty .drop{
+    width:64px; height:64px; margin:0 auto 12px; border-radius:16px;
+    background:var(--card); border:1px dashed var(--line);
+    display:flex; align-items:center; justify-content:center; font-size:28px;
+  }
+  .stage.dropping{border-color:var(--brand);}
+  /* 控制面板 */
+  .panel{
+    flex:0 0 300px; display:flex; flex-direction:column; gap:12px;
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px;
+  }
+  .field label{display:block; font-size:13px; color:var(--sub); margin-bottom:6px;}
+  select,input[type=number]{
+    width:100%; background:var(--card); color:var(--txt);
+    border:1px solid var(--line); border-radius:8px;
+    padding:10px 12px; font-size:14px; outline:none;
+  }
+  select:focus,input:focus{border-color:var(--brand);}
+  .custom{display:flex; gap:8px; align-items:center;}
+  .custom input{flex:1; text-align:center;}
+  .custom span{color:var(--sub); font-size:13px;}
+  #sizeInfo{font-size:13px; color:var(--sub); line-height:20px;}
+  #sizeInfo b{color:var(--txt); font-weight:600;}
+  .slider input{width:100%; accent-color:var(--brand);}
+  .slider .val{font-size:12px; color:var(--sub); text-align:right;}
+  .btns{display:flex; flex-direction:column; gap:10px; margin-top:auto;}
+  button{
+    border:none; border-radius:10px; font-size:15px; font-weight:600;
+    padding:12px; cursor:pointer; width:100%;
+  }
+  #pick{background:var(--card); color:var(--txt); border:1px solid var(--line);}
+  #pick:hover{border-color:var(--brand);}
+  #export{background:var(--brand); color:#fff;}
+  #export:hover{background:var(--brand2);}
+  #export:disabled{opacity:.45; cursor:not-allowed;}
+  .hint{font-size:12px; color:var(--sub); line-height:20px;}
+  #toast{
+    position:fixed; left:50%; bottom:28px; transform:translateX(-50%) translateY(20px);
+    background:#2b3648; color:#fff; font-size:13px; padding:10px 18px;
+    border-radius:20px; opacity:0; transition:.25s; pointer-events:none;
+  }
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  @media (max-width:720px){
+    .stage{min-height:420px;}
+    .panel{flex:1 1 100%;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>手机壁纸裁切排版器</h1>
+  <p>选图 → 按机型比例拖动排版 → 导出对应分辨率的 PNG。<b>全程本地处理，图片不会上传到任何服务器。</b></p>
+</header>
+<main>
+  <section class="stage" id="stage">
+    <canvas id="view"></canvas>
+    <div id="empty">
+      <div class="drop">🖼️</div>
+      点击下方「选择图片」<br>或把图片拖到这里
+    </div>
+  </section>
+  <section class="panel">
+    <div class="field">
+      <label for="device">机型比例</label>
+      <select id="device"></select>
+    </div>
+    <div class="field custom" id="customRow" style="display:none">
+      <input type="number" id="cw" min="1" value="9" aria-label="比例宽">
+      <span>:</span>
+      <input type="number" id="chh" min="1" value="19.5" step="0.1" aria-label="比例高">
+    </div>
+    <div id="sizeInfo">未选图。请先选择一张图片。</div>
+    <div class="slider">
+      <label for="zoom" style="display:block;font-size:13px;color:var(--sub);margin-bottom:6px">缩放</label>
+      <input type="range" id="zoom" min="100" max="400" value="100">
+      <div class="val" id="zoomVal">100%</div>
+    </div>
+    <div class="btns">
+      <button id="pick">选择图片</button>
+      <button id="export" disabled>导出壁纸 PNG</button>
+      <p class="hint">拖动调整构图位置 · 滑块缩放画面 · 导出为所选机型原始分辨率 PNG</p>
+    </div>
+  </section>
+</main>
+<input type="file" id="file" accept="image/*" hidden>
+<div id="toast" role="status"></div>
+<script>
+(function(){
+  'use strict';
+  var DEVICES=[
+    {name:'iPhone 15 Pro / 14 Pro（1179×2556）', w:1179, h:2556},
+    {name:'iPhone 15 Pro Max / Plus（1290×2796）', w:1290, h:2796},
+    {name:'iPhone 13 / 14（1170×2532）', w:1170, h:2532},
+    {name:'iPhone SE 3（750×1334）', w:750, h:1334},
+    {name:'安卓主流（1080×2400）', w:1080, h:2400},
+    {name:'安卓 2K（1440×3200）', w:1440, h:3200},
+    {name:'iPad Pro 11（1668×2388）', w:1668, h:2388},
+    {name:'自定义比例…', w:0, h:0}
+  ];
+  var deviceSel=document.getElementById('device'),
+      customRow=document.getElementById('customRow'),
+      cwIn=document.getElementById('cw'), chIn=document.getElementById('chh'),
+      sizeInfo=document.getElementById('sizeInfo'),
+      zoom=document.getElementById('zoom'), zoomVal=document.getElementById('zoomVal'),
+      pickBtn=document.getElementById('pick'), exportBtn=document.getElementById('export'),
+      fileIn=document.getElementById('file'),
+      stage=document.getElementById('stage'), view=document.getElementById('view'),
+      empty=document.getElementById('empty'), toast=document.getElementById('toast');
+
+  DEVICES.forEach(function(d,i){
+    var o=document.createElement('option');
+    o.value=String(i); o.textContent=d.name;
+    deviceSel.appendChild(o);
+  });
+
+  var img=null, zoomPct=100, offX=0, offY=0, lastGeo=null;
+
+  function targetSize(){
+    var i=+deviceSel.value, d=DEVICES[i];
+    if(d.w>0) return {w:d.w, h:d.h};
+    var rw=Math.max(1,+cwIn.value||9), rh=Math.max(0.1,+chIn.value||19.5);
+    var base=1080, exW=base, exH=Math.round(base*rh/rw);
+    if(exH>3200){ exH=3200; exW=Math.round(3200*rw/rh); }
+    return {w:exW, h:exH};
+  }
+
+  function showToast(msg){
+    toast.textContent=msg; toast.classList.add('show');
+    clearTimeout(showToast.t);
+    showToast.t=setTimeout(function(){toast.classList.remove('show');},2200);
+  }
+
+  function fitCanvas(){
+    var t=targetSize(), pad=16;
+    var availW=stage.clientWidth-pad*2, availH=stage.clientHeight-pad*2;
+    var k=Math.min(availW/t.w, availH/t.h);
+    var cw=Math.max(80,Math.round(t.w*k)), ch=Math.max(80,Math.round(t.h*k));
+    var dpr=window.devicePixelRatio||1;
+    view.width=Math.round(cw*dpr); view.height=Math.round(ch*dpr);
+    view.style.width=cw+'px'; view.style.height=ch+'px';
+    lastGeo={cw:cw, ch:ch, dpr:dpr};
+  }
+
+  function draw(){
+    if(!img) return;
+    fitCanvas();
+    var g=lastGeo, cw=g.cw, ch=g.ch, ctx=view.getContext('2d');
+    ctx.setTransform(g.dpr,0,0,g.dpr,0,0);
+    ctx.clearRect(0,0,cw,ch);
+    var base=Math.max(cw/img.width, ch/img.height);
+    var scale=base*zoomPct/100;
+    var dw=img.width*scale, dh=img.height*scale;
+    offX=Math.min(0,Math.max(cw-dw,offX));
+    offY=Math.min(0,Math.max(ch-dh,offY));
+    ctx.imageSmoothingQuality='high';
+    ctx.drawImage(img,offX,offY,dw,dh);
+  }
+
+  function loadFile(f){
+    if(!f || f.type.indexOf('image/')!==0){ showToast('请选择图片文件'); return; }
+    var url=URL.createObjectURL(f);
+    var im=new Image();
+    im.onload=function(){
+      img=im; empty.style.display='none'; view.style.display='block';
+      zoomPct=100; zoom.value='100'; zoomVal.textContent='100%';
+      offX=0; offY=0;
+      var t=targetSize();
+      sizeInfo.innerHTML='原图 <b>'+im.width+'×'+im.height+'</b> px<br>导出 <b>'+t.w+'×'+t.h+'</b> px PNG';
+      exportBtn.disabled=false;
+      draw();
+      showToast('已加载，拖动画面调整构图');
+    };
+    im.onerror=function(){ showToast('图片读取失败'); };
+    im.src=url;
+  }
+
+  /* 拖动 */
+  var dragging=false, px=0, py=0;
+  view.addEventListener('pointerdown',function(e){
+    if(!img) return;
+    dragging=true; px=e.clientX; py=e.clientY;
+    view.classList.add('dragging');
+    view.setPointerCapture(e.pointerId);
+  });
+  view.addEventListener('pointermove',function(e){
+    if(!dragging||!img) return;
+    var g=lastGeo;
+    var k=(targetSize().w)/g.cw; /* 逻辑坐标 1:1 对应预览 */
+    offX+=e.clientX-px; offY+=e.clientY-py;
+    px=e.clientX; py=e.clientY;
+    draw();
+  });
+  ['pointerup','pointercancel'].forEach(function(ev){
+    view.addEventListener(ev,function(){
+      dragging=false; view.classList.remove('dragging');
+    });
+  });
+
+  /* 拖放 */
+  ['dragover','dragenter'].forEach(function(ev){
+    stage.addEventListener(ev,function(e){
+      e.preventDefault(); stage.classList.add('dropping');
+    });
+  });
+  ['dragleave','drop'].forEach(function(ev){
+    stage.addEventListener(ev,function(e){
+      e.preventDefault(); stage.classList.remove('dropping');
+    });
+  });
+  stage.addEventListener('drop',function(e){
+    var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+    if(f) loadFile(f);
+  });
+
+  zoom.addEventListener('input',function(){
+    zoomPct=+zoom.value;
+    zoomVal.textContent=zoomPct+'%';
+    draw();
+  });
+
+  deviceSel.addEventListener('change',function(){
+    customRow.style.display=deviceSel.value==='7'?'flex':'none';
+    if(img){
+      offX=0; offY=0;
+      var t=targetSize();
+      sizeInfo.innerHTML='原图 <b>'+img.width+'×'+img.height+'</b> px<br>导出 <b>'+t.w+'×'+t.h+'</b> px PNG';
+    }
+    draw();
+  });
+  cwIn.addEventListener('input',function(){ if(img&&deviceSel.value==='7') draw(); });
+  chIn.addEventListener('input',function(){ if(img&&deviceSel.value==='7') draw(); });
+
+  pickBtn.addEventListener('click',function(){ fileIn.click(); });
+  fileIn.addEventListener('change',function(){ loadFile(fileIn.files[0]); });
+
+  window.addEventListener('resize',function(){ if(img) draw(); });
+
+  /* 导出 */
+  exportBtn.addEventListener('click',function(){
+    if(!img) return;
+    var t=targetSize(), g=lastGeo;
+    var k=t.w/g.cw;
+    var scale=Math.max(g.cw/img.width, g.ch/img.height)*zoomPct/100;
+    var dw=img.width*scale*k, dh=img.height*scale*k;
+    var dx=offX*k, dy=offY*k;
+    var off=document.createElement('canvas');
+    off.width=t.w; off.height=t.h;
+    var c=off.getContext('2d');
+    c.imageSmoothingQuality='high';
+    c.drawImage(img,dx,dy,dw,dh);
+    off.toBlob(function(blob){
+      if(!blob){ showToast('导出失败'); return; }
+      var a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download='wallpaper_'+t.w+'x'+t.h+'.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){URL.revokeObjectURL(a.href);},3000);
+      showToast('已导出 '+t.w+'×'+t.h+' PNG');
+    },'image/png');
+  });
+
+  /* 自测钩子 */
+  window.__wc={
+    snap:function(){
+      var t=targetSize();
+      return {hasImg:!!img, zoom:zoomPct, offX:Math.round(offX), offY:Math.round(offY),
+        exportW:t.w, exportH:t.h,
+        viewW:view.style.width, viewH:view.style.height};
+    },
+    load:function(dataUrl,cb){
+      var im=new Image();
+      im.onload=function(){
+        img=im; empty.style.display='none'; view.style.display='block';
+        offX=0; offY=0; zoomPct=100;
+        var t=targetSize();
+        sizeInfo.innerHTML='原图 <b>'+im.width+'×'+im.height+'</b> px<br>导出 <b>'+t.w+'×'+t.h+'</b> px PNG';
+        exportBtn.disabled=false;
+        draw(); if(cb)cb();
+      };
+      im.src=dataUrl;
+    },
+    draw:draw
+  };
+})();
+</script>
+</body>
+</html>
