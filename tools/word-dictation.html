@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>英语单词默写器 - 单词听写·艾宾浩斯复习</title>
+<style>
+:root{
+  --main:#2f7d4f; --main-dark:#256340; --bg:#f4f8f5; --card:#ffffff;
+  --line:#dfe9e2; --text:#22322a; --sub:#6b7f74; --warn:#c4402f; --accent:#e8a13b;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+.wrap{max-width:760px;margin:0 auto;padding:16px 14px 60px}
+header{background:linear-gradient(135deg,var(--main),#3f9c64);color:#fff;border-radius:14px;padding:18px 20px;margin-bottom:14px}
+header h1{font-size:22px}
+header p{font-size:13px;opacity:.9;margin-top:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.card h2{font-size:16px;margin-bottom:10px;color:var(--main-dark)}
+label{font-size:13px;color:var(--sub)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.row>*{flex:1;min-width:140px}
+select,input[type=text],input[type=number]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff}
+button{cursor:pointer;border:none;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:600}
+.btn-main{background:var(--main);color:#fff}
+.btn-main:disabled{background:#a8c4b2}
+.btn-ghost{background:#fff;color:var(--main-dark);border:1px solid var(--main)}
+.btn-mini{background:#eef4f0;color:var(--text);padding:6px 10px;font-size:13px}
+.btn-warn{background:var(--warn);color:#fff}
+.opts{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--sub);margin:8px 0}
+.opts label{display:flex;align-items:center;gap:5px;cursor:pointer;color:var(--text)}
+.paper{margin-top:6px}
+.paper-item{display:flex;gap:8px;align-items:flex-start;padding:7px 4px;border-bottom:1px dashed var(--line);font-size:15px}
+.paper-item .num{color:var(--sub);min-width:26px}
+.paper-item .zh{min-width:70px;font-weight:600}
+.paper-item input{flex:1;max-width:260px;padding:6px 8px;font-size:15px}
+.paper-item.right input{border-color:var(--main);color:var(--main)}
+.paper-item.wrong input{border-color:var(--warn);color:var(--warn)}
+.paper-item .correct{display:none;color:var(--warn);font-size:13px}
+.showans .correct{display:inline}
+.dict-panel{margin-top:12px;background:#f0f7f2;border:1px solid var(--line);border-radius:10px;padding:12px}
+.dict-now{font-size:15px;margin-bottom:8px}
+.dict-now b{color:var(--main-dark);font-size:18px}
+.speed{display:flex;align-items:center;gap:8px;font-size:13px}
+input[type=range]{flex:1}
+.score{margin-top:10px;font-size:15px;font-weight:700}
+.plans .plan{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:14px}
+.plan .tag{font-weight:700;margin-bottom:6px}
+.plan .overdue{color:var(--warn);font-weight:700}
+.plan .slots{display:flex;gap:6px;flex-wrap:wrap}
+.slot{display:flex;align-items:center;gap:4px;background:#f0f4f1;border-radius:6px;padding:4px 8px;font-size:13px}
+.slot.done{background:#e3f2e8}
+.slot.late{background:#fbeae7}
+.ad{margin:18px 0;border:1px dashed var(--line);border-radius:10px;padding:18px;text-align:center;color:var(--sub);font-size:13px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#22322a;color:#fff;padding:10px 18px;border-radius:8px;font-size:14px;display:none;z-index:9}
+footer{text-align:center;color:var(--sub);font-size:12px;margin-top:10px}
+.print-only{display:none}
+@media print{
+  body{background:#fff}
+  .no-print{display:none!important}
+  .print-only{display:block}
+  .print-page{font-family:"SimSun","Songti SC",serif}
+  .print-page .ph{font-size:18px;font-weight:700;text-align:center;font-family:"SimHei","Heiti SC",sans-serif}
+  .print-page .pinfo{font-size:13px;margin:8px 0 14px;display:flex;justify-content:space-between}
+  .print-page .pitem{display:flex;font-size:14px;padding:9px 0;border-bottom:1px solid #999;page-break-inside:avoid}
+  .print-page .pitem .n{width:32px}
+  .print-page .pitem .w{width:170px;font-weight:700}
+  @page{size:A4;margin:16mm}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="no-print">
+    <h1>英语单词默写器</h1>
+    <p>选教材单元 → 语音报听写 → 自动排艾宾浩斯复习 → 打印默写卷（基础功能免费）</p>
+  </header>
+
+  <div class="card no-print" id="setupCard">
+    <h2>1 · 选教材生成默写卷</h2>
+    <div class="row">
+      <div><label>教材版本</label><select id="bookSel"></select></div>
+      <div><label>年级</label><select id="gradeSel"></select></div>
+      <div><label>单元</label><select id="unitSel"></select></div>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="optShuffle"> 乱序出卷</label>
+      <label><input type="checkbox" id="optZhHint" checked> 卷面显示中文提示</label>
+    </div>
+    <div class="row" style="margin-bottom:0">
+      <button class="btn-main" id="btnGen">生成默写卷</button>
+      <button class="btn-ghost" id="btnPrint">打印默写卷（A4）</button>
+    </div>
+    <div class="opts" style="margin-bottom:0">
+      <label><input type="checkbox" id="optWithAns"> 打印时附答案页</label>
+      <label><input type="checkbox" id="optPrintEn"> 打印卷含英文提示</label>
+    </div>
+  </div>
+
+  <div class="card no-print" id="paperCard" style="display:none">
+    <h2>2 · 默写卷 <span id="paperTag" style="font-size:13px;color:var(--sub);font-weight:400"></span></h2>
+    <div class="paper" id="paperList"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn-main" id="btnCheck">提交批改</button>
+      <button class="btn-ghost" id="btnShowAns">显示答案</button>
+    </div>
+    <div class="score" id="scoreBox"></div>
+  </div>
+
+  <div class="card no-print" id="dictCard" style="display:none">
+    <h2>3 · 语音报听写</h2>
+    <div class="opts">
+      <label><input type="radio" name="speechLang" value="en" checked> 报英文</label>
+      <label><input type="radio" name="speechLang" value="zh"> 报中文（写英文）</label>
+      <label><input type="checkbox" id="optAutoNext"> 自动逐词报</label>
+    </div>
+    <div class="speed">语速 <input type="range" id="rate" min="0.5" max="1.5" step="0.05" value="0.9"> <span id="rateVal">0.9</span></div>
+    <div class="dict-panel">
+      <div class="dict-now" id="dictNow">生成默写卷后点「开始报听写」</div>
+      <div class="row" style="margin-bottom:0">
+        <button class="btn-main" id="btnStart">开始报听写</button>
+        <button class="btn-mini" id="btnReplay">重读本词</button>
+        <button class="btn-mini" id="btnPrev">上一词</button>
+        <button class="btn-mini" id="btnNext">下一词</button>
+        <button class="btn-warn" id="btnStop">停止</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card plans no-print" id="planCard">
+    <h2>4 · 艾宾浩斯复习计划</h2>
+    <p style="font-size:13px;color:var(--sub);margin-bottom:10px">提交批改后自动按 1 / 2 / 4 / 7 / 15 天排好复习，勾选打卡即可。</p>
+    <div id="planList"></div>
+    <button class="btn-mini" id="btnClearDone">清掉已完成的计划</button>
+  </div>
+
+  <div class="ad no-print">广告位预留（基础功能永久免费）</div>
+  <footer class="no-print">本工具在浏览器本地运行，进度保存在本机，无水印可自由打印</footer>
+  <div class="toast" id="toast"></div>
+</div>
+
+<div class="print-only" id="printArea"></div>
+
+<script>
+/* ================= 词库：3 个教材版本 ================= */
+var BOOKS = {
+  "人教版PEP": {
+    "三年级上": {
+      "Unit 1 Hello!": [["pen","钢笔"],["pencil","铅笔"],["pencil box","文具盒"],["ruler","尺子"],["eraser","橡皮"],["crayon","蜡笔"],["bag","书包"],["book","书"],["school","学校"],["hello","你好"]],
+      "Unit 2 Colours": [["red","红色"],["green","绿色"],["yellow","黄色"],["blue","蓝色"],["black","黑色"],["white","白色"],["brown","棕色"],["orange","橙色"],["nice","好的"],["meet","遇见"]],
+      "Unit 3 Look at me!": [["head","头"],["face","脸"],["ear","耳朵"],["eye","眼睛"],["nose","鼻子"],["mouth","嘴"],["arm","手臂"],["hand","手"],["leg","腿"],["body","身体"]],
+      "Unit 4 We love animals": [["cat","猫"],["dog","狗"],["monkey","猴子"],["elephant","大象"],["panda","熊猫"],["bird","鸟"],["bear","熊"],["tiger","老虎"],["zoo","动物园"],["funny","滑稽的"]]
+    },
+    "四年级上": {
+      "Unit 1 My classroom": [["classroom","教室"],["window","窗户"],["blackboard","黑板"],["light","灯"],["picture","图画"],["door","门"],["computer","电脑"],["fan","风扇"],["wall","墙"],["floor","地板"]],
+      "Unit 2 My schoolbag": [["schoolbag","书包"],["maths book","数学书"],["English book","英语书"],["Chinese book","语文书"],["storybook","故事书"],["candy","糖果"],["notebook","笔记本"],["toy","玩具"],["key","钥匙"],["heavy","重的"]],
+      "Unit 3 My friends": [["friend","朋友"],["boy","男孩"],["girl","女孩"],["quiet","安静的"],["tall","高的"],["strong","强壮的"],["thin","瘦的"],["glasses","眼镜"],["hair","头发"],["shoe","鞋子"]],
+      "Unit 4 My home": [["bedroom","卧室"],["living room","客厅"],["study","书房"],["kitchen","厨房"],["bathroom","浴室"],["bed","床"],["phone","电话"],["table","桌子"],["sofa","沙发"],["fridge","冰箱"]]
+    },
+    "五年级上": {
+      "Unit 1 What's he like?": [["old","老的"],["young","年轻的"],["funny","滑稽的"],["kind","和蔼的"],["strict","严格的"],["polite","有礼貌的"],["hard-working","勤奋的"],["helpful","乐于助人的"],["clever","聪明的"],["shy","害羞的"]],
+      "Unit 2 My week": [["Monday","周一"],["Tuesday","周二"],["Wednesday","周三"],["Thursday","周四"],["Friday","周五"],["Saturday","周六"],["Sunday","周日"],["weekend","周末"],["wash","洗"],["watch","看"]],
+      "Unit 3 What would you like?": [["sandwich","三明治"],["salad","沙拉"],["ice cream","冰淇淋"],["tea","茶"],["fresh","新鲜的"],["healthy","健康的"],["delicious","美味的"],["hot","辣的"],["sweet","甜的"],["drink","喝"]],
+      "Unit 4 What can you do?": [["sing","唱歌"],["dance","跳舞"],["draw","画画"],["cartoon","漫画"],["cook","做饭"],["swim","游泳"],["play basketball","打篮球"],["kung fu","功夫"],["speak","说"],["party","聚会"]]
+    }
+  },
+  "外研版": {
+    "三年级上": {
+      "Module 1": [["hello","你好"],["goodbye","再见"],["name","名字"],["what","什么"],["your","你的"],["my","我的"],["Ms","女士"],["Mr","先生"],["morning","早上"],["school","学校"]],
+      "Module 2": [["good","好的"],["afternoon","下午"],["bird","鸟"],["boy","男孩"],["girl","女孩"],["who","谁"],["too","也"],["yes","是"],["no","不"],["teacher","老师"]],
+      "Module 3": [["door","门"],["window","窗户"],["blackboard","黑板"],["desk","课桌"],["chair","椅子"],["stand up","起立"],["sit down","坐下"],["open","打开"],["close","关闭"],["point","指"]],
+      "Module 4": [["it","它"],["colour","颜色"],["red","红色"],["green","绿色"],["yellow","黄色"],["blue","蓝色"],["orange","橙色"],["now","现在"],["and","和"],["apple","苹果"]]
+    },
+    "四年级上": {
+      "Module 1": [["straight","直的"],["left","左边"],["right","右边"],["station","车站"],["road","马路"],["house","房子"],["near","接近"],["supermarket","超市"],["cinema","电影院"],["excuse me","打扰一下"]],
+      "Module 2": [["train","火车"],["bus","公共汽车"],["bike","自行车"],["car","小汽车"],["plane","飞机"],["ship","轮船"],["walk","步行"],["run","跑"],["fast","快的"],["go","去"]],
+      "Module 3": [["park","公园"],["lake","湖"],["boat","小船"],["swim","游泳"],["row","划"],["play chess","下棋"],["drink","喝"],["hungry","饥饿的"],["star","星星"],["moon","月亮"]],
+      "Module 4": [["family","家庭"],["father","爸爸"],["mother","妈妈"],["grandpa","爷爷"],["grandma","奶奶"],["doctor","医生"],["driver","司机"],["policeman","警察"],["farmer","农民"],["nurse","护士"]]
+    }
+  },
+  "译林版": {
+    "三年级上": {
+      "Unit 1 Hello!": [["hello","你好"],["hi","你好"],["good morning","早上好"],["goodbye","再见"],["Miss Li","李老师"],["class","同学们"],["friend","朋友"],["name","名字"],["teacher","老师"],["student","学生"]],
+      "Unit 2 I'm Liu Tao": [["yes","是"],["no","不是"],["not","不"],["sorry","对不起"],["boy","男孩"],["girl","女孩"],["man","男人"],["woman","女人"],["teacher","教师"],["welcome","欢迎"]],
+      "Unit 3 My friends": [["friend","朋友"],["she","她"],["he","他"],["goodbye","再见"],["this","这"],["sister","姐妹"],["brother","兄弟"],["family","家庭"],["my","我的"],["too","也"]],
+      "Unit 4 My family": [["family","家庭"],["father","爸爸"],["mother","妈妈"],["brother","兄弟"],["sister","姐妹"],["me","我"],["grandpa","爷爷"],["grandma","奶奶"],["photo","照片"],["love","爱"]]
+    },
+    "四年级上": {
+      "Unit 1 I like dogs": [["dog","狗"],["cat","猫"],["panda","熊猫"],["elephant","大象"],["horse","马"],["tiger","老虎"],["lion","狮子"],["monkey","猴子"],["cute","可爱的"],["fat","胖的"]],
+      "Unit 2 Let's make a fruit salad": [["banana","香蕉"],["apple","苹果"],["orange","橘子"],["mango","芒果"],["grape","葡萄"],["pear","梨"],["pineapple","菠萝"],["fruit","水果"],["salad","沙拉"],["make","做"]],
+      "Unit 3 How many?": [["how many","多少"],["sticker","贴纸"],["thirteen","十三"],["fourteen","十四"],["fifteen","十五"],["sixteen","十六"],["seventeen","十七"],["eighteen","十八"],["nineteen","十九"],["twenty","二十"]],
+      "Unit 4 I can play basketball": [["basketball","篮球"],["football","足球"],["jump","跳"],["skate","滑冰"],["swim","游泳"],["can","会"],["play","玩"],["well","好"],["cool","酷的"],["ball","球"]]
+    }
+  }
+};
+
+var LS_PLAN = "wd_ebbinghaus_v1";
+var $ = function(id){return document.getElementById(id)};
+var curWords = [], curTag = "", dictIdx = -1, autoTimer = null;
+
+/* ---------- 级联选择 ---------- */
+function fillSelect(sel, keys, allLabel){
+  sel.innerHTML = "";
+  if(allLabel){var o=document.createElement("option");o.value="__all__";o.textContent=allLabel;sel.appendChild(o);}
+  keys.forEach(function(k){var o=document.createElement("option");o.value=k;o.textContent=k;sel.appendChild(o);});
+}
+function initSel(){
+  var books = Object.keys(BOOKS);
+  fillSelect($("bookSel"), books);
+  fillSelect($("gradeSel"), Object.keys(BOOKS[books[0]]));
+  fillSelect($("unitSel"), Object.keys(BOOKS[books[0]][Object.keys(BOOKS[books[0]])[0]]));
+  $("bookSel").addEventListener("change", function(){
+    fillSelect($("gradeSel"), Object.keys(BOOKS[this.value]));
+    onGradeChange();
+  });
+  $("gradeSel").addEventListener("change", onGradeChange);
+}
+function onGradeChange(){
+  var g = BOOKS[$("bookSel").value][$("gradeSel").value];
+  fillSelect($("unitSel"), Object.keys(g));
+}
+
+/* ---------- 生成默写卷 ---------- */
+function getWords(){
+  var book=$("bookSel").value, grade=$("gradeSel").value, unit=$("unitSel").value;
+  var pool=[];
+  Object.keys(BOOKS[book]).forEach(function(g){
+    if(g!==grade && grade!=="__all__") return;
+    Object.keys(BOOKS[book][g]).forEach(function(u){
+      if(u!==unit && unit!=="__all__") return;
+      BOOKS[book][g][u].forEach(function(w){pool.push({en:w[0], zh:w[1], tag:book+"·"+g+"·"+u});});
+    });
+  });
+  return pool;
+}
+function genPaper(){
+  curWords = getWords();
+  if(!curWords.length){toast("请先选择单元");return;}
+  if($("optShuffle").checked){
+    for(var i=curWords.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=curWords[i];curWords[i]=curWords[j];curWords[j]=t;}
+  }
+  curTag = $("bookSel").value+" "+$("gradeSel").value+" "+$("unitSel").value;
+  $("paperTag").textContent = "（"+curTag+"，共 "+curWords.length+" 词）";
+  var zhHint = $("optZhHint").checked;
+  var html = curWords.map(function(w,i){
+    return '<div class="paper-item" data-i="'+i+'">'+
+      '<span class="num">'+(i+1)+'.</span>'+
+      (zhHint?'<span class="zh">'+w.zh+'</span>':'<span class="zh"></span>')+
+      '<input type="text" autocomplete="off" placeholder="写英文">'+
+      '<span class="correct"></span></div>';
+  }).join("");
+  $("paperList").innerHTML = html;
+  $("paperList").classList.remove("showans");
+  $("scoreBox").textContent = "";
+  $("paperCard").style.display="block";
+  $("dictCard").style.display="block";
+  dictIdx=-1; $("dictNow").textContent="点「开始报听写」逐词报读";
+  $("paperCard").scrollIntoView({behavior:"smooth"});
+}
+
+/* ---------- 语音报听写 ---------- */
+function speakText(text, lang, rate){
+  if(!window.speechSynthesis){toast("当前浏览器不支持语音，请换 Chrome/Edge");return;}
+  speechSynthesis.cancel();
+  var u = new SpeechSynthesisUtterance(text);
+  u.lang = (lang==="zh") ? "zh-CN" : "en-US";
+  u.rate = rate || 0.9;
+  u.onend = function(){ if($("optAutoNext").checked && dictIdx>=0 && dictIdx<curWords.length-1){ autoTimer=setTimeout(nextWord, 2500);} };
+  speechSynthesis.speak(u);
+}
+function speakCurrent(){
+  if(dictIdx<0 || dictIdx>=curWords.length) return;
+  var w = curWords[dictIdx];
+  var mode = document.querySelector('input[name=speechLang]:checked').value;
+  var rate = parseFloat($("rate").value);
+  $("dictNow").innerHTML = '正在报第 <b>'+(dictIdx+1)+'</b> / '+curWords.length+' 词';
+  speakText(mode==="zh" ? w.zh : w.en, mode==="zh"?"zh":"en", rate);
+}
+function startDict(){
+  if(!curWords.length){toast("先生成默写卷");return;}
+  if(!window.speechSynthesis){toast("当前浏览器不支持语音，请换 Chrome/Edge");return;}
+  dictIdx=0; speakCurrent();
+}
+function nextWord(){ if(dictIdx<curWords.length-1){dictIdx++; speakCurrent();} else {speechSynthesis.cancel(); $("dictNow").textContent="全部报完，提交批改吧";} }
+function prevWord(){ if(dictIdx>0){dictIdx--; speakCurrent();} }
+function stopDict(){ clearTimeout(autoTimer); dictIdx=-1; if(window.speechSynthesis)speechSynthesis.cancel(); $("dictNow").textContent="已停止"; }
+
+/* ---------- 批改 ---------- */
+function checkPaper(){
+  clearTimeout(autoTimer);
+  var right=0;
+  document.querySelectorAll("#paperList .paper-item").forEach(function(row,i){
+    var w=curWords[i];
+    var val=(row.querySelector("input").value||"").trim().toLowerCase().replace(/\s+/g," ");
+    var ans=w.en.trim().toLowerCase().replace(/\s+/g," ");
+    row.classList.remove("right","wrong");
+    if(val===ans){right++;row.classList.add("right");}
+    else{row.classList.add("wrong");row.querySelector(".correct").textContent="✓ "+w.en;}
+  });
+  var n=curWords.length;
+  $("scoreBox").textContent = "得分："+right+" / "+n+"（"+Math.round(right/n*100)+" 分）";
+  toast("批改完成，已自动排入复习计划");
+  addPlan(curTag, n);
+}
+
+/* ---------- 艾宾浩斯 ---------- */
+function loadPlans(){ try{return JSON.parse(localStorage.getItem(LS_PLAN))||[];}catch(e){return [];} }
+function savePlans(p){ try{localStorage.setItem(LS_PLAN, JSON.stringify(p));}catch(e){} }
+function dstr(d){var p=function(n){return (n<10?"0":"")+n;};return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());}
+function addPlan(tag, n){
+  var p=loadPlans();
+  var base=new Date(); base.setHours(9,0,0,0);
+  var offsets=[1,2,4,7,15];
+  var dates=offsets.map(function(d){var t=new Date(base.getTime());t.setDate(t.getDate()+d);return dstr(t);});
+  p.unshift({id:"p"+Date.now(), tag:tag, words:n, dates:dates, done:[false,false,false,false,false], created:dstr(new Date())});
+  if(p.length>60)p=p.slice(0,60);
+  savePlans(p); renderPlans();
+}
+function renderPlans(){
+  var p=loadPlans();
+  if(!p.length){$("planList").innerHTML='<p style="color:var(--sub);font-size:13px">还没有计划，提交一次批改就会自动生成。</p>';return;}
+  var today=dstr(new Date());
+  $("planList").innerHTML = p.map(function(pl,pi){
+    var slots = pl.dates.map(function(d,di){
+      var late = (!pl.done[di] && d<today) ? " late" : "";
+      return '<label class="slot'+(pl.done[di]?" done":"")+late+'">'+
+        '<input type="checkbox" data-p="'+pi+'" data-d="'+di+'" '+(pl.done[di]?"checked":"")+'> '+
+        d.slice(5)+' <span style="color:var(--sub)">('+["1天","2天","4天","7天","15天"][di]+')</span></label>';
+    }).join("");
+    var allDone = pl.done.every(Boolean);
+    return '<div class="plan">'+(allDone?'<span class="overdue">已完成</span> ':'')+
+      '<div class="tag">'+pl.tag+' <span style="color:var(--sub);font-weight:400">· '+pl.words+' 词 · '+pl.created+' 学</span></div>'+
+      '<div class="slots">'+slots+'</div></div>';
+  }).join("");
+  $("planList").querySelectorAll('input[type=checkbox]').forEach(function(cb){
+    cb.addEventListener("change", function(){
+      var pl=loadPlans();
+      pl[+this.dataset.p].done[+this.dataset.d]=this.checked;
+      savePlans(pl); renderPlans();
+    });
+  });
+}
+$("btnClearDone").addEventListener("click", function(){
+  var p=loadPlans().filter(function(x){return !x.done.every(Boolean);});
+  savePlans(p); renderPlans(); toast("已清理");
+});
+
+/* ---------- 打印 ---------- */
+function buildPrint(withAns){
+  var zhHint=$("optZhHint").checked, enHint=$("optPrintEn").checked;
+  var date=dstr(new Date());
+  var h='<div class="print-page"><div class="ph">英 语 单 词 默 写 卷</div>'+
+    '<div class="pinfo"><span>'+curTag+'</span><span>姓名：__________　日期：'+date+'</span></div>';
+  curWords.forEach(function(w,i){
+    var hint = enHint ? w.en.slice(0,1)+"________" : "";
+    h+='<div class="pitem"><span class="n">'+(i+1)+'.</span>'+
+      (zhHint?'<span class="w">'+w.zh+'</span>':'<span class="w"></span>')+
+      '<span style="flex:1">'+hint+'</span></div>';
+  });
+  if(withAns){
+    h+='<div style="page-break-before:always"></div><div class="ph">答 案 页</div><div class="pinfo"><span>'+curTag+'</span><span></span></div>';
+    curWords.forEach(function(w,i){h+='<div class="pitem"><span class="n">'+(i+1)+'.</span><span class="w">'+w.zh+'</span><span style="flex:1">'+w.en+'</span></div>';});
+  }
+  h+='</div>';
+  return h;
+}
+function doPrint(){
+  if(!curWords.length){toast("先生成默写卷");return;}
+  $("printArea").innerHTML = buildPrint($("optWithAns").checked);
+  window.print();
+}
+
+/* ---------- 事件绑定 ---------- */
+$("btnGen").addEventListener("click", genPaper);
+$("btnPrint").addEventListener("click", doPrint);
+$("btnCheck").addEventListener("click", checkPaper);
+$("btnShowAns").addEventListener("click", function(){
+  document.querySelectorAll("#paperList .paper-item").forEach(function(row,i){
+    row.querySelector(".correct").textContent="✓ "+curWords[i].en;
+  });
+  $("paperList").classList.add("showans");
+});
+$("btnStart").addEventListener("click", startDict);
+$("btnReplay").addEventListener("click", function(){ if(dictIdx>=0)speakCurrent(); else toast("先开始报听写"); });
+$("btnPrev").addEventListener("click", prevWord);
+$("btnNext").addEventListener("click", nextWord);
+$("btnStop").addEventListener("click", stopDict);
+$("rate").addEventListener("input", function(){ $("rateVal").textContent=this.value; });
+document.querySelectorAll('input[name=speechLang]').forEach(function(r){
+  r.addEventListener("change", function(){ if(dictIdx>=0)speakCurrent(); });
+});
+
+var toastTimer=null;
+function toast(msg){
+  var t=$("toast"); t.textContent=msg; t.style.display="block";
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.style.display="none";},2200);
+}
+
+initSel();
+renderPlans();
+</script>
+</body>
+</html>
