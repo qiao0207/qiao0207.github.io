@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>单位换算器 · 长度 重量 温度 面积 速度 数据量</title>
+<meta name="description" content="8 类常用单位在线换算：长度、重量、温度、面积、速度、数据量、体积、时间。输入即出结果，双向可换，全部在浏览器本地计算，不上传任何数据。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M9 12h14M9 20h14' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M20 8.5l3.5 3.5L20 15.5M12 16.5L8.5 20 12 23.5' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f5f7f9;
+  --card:#ffffff;
+  --ink:#101418;
+  --muted:#6a7480;
+  --line:#e3e8ee;
+  --accent:#0f766e;
+  --accent-soft:#e3f3f0;
+  --accent-ink:#0b5f59;
+  --shadow:0 1px 2px rgba(16,20,24,.06), 0 8px 24px -12px rgba(16,20,24,.18);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Source Han Sans SC",sans-serif;
+  -webkit-font-smoothing:antialiased;
+  padding:28px 16px 56px;
+}
+.wrap{max-width:960px;margin:0 auto}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:24px;letter-spacing:-.2px;margin:0 0 6px;font-weight:650}
+.sub{color:var(--muted);font-size:13px;margin:0}
+.badge-local{
+  display:inline-flex;align-items:center;gap:6px;
+  background:var(--accent-soft);color:var(--accent-ink);
+  border:1px solid #cfe8e3;border-radius:999px;
+  padding:5px 11px;font-size:12px;font-weight:600;white-space:nowrap
+}
+.badge-local i{width:6px;height:6px;border-radius:50%;background:var(--accent);display:block}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{
+  appearance:none;border:1px solid var(--line);background:#fff;color:var(--muted);
+  padding:7px 13px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px;
+  transition:.15s ease; line-height:1.2
+}
+.tab:hover{border-color:#c8d2dc;color:var(--ink)}
+.tab[aria-selected="true"]{
+  background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;
+  box-shadow:0 1px 2px rgba(15,118,110,.28)
+}
+
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  box-shadow:var(--shadow);padding:18px;
+}
+.row{display:flex;gap:10px;align-items:stretch}
+.field{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:7px}
+label.k{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.2px}
+.inwrap{position:relative;display:flex;border:1px solid var(--line);border-radius:10px;background:#fbfcfd;transition:.15s}
+.inwrap:focus-within{border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(15,118,110,.12)}
+input[type=text],input[type=number]{
+  flex:1 1 auto;min-width:0;width:100%;border:0;background:transparent;outline:none;
+  font:inherit;font-size:22px;font-variant-numeric:tabular-nums;
+  font-weight:600;letter-spacing:-.2px;padding:10px 12px;color:var(--ink);
+}
+input::placeholder{color:#b6bfc9;font-weight:400}
+select{
+  flex:0 0 auto;border:0;border-left:1px solid var(--line);background:transparent;
+  font:inherit;font-size:13px;color:var(--ink);padding:0 26px 0 11px;cursor:pointer;
+  outline:none;max-width:42%;border-radius:0 9px 9px 0;
+  appearance:none;
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236a7480'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;
+}
+select:focus{background-color:var(--accent-soft)}
+.swap{
+  flex:0 0 auto;align-self:center;width:38px;height:38px;border-radius:50%;
+  border:1px solid var(--line);background:#fff;cursor:pointer;color:var(--muted);
+  display:grid;place-items:center;transition:.15s;font-size:16px;line-height:1
+}
+.swap:hover{color:var(--accent);border-color:#bfe0db;background:var(--accent-soft);transform:rotate(180deg)}
+
+.formula{
+  margin-top:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  border-top:1px dashed var(--line);padding-top:12px;font-size:13px;color:var(--muted)
+}
+.formula b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+.formula .pill{background:#f1f4f7;border-radius:6px;padding:2px 7px;color:#3c4652;font-variant-numeric:tabular-nums}
+.copy{
+  margin-left:auto;border:1px solid var(--line);background:#fff;color:var(--muted);
+  border-radius:8px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer
+}
+.copy:hover{color:var(--accent);border-color:#bfe0db}
+
+.quick{margin-top:18px}
+.quick h2{font-size:13px;color:var(--muted);font-weight:600;margin:0 0 8px;letter-spacing:.2px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+thead th{
+  text-align:left;color:var(--muted);font-weight:600;font-size:11.5px;letter-spacing:.4px;
+  text-transform:uppercase;padding:0 10px 7px;border-bottom:1px solid var(--line)
+}
+thead th:last-child,td:last-child{text-align:right;width:42%}
+thead th:first-child,td:first-child{width:58%}
+tbody tr{border-bottom:1px solid #f0f3f6;cursor:pointer;transition:background .12s}
+tbody tr:hover{background:#f7fafb}
+tbody tr[aria-current="true"]{background:var(--accent-soft)}
+td{padding:9px 10px;vertical-align:middle}
+td.u{color:#3c4652}
+td.u .sym{color:var(--muted);font-size:12px;margin-left:5px}
+td.v{font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink);font-size:14px}
+.hint{color:var(--muted);font-size:12px;margin-top:10px}
+footer{max-width:960px;margin:22px auto 0;color:#93a0ad;font-size:12px;text-align:center}
+.err{color:#b42318;font-size:13px;margin-top:8px;display:none}
+@media (max-width:640px){
+  body{padding:18px 12px 44px}
+  h1{font-size:20px}
+  .row{flex-direction:column}
+  .swap{width:36px;height:36px;transform:rotate(90deg);margin:2px auto}
+  .swap svg{width:19px;height:19px}
+  .swap:hover{transform:rotate(270deg)}
+  input[type=text]{font-size:20px}
+  thead th:nth-child(2){display:none}
+  td.u{width:44%}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>单位换算器</h1>
+      <p class="sub">长度 · 重量 · 温度 · 面积 · 速度 · 数据量 · 体积 · 时间</p>
+    </div>
+    <span class="badge-local"><i></i>本地计算 · 不上传数据</span>
+  </header>
+
+  <div class="tabs" id="tabs" role="tablist" aria-label="换算类别"></div>
+
+  <section class="card" id="panel">
+    <div class="row">
+      <div class="field">
+        <label class="k" for="av">从</label>
+        <div class="inwrap">
+          <input id="av" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="输入数值" aria-label="源数值">
+          <select id="au" aria-label="源单位"></select>
+        </div>
+      </div>
+      <button class="swap" id="swap" type="button" title="互换单位" aria-label="互换单位">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" focusable="false">
+          <path d="M4 9h13.5M13.5 4.5L18 9l-4.5 4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <path d="M20 15H6.5M10.5 19.5L6 15l4.5-4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        </svg>
+      </button>
+      <div class="field">
+        <label class="k" for="bv">到</label>
+        <div class="inwrap">
+          <input id="bv" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="结果" aria-label="目标数值">
+          <select id="bu" aria-label="目标单位"></select>
+        </div>
+      </div>
+    </div>
+    <div class="formula">
+      <span class="pill" id="f1">1 米 = 1 米</span>
+      <span>换算系数</span>
+      <button class="copy" id="copy" type="button">复制结果</button>
+    </div>
+    <div class="err" id="err">请输入有效数字</div>
+
+    <div class="quick">
+      <h2 id="qtitle">1 米 (m) 换算为</h2>
+      <table>
+        <thead><tr><th>单位</th><th>换算值</th></tr></thead>
+        <tbody id="qbody"></tbody>
+      </table>
+      <p class="hint">点击表格中任一行，可直接把右侧单位设为目标单位。</p>
+    </div>
+  </section>
+
+  <footer>所有换算在浏览器本地完成，输入内容不会发送到任何服务器；单文件页面，无外部依赖。</footer>
+</div>
+
+<script>
+/* ---------- 单位数据 ----------
+   每个单位提供 toBase / fromBase（与 base 之间互转）。
+   线性单位用因数 f：toBase v => v * f。
+   温度用仿射函数，base 为开尔文 K。 */
+var CATS = [
+  {
+    id:'length', name:'长度', base:'m', baseSym:'m',
+    units:[
+      {k:'km',  n:'千米',    s:'km',  f:1000},
+      {k:'m',   n:'米',      s:'m',   f:1},
+      {k:'dm',  n:'分米',    s:'dm',  f:0.1},
+      {k:'cm',  n:'厘米',    s:'cm',  f:0.01},
+      {k:'mm',  n:'毫米',    s:'mm',  f:0.001},
+      {k:'um',  n:'微米',    s:'µm',  f:0.000001},
+      {k:'mi',  n:'英里',    s:'mi',  f:1609.344},
+      {k:'yd',  n:'码',      s:'yd',  f:0.9144},
+      {k:'ft',  n:'英尺',    s:'ft',  f:0.3048},
+      {k:'in',  n:'英寸',    s:'in',  f:0.0254},
+      {k:'nmi', n:'海里',    s:'nmi', f:1852},
+      {k:'li',  n:'市里',    s:'里',  f:500},
+      {k:'chi', n:'市尺',    s:'尺',  f:1/3}
+    ]
+  },
+  {
+    id:'mass', name:'重量', base:'kg', baseSym:'kg',
+    units:[
+      {k:'t',   n:'吨',      s:'t',   f:1000},
+      {k:'kg',  n:'千克',    s:'kg',  f:1},
+      {k:'g',   n:'克',      s:'g',   f:0.001},
+      {k:'mg',  n:'毫克',    s:'mg',  f:0.000001},
+      {k:'jin', n:'市斤',    s:'斤',  f:0.5},
+      {k:'liang', n:'市两',  s:'两',  f:0.05},
+      {k:'lb',  n:'磅',      s:'lb',  f:0.45359237},
+      {k:'oz',  n:'盎司',    s:'oz',  f:0.028349523125},
+      {k:'ct',  n:'克拉',    s:'ct',  f:0.0002},
+      {k:'st',  n:'英石',    s:'st',  f:6.35029318}
+    ]
+  },
+  {
+    id:'temp', name:'温度', base:'K', baseSym:'K', affine:true,
+    units:[
+      {k:'c', n:'摄氏度',   s:'°C', to:function(v){return v+273.15},       from:function(v){return v-273.15}},
+      {k:'f', n:'华氏度',   s:'°F', to:function(v){return (v+459.67)*5/9},  from:function(v){return v*9/5-459.67}},
+      {k:'k', n:'开尔文',   s:'K',  to:function(v){return v},              from:function(v){return v}},
+      {k:'r', n:'兰氏度',   s:'°R', to:function(v){return v*5/9},           from:function(v){return v*9/5}}
+    ]
+  },
+  {
+    id:'area', name:'面积', base:'m2', baseSym:'m²',
+    units:[
+      {k:'km2', n:'平方千米', s:'km²', f:1000000},
+      {k:'ha',  n:'公顷',     s:'ha',  f:10000},
+      {k:'m2',  n:'平方米',   s:'m²',  f:1},
+      {k:'mu',  n:'亩',       s:'亩',  f:10000/15},
+      {k:'cm2', n:'平方厘米', s:'cm²', f:0.0001},
+      {k:'ft2', n:'平方英尺', s:'ft²', f:0.09290304},
+      {k:'yd2', n:'平方码',   s:'yd²', f:0.83612736},
+      {k:'ac',  n:'英亩',     s:'ac',  f:4046.8564224},
+      {k:'mi2', n:'平方英里', s:'mi²', f:2589988.110336}
+    ]
+  },
+  {
+    id:'speed', name:'速度', base:'mps', baseSym:'m/s',
+    units:[
+      {k:'mps', n:'米/秒',    s:'m/s',  f:1},
+      {k:'kmh', n:'千米/时',  s:'km/h', f:1000/3600},
+      {k:'mph', n:'英里/时',  s:'mph',  f:1609.344/3600},
+      {k:'kn',  n:'节',       s:'kn',   f:1852/3600},
+      {k:'fps', n:'英尺/秒',  s:'ft/s', f:0.3048},
+      {k:'mach',n:'马赫(声速)',s:'Ma',  f:340.3}
+    ]
+  },
+  {
+    id:'data', name:'数据量', base:'B', baseSym:'B',
+    units:[
+      {k:'bit', n:'比特',      s:'bit', f:1/8},
+      {k:'B',   n:'字节',      s:'B',   f:1},
+      {k:'KB',  n:'千字节(10³)', s:'KB', f:1000},
+      {k:'MB',  n:'兆字节(10⁶)', s:'MB', f:1000000},
+      {k:'GB',  n:'吉字节(10⁹)', s:'GB', f:1000000000},
+      {k:'TB',  n:'太字节(10¹²)',s:'TB', f:1000000000000},
+      {k:'KiB', n:'KiB(2¹⁰)',   s:'KiB', f:1024},
+      {k:'MiB', n:'MiB(2²⁰)',   s:'MiB', f:1048576},
+      {k:'GiB', n:'GiB(2³⁰)',   s:'GiB', f:1073741824},
+      {k:'TiB', n:'TiB(2⁴⁰)',   s:'TiB', f:1099511627776}
+    ]
+  },
+  {
+    id:'volume', name:'体积', base:'L', baseSym:'L',
+    units:[
+      {k:'m3',  n:'立方米',   s:'m³',  f:1000},
+      {k:'L',   n:'升',       s:'L',   f:1},
+      {k:'mL',  n:'毫升',     s:'mL',  f:0.001},
+      {k:'cm3', n:'立方厘米', s:'cm³', f:0.001},
+      {k:'gal', n:'加仑(美)', s:'gal', f:3.785411784},
+      {k:'qt',  n:'夸脱(美)', s:'qt',  f:0.946352946},
+      {k:'pt',  n:'品脱(美)', s:'pt',  f:0.473176473},
+      {k:'floz',n:'液量盎司(美)',s:'fl oz', f:0.0295735295625},
+      {k:'galuk',n:'加仑(英)',s:'gal(UK)', f:4.54609}
+    ]
+  },
+  {
+    id:'time', name:'时间', base:'s', baseSym:'s',
+    units:[
+      {k:'ms', n:'毫秒', s:'ms', f:0.001},
+      {k:'s',  n:'秒',   s:'s',  f:1},
+      {k:'min',n:'分钟', s:'min',f:60},
+      {k:'h',  n:'小时', s:'h',  f:3600},
+      {k:'d',  n:'天',   s:'d',  f:86400},
+      {k:'wk', n:'周',   s:'wk', f:604800},
+      {k:'mo', n:'月(30天)', s:'mo', f:2592000},
+      {k:'yr', n:'年(365天)', s:'yr', f:31536000}
+    ]
+  }
+];
+
+/* ---------- 工具 ---------- */
+function toBase(u, v){ return u.f !== undefined ? v * u.f : u.to(v); }
+function fromBase(u, v){ return u.f !== undefined ? v / u.f : u.from(v); }
+function convert(uA, uB, v){ return fromBase(uB, toBase(uA, v)); }
+
+function fmt(x){
+  if (typeof x !== 'number' || !isFinite(x)) return '—';
+  if (x === 0) return '0';
+  var a = Math.abs(x);
+  if (a >= 1e15 || a < 1e-9) {
+    var e = x.toExponential(6);
+    var parts = e.split('e');
+    var mant = parts[0].replace(/\.?0+$/, '');
+    return mant + 'e' + parts[1].replace('+', '');
+  }
+  var s = new Intl.NumberFormat('en-US', {maximumSignificantDigits: 10, useGrouping: true}).format(x);
+  return s;
+}
+
+function parseNum(s){
+  if (s === null || s === undefined) return NaN;
+  var t = String(s).trim().replace(/,/g, '').replace(/，/g, '');
+  if (t === '') return NaN;
+  var neg = false;
+  if (/^[+-]/.test(t)) { neg = t.charAt(0) === '-'; t = t.slice(1); }
+  var m = t.match(/^(\d*\.?\d*)(?:[eE]([+-]?\d+))?$/);
+  if (!m) return NaN;
+  if (m[1] === '' || m[1] === '.') return NaN;
+  var n = parseFloat((neg ? '-' : '') + m[1] + (m[2] ? 'e' + m[2] : ''));
+  return n;
+}
+
+/* ---------- 状态 ---------- */
+var cur = 0;       // 当前类别索引
+var lastEdited = 'a';
+var uA, uB, elAv, elBv, elAu, elBu, elTabs, elQBody, elQTitle, elF1, elErr, elCopy;
+
+function cat(){ return CATS[cur]; }
+function unitOf(sel){ return cat().units[sel.selectedIndex] || cat().units[0]; }
+
+/* 默认单位对：给出每个类别最常用的一对 */
+var DEFAULT_PAIR = {
+  length:['m','ft'], mass:['kg','jin'], temp:['c','f'], area:['m2','ft2'],
+  speed:['kmh','mph'], data:['GB','GiB'], volume:['L','gal'], time:['h','min']
+};
+
+function fillSelect(sel, units, idx){
+  sel.innerHTML = '';
+  for (var i=0;i<units.length;i++){
+    var o = document.createElement('option');
+    o.value = units[i].k;
+    o.textContent = units[i].n + ' (' + units[i].s + ')';
+    sel.appendChild(o);
+  }
+  sel.selectedIndex = Math.min(idx, units.length-1);
+}
+
+function buildTabs(){
+  elTabs.innerHTML = '';
+  for (var i=0;i<CATS.length;i++){
+    var b = document.createElement('button');
+    b.className = 'tab';
+    b.type = 'button';
+    b.setAttribute('role','tab');
+    b.setAttribute('aria-selected', i === cur ? 'true' : 'false');
+    b.dataset.i = i;
+    b.textContent = CATS[i].name;
+    b.addEventListener('click', (function(idx){
+      return function(){ switchCat(idx); };
+    })(i));
+    elTabs.appendChild(b);
+  }
+}
+
+function switchCat(idx){
+  cur = idx;
+  var cs = cat();
+  var pair = DEFAULT_PAIR[cs.id] || [cs.units[0].k, cs.units[1] ? cs.units[1].k : cs.units[0].k];
+  var ia = 0, ib = 0;
+  for (var i=0;i<cs.units.length;i++){
+    if (cs.units[i].k === pair[0]) ia = i;
+    if (cs.units[i].k === pair[1]) ib = i;
+  }
+  fillSelect(elAu, cs.units, ia);
+  fillSelect(elBu, cs.units, ib);
+  var tabs = elTabs.querySelectorAll('.tab');
+  for (var j=0;j<tabs.length;j++) tabs[j].setAttribute('aria-selected', j === idx ? 'true' : 'false');
+  elAv.value = '1';
+  lastEdited = 'a';
+  recompute();
+}
+
+function recompute(){
+  uA = unitOf(elAu); uB = unitOf(elBu);
+  var raw = lastEdited === 'a' ? elAv.value : elBv.value;
+  var v = parseNum(raw);
+  var bad = raw.trim() !== '' && isNaN(v);
+  elErr.style.display = bad ? 'block' : 'none';
+
+  if (isNaN(v)) {
+    if (lastEdited === 'a') elBv.value = ''; else elAv.value = '';
+    elF1.textContent = '1 ' + uA.s + ' = ' + fmt(convert(uA,uB,1)) + ' ' + uB.s;
+    renderTable(NaN);
+    return;
+  }
+  var out;
+  if (lastEdited === 'a') {
+    out = convert(uA, uB, v);
+    elBv.value = fmt(out);
+  } else {
+    out = convert(uB, uA, v);   // 反向：从 B 的值推 A
+    elAv.value = fmt(out);
+  }
+  elF1.textContent = '1 ' + uA.s + ' = ' + fmt(convert(uA,uB,1)) + ' ' + uB.s;
+  renderTable(v);
+}
+
+function renderTable(v){
+  var cs = cat();
+  elQTitle.textContent = (isNaN(v) ? '1' : fmt(v)) + ' ' + uA.s + ' 换算为';
+  elQBody.innerHTML = '';
+  var baseVal = isNaN(v) ? 1 : v;
+  for (var i=0;i<cs.units.length;i++){
+    var u = cs.units[i];
+    var tr = document.createElement('tr');
+    var cv = convert(uA, u, baseVal);
+    tr.innerHTML = '<td class="u">' + u.n + '<span class="sym">' + u.s + '</span></td>' +
+                   '<td class="v">' + fmt(cv) + '</td>';
+    if (u.k === uB.k) tr.setAttribute('aria-current', 'true');
+    tr.addEventListener('click', (function(unit){ return function(){
+      for (var q=0;q<elBu.options.length;q++){
+        if (elBu.options[q].value === unit.k){ elBu.selectedIndex = q; break; }
+      }
+      lastEdited = 'a';
+      recompute();
+    }; })(u));
+    elQBody.appendChild(tr);
+  }
+}
+
+function swapUnits(){
+  var ai = elAu.selectedIndex, bi = elBu.selectedIndex;
+  var av = elAv.value, bv = elBv.value;
+  elAu.selectedIndex = bi;
+  elBu.selectedIndex = ai;
+  elAv.value = (bv === '' ? '' : bv);
+  elBv.value = (av === '' ? '' : av);
+  lastEdited = 'a';
+  recompute();
+}
+
+function doCopy(){
+  var txt = elBv.value + ' ' + uB.s;
+  var done = function(){
+    var old = elCopy.textContent;
+    elCopy.textContent = '已复制';
+    setTimeout(function(){ elCopy.textContent = old; }, 1200);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(done, function(){ fallbackCopy(txt, done); });
+  } else {
+    fallbackCopy(txt, done);
+  }
+}
+function fallbackCopy(txt, cb){
+  var ta = document.createElement('textarea');
+  ta.value = txt;
+  ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); cb(); } catch(e) {}
+  document.body.removeChild(ta);
+}
+
+/* ---------- 初始化 ---------- */
+function init(){
+  elAv = document.getElementById('av');
+  elBv = document.getElementById('bv');
+  elAu = document.getElementById('au');
+  elBu = document.getElementById('bu');
+  elTabs = document.getElementById('tabs');
+  elQBody = document.getElementById('qbody');
+  elQTitle = document.getElementById('qtitle');
+  elF1 = document.getElementById('f1');
+  elErr = document.getElementById('err');
+  elCopy = document.getElementById('copy');
+
+  buildTabs();
+  switchCat(0);
+
+  elAv.addEventListener('input', function(){ lastEdited = 'a'; recompute(); });
+  elBv.addEventListener('input', function(){ lastEdited = 'b'; recompute(); });
+  elAu.addEventListener('change', function(){ lastEdited = 'a'; if (elAv.value === '') elAv.value = '1'; recompute(); });
+  elBu.addEventListener('change', function(){ lastEdited = 'a'; if (elAv.value === '') elAv.value = '1'; recompute(); });
+  document.getElementById('swap').addEventListener('click', swapUnits);
+  elCopy.addEventListener('click', doCopy);
+  document.addEventListener('keydown', function(e){
+    if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) e.preventDefault();
+  });
+}
+
+/* 供外部核验使用（只读） */
+window.__UC = {
+  categories: function(){ return CATS.map(function(c){ return {id:c.id, name:c.name, units:c.units.length}; }); },
+  convert: function(catId, fromK, toK, v){
+    for (var i=0;i<CATS.length;i++){
+      if (CATS[i].id !== catId) continue;
+      var cs = CATS[i], a=null, b=null;
+      for (var j=0;j<cs.units.length;j++){
+        if (cs.units[j].k === fromK) a = cs.units[j];
+        if (cs.units[j].k === toK) b = cs.units[j];
+      }
+      if (!a || !b) return null;
+      return convert(a, b, v);
+    }
+    return null;
+  },
+  state: function(){
+    return {cat: cat().id, a: uA.k, b: uB.k, av: elAv.value, bv: elBv.value, formula: elF1.textContent};
+  }
+};
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+</script>
+</body>
+</html>
