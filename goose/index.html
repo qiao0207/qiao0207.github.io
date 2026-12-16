@@ -56,6 +56,9 @@ h1{font-size:17px;letter-spacing:1px;color:#dff0c8}
 #adClose:disabled{opacity:.4}
 #toast{position:fixed;left:50%;bottom:130px;transform:translateX(-50%);background:rgba(20,26,12,.95);border:1px solid #3e4d2c;color:#eef4e2;font-size:13px;border-radius:12px;padding:9px 16px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:70;max-width:86vw;text-align:center}
 #toast.on{opacity:1}
+@keyframes gsPopK{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+#left,#gooseSt{display:inline-block}
+.gsPop{animation:gsPopK .35s ease}
 </style>
 </head>
 <body>
@@ -118,6 +121,7 @@ var blockedSet={},rng=Math.random;
 function $(id){return document.getElementById(id)}
 function store(k,v){try{if(v===undefined){var r=localStorage.getItem(k);return r===null?null:JSON.parse(r)}localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
 function toast(msg,ms){var t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast._h);toast._h=setTimeout(function(){t.classList.remove('on')},ms||1600)}
+function gsPop(id){var el=$(id);if(!el)return;el.classList.remove('gsPop');void el.offsetWidth;el.classList.add('gsPop')}
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 
 /* ---------- 音频（合成，无外部资源） ---------- */
@@ -354,7 +358,7 @@ function pick(id){
       var tt=tapped.indexOf(x);if(tt>=0)tapped.splice(tt,1);
       var ii=items.indexOf(o);if(ii>=0)items.splice(ii,1);
     });
-    clearedKinds++;sfxClear();
+    clearedKinds++;sfxClear();gsPop('left');
     if(clearedKinds>=kindsTotal&&goose.found)win();
   }
   renderAll();
@@ -367,7 +371,7 @@ function gooseTap(){
     toast('大鹅被压住了，先消掉上面的物品',1400);
     return;
   }
-  goose.found=true;sfxGoose();
+  goose.found=true;sfxGoose();gsPop('gooseSt');
   goose.el.classList.add('fly');
   toast('嘎！抓到大鹅 +8 秒',1500);
   timeLeft+=8;
@@ -408,7 +412,7 @@ function doRemoveKind(){
       var tt=tapped.indexOf(o.id);if(tt>=0)tapped.splice(tt,1);
       var ii=items.indexOf(o);if(ii>=0)items.splice(ii,1);
     });
-    clearedKinds++;sfxClear();sfxProp();
+    clearedKinds++;sfxClear();sfxProp();gsPop('left');
     renderAll();
     if(clearedKinds>=kindsTotal&&goose.found)win();
   });
