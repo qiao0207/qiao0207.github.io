@@ -488,6 +488,8 @@ document.addEventListener('keydown',function(e){
   else if(k==='ArrowLeft'||k==='a'||k==='A')tryMove(-1,0);
   else if(k==='ArrowRight'||k==='d'||k==='D')tryMove(1,0);
 });
+/* 静音键补绑定：线上实测该按钮无任何事件监听 */
+$('muteBtn').addEventListener('click',function(){setMute(!muted);});
 window.__G={state:function(){return {playing:playing,level:level,timeLeft:timeLeft,adUses:adUses,starGot:starGot,dailyMode:dailyMode,goodIdx:goodIdx}},
   player:function(){return player},stars:function(){return starsArr},spikes:function(){return spikes},saws:function(){return saws},
   doors:function(){return doors},spikeOn:spikeOn,sawX:sawX,hazardAt:hazardAt,tryMove:tryMove,
