@@ -13,9 +13,9 @@
   --ink:#101418;
   --muted:#6a7480;
   --line:#e3e8ee;
-  --accent:#0f766e;
-  --accent-soft:#e3f3f0;
-  --accent-ink:#0b5f59;
+  --accent:#2B5CE6;
+  --accent-soft:#e9eefb;
+  --accent-ink:#1e3fa0;
   --shadow:0 1px 2px rgba(16,20,24,.06), 0 8px 24px -12px rgba(16,20,24,.18);
 }
 *{box-sizing:border-box}
@@ -26,6 +26,7 @@ body{
   font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Source Han Sans SC",sans-serif;
   -webkit-font-smoothing:antialiased;
   padding:28px 16px 56px;
+  overflow-x:hidden;
 }
 .wrap{max-width:960px;margin:0 auto}
 header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
@@ -34,7 +35,7 @@ h1{font-size:24px;letter-spacing:-.2px;margin:0 0 6px;font-weight:650}
 .badge-local{
   display:inline-flex;align-items:center;gap:6px;
   background:var(--accent-soft);color:var(--accent-ink);
-  border:1px solid #cfe8e3;border-radius:999px;
+  border:1px solid #ccd7f0;border-radius:999px;
   padding:5px 11px;font-size:12px;font-weight:600;white-space:nowrap
 }
 .badge-local i{width:6px;height:6px;border-radius:50%;background:var(--accent);display:block}
@@ -48,7 +49,7 @@ h1{font-size:24px;letter-spacing:-.2px;margin:0 0 6px;font-weight:650}
 .tab:hover{border-color:#c8d2dc;color:var(--ink)}
 .tab[aria-selected="true"]{
   background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;
-  box-shadow:0 1px 2px rgba(15,118,110,.28)
+  box-shadow:0 1px 2px rgba(43,92,230,.28)
 }
 
 .card{
@@ -59,7 +60,7 @@ h1{font-size:24px;letter-spacing:-.2px;margin:0 0 6px;font-weight:650}
 .field{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:7px}
 label.k{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.2px}
 .inwrap{position:relative;display:flex;border:1px solid var(--line);border-radius:10px;background:#fbfcfd;transition:.15s}
-.inwrap:focus-within{border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(15,118,110,.12)}
+.inwrap:focus-within{border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(43,92,230,.12)}
 input[type=text],input[type=number]{
   flex:1 1 auto;min-width:0;width:100%;border:0;background:transparent;outline:none;
   font:inherit;font-size:22px;font-variant-numeric:tabular-nums;
@@ -80,7 +81,7 @@ select:focus{background-color:var(--accent-soft)}
   border:1px solid var(--line);background:#fff;cursor:pointer;color:var(--muted);
   display:grid;place-items:center;transition:.15s;font-size:16px;line-height:1
 }
-.swap:hover{color:var(--accent);border-color:#bfe0db;background:var(--accent-soft);transform:rotate(180deg)}
+.swap:hover{color:var(--accent);border-color:#c3d0f2;background:var(--accent-soft);transform:rotate(180deg)}
 
 .formula{
   margin-top:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
@@ -92,7 +93,7 @@ select:focus{background-color:var(--accent-soft)}
   margin-left:auto;border:1px solid var(--line);background:#fff;color:var(--muted);
   border-radius:8px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer
 }
-.copy:hover{color:var(--accent);border-color:#bfe0db}
+.copy:hover{color:var(--accent);border-color:#c3d0f2}
 
 .quick{margin-top:18px}
 .quick h2{font-size:13px;color:var(--muted);font-weight:600;margin:0 0 8px;letter-spacing:.2px}
@@ -124,7 +125,14 @@ footer{max-width:960px;margin:22px auto 0;color:#93a0ad;font-size:12px;text-alig
   thead th:nth-child(2){display:none}
   td.u{width:44%}
 }
-</style>
+/* ===== 质感升级套件 v2 ===== */
+html,body{overflow-x:hidden}
+#kitBar{position:fixed;left:0;top:0;height:3px;width:0;background:linear-gradient(90deg,#2B5CE6,#34B96F,#FF8A3D);z-index:10000;transition:width .3s ease;pointer-events:none}
+.sfx-toggle{position:fixed;right:14px;top:60px;z-index:9999;width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid rgba(0,0,0,.1);box-shadow:0 2px 8px rgba(0,0,0,.1);display:grid;place-items:center;font-size:16px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.sfx-toggle:active{transform:scale(.9)}
+button:active{transform:scale(.94)!important}
+.tab:active,.ratio-btn:active{transform:scale(.94)!important}
+</style></style>
 </head>
 <body>
 <div class="wrap">
@@ -333,6 +341,7 @@ function parseNum(s){
 /* ---------- 状态 ---------- */
 var cur = 0;       // 当前类别索引
 var lastEdited = 'a';
+var lastBad = false;
 var uA, uB, elAv, elBv, elAu, elBu, elTabs, elQBody, elQTitle, elF1, elErr, elCopy;
 
 function cat(){ return CATS[cur]; }
@@ -374,6 +383,8 @@ function buildTabs(){
 
 function switchCat(idx){
   cur = idx;
+  KIT.progress(false);
+  setTimeout(function(){ KIT.progress(true); }, 250);
   var cs = cat();
   var pair = DEFAULT_PAIR[cs.id] || [cs.units[0].k, cs.units[1] ? cs.units[1].k : cs.units[0].k];
   var ia = 0, ib = 0;
@@ -396,6 +407,8 @@ function recompute(){
   var v = parseNum(raw);
   var bad = raw.trim() !== '' && isNaN(v);
   elErr.style.display = bad ? 'block' : 'none';
+  if (bad && !lastBad) KIT.err();
+  lastBad = bad;
 
   if (isNaN(v)) {
     if (lastEdited === 'a') elBv.value = ''; else elAv.value = '';
@@ -523,5 +536,25 @@ window.__UC = {
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
 else init();
 </script>
-</body>
+<div id="kitBar"></div>
+<div class="sfx-toggle" id="sfxToggle" role="button" aria-label="操作提示音开关" title="操作提示音开/关">🔊</div>
+<script>
+/* ===== 质感升级套件 v2：提示音（WebAudio 本地生成，无外部资源）/ 按压音 / 进度条 / 成功失败音 ===== */
+var KIT=(function(){
+  var ON=(function(){try{var v=localStorage.getItem('sfx_on');return v===null?true:v==='1';}catch(e){return true;}})();
+  var ctx=null;
+  function ac(){if(!ctx){try{ctx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){ctx=null;}}if(ctx&&ctx.state==='suspended'){try{ctx.resume();}catch(e){}}return ctx;}
+  function tone(f,d,type,g,delay){var c=ac();if(!c)return;try{var o=c.createOscillator(),v=c.createGain();o.type=type||'sine';o.frequency.value=f;o.connect(v);v.connect(c.destination);var t0=c.currentTime+(delay||0);v.gain.setValueAtTime(0.0001,t0);v.gain.exponentialRampToValueAtTime(g||0.05,t0+0.012);v.gain.exponentialRampToValueAtTime(0.0001,t0+d);o.start(t0);o.stop(t0+d+0.03);}catch(e){}}
+  function render(){var b=document.getElementById('sfxToggle');if(b)b.textContent=ON?'🔊':'🔇';}
+  function toggle(){ON=!ON;try{localStorage.setItem('sfx_on',ON?'1':'0');}catch(e){}render();if(ON)click();}
+  function click(){if(ON)tone(880,0.07,'sine',0.05);}
+  function ok(){if(ON){tone(660,0.09,'sine',0.05);tone(990,0.14,'sine',0.05,0.09);}}
+  function err(){if(ON)tone(220,0.2,'square',0.04);}
+  function progress(done){var bar=document.getElementById('kitBar');if(!bar)return;if(done){bar.style.width='100%';setTimeout(function(){bar.style.width='0%';},450);}else{bar.style.width=(25+Math.random()*45)+'%';}}
+  document.addEventListener('click',function(e){var t=e.target;if(t&&t.closest&&t.closest('button,.tab,.ratio-btn'))click();},true);
+  (function boot(){render();var b=document.getElementById('sfxToggle');if(b&&!b._bound){b._bound=1;b.addEventListener('click',toggle);}})();
+  return {click:click,ok:ok,err:err,progress:progress,toggle:toggle,isOn:function(){return ON;}};
+})();
+</script>
+</body></body>
 </html>
