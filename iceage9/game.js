@@ -451,7 +451,7 @@ function showRewardedAd(cb){
   const stage=$('adstage');
   stage.style.background='linear-gradient(135deg,#16303f,#2c4a5e)';
   stage.innerHTML = `<span class="adtag">广告 · 模拟激励视频</span><div id="adtime">${t}s</div>
-    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#F4F7F6;font-family:var(--font-title);font-size:26px;">❄ 广告占位 · 冰河点将台 ❄</div>`;
+    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#F4F7F6;font-family:var(--font-title);font-size:26px;">${ICO('ico_snow')} 广告占位 · 冰河点将台 ${ICO('ico_snow')}</div>`;
   const iv=setInterval(()=>{
     t--;
     const tm=$('adtime'); if(tm) tm.textContent=Math.max(t,0)+'s';
@@ -467,7 +467,7 @@ function showInterstitial(){
   wrap.classList.add('show');
   const m=document.createElement('div'); m.className='modal';
   m.innerHTML=`<span class="adtag" style="position:absolute;left:10px;top:-8px;">插屏广告</span>
-    <div class="modal-title">❄ 休息一下？</div>
+    <div class="modal-title">${ICO('ico_snow')} 休息一下？</div>
     <div class="modal-sub">下一波雪怪正在集结<br>回主城继续点将推关</div>
     <div class="btn btn-primary" id="itsclose">继续游戏（<span id="itsT">1</span>）</div>`;
   host.innerHTML=''; host.appendChild(m);
@@ -521,8 +521,8 @@ function renderTop(){
   $('citylv').textContent = S.citylv;
   const hc=heroCost(), cc=cityCost();
   const uh=$('uphero'), uc=$('upcity');
-  uh.textContent = `🌾 ${fmt(hc)} 升级`; uh.disabled = S.food < hc;
-  uc.textContent = `🪙 ${fmt(cc)} 升级`; uc.disabled = S.gold < cc;
+  uh.innerHTML = `${ICO('ico_food')} ${fmt(hc)} 升级`; uh.disabled = S.food < hc;
+  uc.innerHTML = `${ICO('ico_gold')} ${fmt(cc)} 升级`; uc.disabled = S.gold < cc;
   const bi = Math.min(BIOMS.length-1, Math.floor((S.level-1)/5));
   $('levelname').textContent = `第 ${S.level} 关 · ${BIOMS[bi].name}`;
 }
@@ -670,8 +670,8 @@ function showBoxModal(r, dbl){
   for(let i=0;i<n;i++) sparkle(120+Math.random()*80, 150+Math.random()*40, fx, i*40);
   art.style.animation='boxpop 420ms var(--ease-pop)';
   setTimeout(()=>{
-    let txt = `🌾 粮草 +${fmt(r.foodR*(dbl?2:1))}　🪙 金币 +${fmt(r.goldR*(dbl?2:1))}`;
-    if(r.shardHero) txt += `<br>📜 ${r.shardHero.name}碎片 ×${(r.shardR||0)*(dbl?2:1)}`;
+    let txt = `${ICO('ico_food')} 粮草 +${fmt(r.foodR*(dbl?2:1))}　${ICO('ico_gold')} 金币 +${fmt(r.goldR*(dbl?2:1))}`;
+    if(r.shardHero) txt += `<br>${ICO('ico_scroll')} ${r.shardHero.name}碎片 ×${(r.shardR||0)*(dbl?2:1)}`;
     m.querySelector('#boxresult').innerHTML = txt;
     applyBoxReward(r,dbl);
     checkShardBadge();
@@ -735,7 +735,7 @@ function renderTujian(){
         html += `<div class="tjcell" data-hero="${h.id}" style="border:2px dashed var(--c-ink-soft);border-radius:var(--radius-cell);background:#F4F7F6;padding:4px 2px;cursor:pointer;position:relative;">
           <div style="width:52px;height:62px;margin:0 auto;display:flex;align-items:flex-end;justify-content:center;opacity:0.35;">${heroSVG(h,52,'idle')}</div>
           <div style="font-size:12px;text-align:center;color:var(--c-ink-soft);">？？？</div>
-          <div style="font-size:12px;text-align:center;color:${can?'var(--c-red)':'var(--c-ink-soft)'};">📜 ${sh}/${SUMMON_COST}</div>
+          <div style="font-size:12px;text-align:center;color:${can?'var(--c-red)':'var(--c-ink-soft)'};">${ICO('ico_scroll')} ${sh}/${SUMMON_COST}</div>
           ${can?'<div style="position:absolute;top:-6px;right:-6px;width:16px;height:16px;border-radius:8px;background:var(--c-red);color:#fff;font-size:11px;line-height:16px;text-align:center;">!</div>':''}
         </div>`;
       }
@@ -836,7 +836,7 @@ function startExpedition(extra){
   if(E.on) return;
   E.on=true; E.t=30+(extra?10:0); E.extra=extra; E.dmg=0;
   E.hpMax=expBossHp(); E.hp=E.hpMax;
-  $('expstart').textContent='⚔ 交战中…';
+  $('expstart').innerHTML=ICO('ico_hero')+' 交战中…';
   $('expstart').style.pointerEvents='none';
   $('expad').disabled=true;
   renderExpBattle();
@@ -862,7 +862,7 @@ function expTick(){
 function endExpedition(){
   clearInterval(E.timer); E.timer=null; E.on=false;
   Audio2.duckMp3(true);
-  $('expstart').textContent='🗡 点将出兵 · 开局';
+  $('expstart').innerHTML=ICO('ico_sword')+' 点将出兵 · 开局';
   $('expstart').style.pointerEvents='';
   $('expad').disabled=false;
   const dmg = Math.floor(E.dmg);
@@ -880,7 +880,7 @@ function endExpedition(){
     <div class="modal-title">远征结算</div>
     <div class="modal-sub">本次伤害 <b style="font-family:var(--font-title);font-size:24px;color:var(--c-red);">${fmt(dmg)}</b><br>
       全服伤害榜 第 <b style="font-family:var(--font-title);color:var(--c-gold);">${rank}</b> 名${E.hp<=0?'<br><span style="color:var(--c-gold);">★ Boss 已被击溃！</span>':'<br>打不过？一键换阵马上重来，无惩罚'}</div>
-    <div class="btn btn-red" id="expretry">🔁 一键换阵 · 重开</div>
+    <div class="btn btn-red" id="expretry">一键换阵 · 重开</div>
     <div class="btn btn-ghost" id="expback">回主城</div>
   `);
   m.querySelector('#expretry').onclick=()=>{ Audio2.duckMp3(false); closeModal(); startExpedition(false); }; // 重开到进局 ≤1s
@@ -923,7 +923,7 @@ function checkOffline(){
   const m = openModal(`
     <div class="stamp">离线</div>
     <div class="modal-title">离线收益 · ${hrs} 小时</div>
-    <div class="modal-sub">守军没有偷懒：<br>🌾 粮草 +${fmt(f)}　🪙 金币 +${fmt(g)}</div>
+    <div class="modal-sub">守军没有偷懒：<br>${ICO('ico_food')} 粮草 +${fmt(f)}　${ICO('ico_gold')} 金币 +${fmt(g)}</div>
     <div class="modal-note">离线收益 12 小时封顶；看广告可翻倍</div>
     <div class="btn btn-gold" id="offad">▶ 看广告 · 翻倍领取</div>
     <div class="btn btn-ghost" id="offok">普通领取</div>
@@ -953,7 +953,7 @@ document.querySelectorAll('.navbtn').forEach(b=>{
 /* ---------------- 静音键 ---------------- */
 $('mutebtn').onclick = ()=>{
   S.muted=!S.muted;
-  $('mutebtn').textContent = S.muted?'🔇':'🔊';
+  $('mutebtn').innerHTML = S.muted?ICO('ico_sound_off'):ICO('ico_sound_on');
   Audio2.setMuted(S.muted);
   save();
 };
@@ -972,7 +972,7 @@ setInterval(renderBossRefresh, 1000);
 /* ---------------- 初始化 ---------------- */
 function init(){
   S = loadState();
-  $('mutebtn').textContent = S.muted?'🔇':'🔊';
+  $('mutebtn').innerHTML = S.muted?ICO('ico_sound_off'):ICO('ico_sound_on');
   // 随退无损：离线收益检查（弹卡 ≤2s，这里是即时的）
   renderTop(); renderTujian(); renderLB(0); renderExpIdle(); renderBossRefresh();
   renderLineup();
