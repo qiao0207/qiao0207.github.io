@@ -405,7 +405,13 @@ var pendingRare = false; // 选了稀有道具后下一张手牌强制是加薪�
 function renderHUD(){
   var t = effTarget();
   document.getElementById('rankBadge').textContent = RANKS[state.level-1]||'CEO';
-  document.getElementById('kpiText').textContent = 'KPI '+state.kpi+' / '+t+'（'+RANKS[state.level-1]+'）';
+  var _kt = document.getElementById('kpiText');
+  var _sv = 'KPI '+state.kpi+' / '+t+'（'+RANKS[state.level-1]+'）';
+  if (window._lastKpiShown !== _sv) {
+    window._lastKpiShown = _sv;
+    _kt.textContent = _sv;
+    _kt.classList.remove('pop'); void _kt.offsetWidth; _kt.classList.add('pop');
+  }
   var pct = Math.min(100, Math.round(state.kpi/t*100));
   document.getElementById('kpiFill').style.width = pct+'%';
   var m = kpiMult(state.level);
@@ -548,3 +554,15 @@ window.__dg = {
   audioReady: audioReady
 };
 init();
+
+/* ---------- 升级：报错限频 toast ---------- */
+(function(){
+  var t = document.getElementById('errToast');
+  if (!t) return;
+  window.addEventListener('error', function(e){
+    t.textContent = '出错了：' + ((e && e.message) || '未知错误');
+    t.style.display = 'block';
+    clearTimeout(window._errTimer);
+    window._errTimer = setTimeout(function(){ t.style.display = 'none'; }, 4000);
+  });
+})();
