@@ -9,7 +9,7 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-    background: #f0f2f5; color: #1f2329; min-height: 100vh;
+    background: #f0f2f5; color: #1f2329; min-height: 100vh; overflow-x: hidden;
     display: flex; flex-direction: column;
   }
   header {
@@ -28,7 +28,7 @@
     text-align: center; color: #86909c; cursor: pointer; transition: border-color .2s, background .2s;
     font-size: 14px;
   }
-  .upload-zone:hover, .upload-zone.dragover { border-color: #3370ff; background: #f0f6ff; color: #3370ff; }
+  .upload-zone:hover, .upload-zone.dragover { border-color: #2B5CE6; background: #e9eefb; color: #2B5CE6; }
   .upload-zone input { display: none; }
 
   .stage-wrap { position: relative; display: flex; justify-content: center; align-items: center;
@@ -41,14 +41,14 @@
 
   /* 裁剪框 */
   #cropBox {
-    position: absolute; border: 2px solid #3370ff; cursor: move;
+    position: absolute; border: 2px solid #2B5CE6; cursor: move;
     box-shadow: 0 0 0 9999px rgba(0,0,0,.45); display: none; touch-action: none;
   }
   #cropBox .grid-v, #cropBox .grid-h { position: absolute; background: rgba(255,255,255,.55); }
   #cropBox .grid-v { width: 1px; top: 0; bottom: 0; }
   #cropBox .grid-h { height: 1px; left: 0; right: 0; }
   .handle { position: absolute; width: 12px; height: 12px; background: #fff;
-    border: 2px solid #3370ff; border-radius: 2px; }
+    border: 2px solid #2B5CE6; border-radius: 2px; }
   .h-nw { left: -7px; top: -7px; cursor: nwse-resize; }
   .h-n  { left: calc(50% - 6px); top: -7px; cursor: ns-resize; }
   .h-ne { right: -7px; top: -7px; cursor: nesw-resize; }
@@ -58,7 +58,7 @@
   .h-sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
   .h-w  { left: -7px; top: calc(50% - 6px); cursor: ew-resize; }
   .size-tag {
-    position: absolute; left: 0; top: -26px; background: #3370ff; color: #fff;
+    position: absolute; left: 0; top: -26px; background: #2B5CE6; color: #fff;
     font-size: 12px; padding: 2px 8px; border-radius: 3px; white-space: nowrap; pointer-events: none;
   }
 
@@ -70,8 +70,8 @@
     padding: 7px 14px; border: 1px solid #c9cdd4; background: #fff; border-radius: 6px;
     cursor: pointer; font-size: 13px; color: #4e5969; transition: all .15s;
   }
-  .ratio-btn:hover { border-color: #3370ff; color: #3370ff; }
-  .ratio-btn.active { background: #3370ff; border-color: #3370ff; color: #fff; }
+  .ratio-btn:hover { border-color: #2B5CE6; color: #2B5CE6; }
+  .ratio-btn.active { background: #2B5CE6; border-color: #2B5CE6; color: #fff; }
   .ratio-btn:disabled { opacity: .45; cursor: not-allowed; }
 
   .preview-wrap { display: flex; justify-content: center; align-items: center;
@@ -86,17 +86,26 @@
     width: 100%; padding: 10px; border: none; border-radius: 6px; font-size: 14px;
     cursor: pointer; transition: opacity .15s;
   }
-  .btn-primary { background: #3370ff; color: #fff; font-weight: 500; }
+  .btn-primary { background: #2B5CE6; color: #fff; font-weight: 500; }
   .btn-primary:hover { opacity: .88; }
-  .btn-primary:disabled { background: #b8cdfd; cursor: not-allowed; }
+  .btn-primary:disabled { background: #b9c9ee; cursor: not-allowed; }
   .btn-ghost { background: #fff; color: #4e5969; border: 1px solid #c9cdd4; margin-top: 8px; }
-  .btn-ghost:hover { color: #3370ff; border-color: #3370ff; }
+  .btn-ghost:hover { color: #2B5CE6; border-color: #2B5CE6; }
   footer { text-align: center; font-size: 12px; color: #a9aeb8; padding: 10px; }
+  #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(16px);background:#1f2329;color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:all .25s;z-index:10001;max-width:80vw}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   @media (max-width: 760px) {
     main { flex-direction: column; }
     .right { max-width: none; }
   }
-</style>
+/* ===== 质感升级套件 v2 ===== */
+html,body{overflow-x:hidden}
+#kitBar{position:fixed;left:0;top:0;height:3px;width:0;background:linear-gradient(90deg,#2B5CE6,#34B96F,#FF8A3D);z-index:10000;transition:width .3s ease;pointer-events:none}
+.sfx-toggle{position:fixed;right:14px;top:60px;z-index:9999;width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid rgba(0,0,0,.1);box-shadow:0 2px 8px rgba(0,0,0,.1);display:grid;place-items:center;font-size:16px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.sfx-toggle:active{transform:scale(.9)}
+button:active{transform:scale(.94)!important}
+.tab:active,.ratio-btn:active{transform:scale(.94)!important}
+</style></style>
 </head>
 <body>
 <header>
@@ -166,7 +175,11 @@
     </div>
   </div>
 </main>
-<footer>图片裁剪工具 v1 · 纯前端本地处理</footer>
+<script>
+function showToast(msg){var el=document.getElementById('toast');if(!el)return;el.textContent=msg;el.classList.add('show');clearTimeout(showToast._t);showToast._t=setTimeout(function(){el.classList.remove('show')},2600);}
+</script>
+<div id="toast"></div>
+<footer>图片裁剪工具 v2<footer>图片裁剪工具 v2 · 纯前端本地处理</footer>
 
 <script>
 /* ---------- 纯几何逻辑（可独立测试） ---------- */
@@ -368,17 +381,19 @@ var CM = {
 
   function loadImage(src) {
     var image = new Image();
+    KIT.progress(false);
     image.onload = function () {
       img = image;
       setStatus();
       fitStage();
+      KIT.progress(true);
     };
-    image.onerror = function () { alert('图片加载失败，请换一张试试'); };
+    image.onerror = function () { KIT.err(); showToast('图片加载失败，请换一张图片试试'); };
     image.src = src;
   }
 
   function handleFile(file) {
-    if (!file || file.type.indexOf('image') !== 0) { alert('请选择图片文件'); return; }
+    if (!file || file.type.indexOf('image') !== 0) { KIT.err(); showToast('请选择图片文件（支持 JPG / PNG / WebP 等常见格式）'); return; }
     var url = URL.createObjectURL(file);
     loadImage(url);
   }
@@ -481,13 +496,14 @@ var CM = {
     var fmt = fmtSel.value;
     var mime = fmt === 'jpeg' ? 'image/jpeg' : 'image/png';
     out.toBlob(function (blob) {
-      if (!blob) { alert('导出失败，请重试'); return; }
+      if (!blob) { KIT.err(); showToast('导出失败，请重试一次'); return; }
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'cropped-' + Date.now() + '.' + (fmt === 'jpeg' ? 'jpg' : 'png');
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
+      KIT.ok();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
     }, mime, 0.92);
   });
@@ -512,5 +528,25 @@ var CM = {
   };
 })();
 </script>
-</body>
+<div id="kitBar"></div>
+<div class="sfx-toggle" id="sfxToggle" role="button" aria-label="操作提示音开关" title="操作提示音开/关">🔊</div>
+<script>
+/* ===== 质感升级套件 v2：提示音（WebAudio 本地生成，无外部资源）/ 按压音 / 进度条 / 成功失败音 ===== */
+var KIT=(function(){
+  var ON=(function(){try{var v=localStorage.getItem('sfx_on');return v===null?true:v==='1';}catch(e){return true;}})();
+  var ctx=null;
+  function ac(){if(!ctx){try{ctx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){ctx=null;}}if(ctx&&ctx.state==='suspended'){try{ctx.resume();}catch(e){}}return ctx;}
+  function tone(f,d,type,g,delay){var c=ac();if(!c)return;try{var o=c.createOscillator(),v=c.createGain();o.type=type||'sine';o.frequency.value=f;o.connect(v);v.connect(c.destination);var t0=c.currentTime+(delay||0);v.gain.setValueAtTime(0.0001,t0);v.gain.exponentialRampToValueAtTime(g||0.05,t0+0.012);v.gain.exponentialRampToValueAtTime(0.0001,t0+d);o.start(t0);o.stop(t0+d+0.03);}catch(e){}}
+  function render(){var b=document.getElementById('sfxToggle');if(b)b.textContent=ON?'🔊':'🔇';}
+  function toggle(){ON=!ON;try{localStorage.setItem('sfx_on',ON?'1':'0');}catch(e){}render();if(ON)click();}
+  function click(){if(ON)tone(880,0.07,'sine',0.05);}
+  function ok(){if(ON){tone(660,0.09,'sine',0.05);tone(990,0.14,'sine',0.05,0.09);}}
+  function err(){if(ON)tone(220,0.2,'square',0.04);}
+  function progress(done){var bar=document.getElementById('kitBar');if(!bar)return;if(done){bar.style.width='100%';setTimeout(function(){bar.style.width='0%';},450);}else{bar.style.width=(25+Math.random()*45)+'%';}}
+  document.addEventListener('click',function(e){var t=e.target;if(t&&t.closest&&t.closest('button,.tab,.ratio-btn'))click();},true);
+  (function boot(){render();var b=document.getElementById('sfxToggle');if(b&&!b._bound){b._bound=1;b.addEventListener('click',toggle);}})();
+  return {click:click,ok:ok,err:err,progress:progress,toggle:toggle,isOn:function(){return ON;}};
+})();
+</script>
+</body></body>
 </html>
