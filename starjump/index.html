@@ -22,7 +22,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0b1026;font-family:
 .panel p{font-size:14px;opacity:.8;line-height:1.7;margin-bottom:18px;}
 .num{font-size:52px;font-weight:800;color:#ffd34d;line-height:1.1;}
 .sub{font-size:14px;opacity:.8;margin:6px 0 16px;}
-.btn{display:inline-block;padding:12px 38px;border-radius:999px;background:linear-gradient(90deg,#5b8cff,#8f6bff);font-size:17px;font-weight:600;cursor:pointer;}
+.btn{display:inline-block;padding:12px 38px;border-radius:999px;background:linear-gradient(90deg,#5b8cff,#8f6bff);font-size:17px;font-weight:600;cursor:pointer;transition:transform .12s ease;}.btn.pressed{transform:scale(.94);}#score.pop{animation:scorePop .28s ease;}@keyframes scorePop{0%{transform:scale(1)}40%{transform:scale(1.4)}100%{transform:scale(1)}}#errToast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:80vw;padding:10px 18px;border-radius:12px;background:rgba(20,26,58,.92);color:#ffd7d9;font-size:14px;z-index:90;display:none;}
 #newBest{color:#ffd34d;font-size:14px;margin-bottom:12px;}
 .hidden{display:none;}
 </style>
@@ -48,14 +48,14 @@ function genStars(){stars=[];var n=Math.max(60,Math.floor(W*H/5500));for(var i=0
 window.addEventListener('resize',resize);
 
 // ---------- 音频（首点解锁；WebAudio 全部本地合成，无外部资源） ----------
-var AC=null,master=null,muted=false,bgmTimer=null,bgmStep=0,chargeOsc=null,chargeGain=null;
+var AC=null,master=null,bgmGain=null,sfxGain=null,muted=false,bgmTimer=null,bgmStep=0,chargeOsc=null,chargeGain=null;
 var BGM=[0,4,7,4,9,7,4,2,0,4,7,12,9,7,4,2];
-function ensureAudio(){ if(AC){ if(AC.state==='suspended'&&AC.resume)AC.resume(); return; } try{ var C=window.AudioContext||window.webkitAudioContext; if(!C)return; AC=new C(); master=AC.createGain(); master.gain.value=muted?0:1; master.connect(AC.destination); startBgm(); }catch(e){ AC=null; } }
+function ensureAudio(){ if(AC){ if(AC.state==='suspended'&&AC.resume)AC.resume(); return; } try{ var C=window.AudioContext||window.webkitAudioContext; if(!C)return; AC=new C(); master=AC.createGain(); master.gain.value=muted?0:1; master.connect(AC.destination); bgmGain=AC.createGain(); bgmGain.gain.value=0.85; bgmGain.connect(master); sfxGain=AC.createGain(); sfxGain.gain.value=1; sfxGain.connect(master); startBgm(); }catch(e){ AC=null; } }
 function startBgm(){ if(bgmTimer||!AC)return; bgmTimer=setInterval(function(){ if(!AC||AC.state!=='running')return; var t=AC.currentTime+0.08; var semi=BGM[bgmStep%16]; bgmStep++; var f=196*Math.pow(2,semi/12); pluck(f,t,0.22,0.05); if(bgmStep%4===0)pluck(98,t,0.3,0.05); },235); }
-function pluck(f,t,d,v){ try{ var o=AC.createOscillator(),g=AC.createGain(); o.type='triangle'; o.frequency.value=f; g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(0.0008,t+d); o.connect(g); g.connect(master); o.start(t); o.stop(t+d+0.05); }catch(e){} }
-function tone(f0,f1,d,type,v,delay){ if(!AC)return; try{ var t=AC.currentTime+(delay||0); var o=AC.createOscillator(),g=AC.createGain(); o.type=type||'sine'; o.frequency.setValueAtTime(f0,t); if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+d); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(0.0008,t+d); o.connect(g); g.connect(master); o.start(t); o.stop(t+d+0.05); }catch(e){} }
+function pluck(f,t,d,v){ try{ var o=AC.createOscillator(),g=AC.createGain(); o.type='triangle'; o.frequency.value=f; g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(0.0008,t+d); o.connect(g); g.connect(bgmGain||master); o.start(t); o.stop(t+d+0.05); }catch(e){} }
+function tone(f0,f1,d,type,v,delay){ if(!AC)return; try{ var t=AC.currentTime+(delay||0); var o=AC.createOscillator(),g=AC.createGain(); o.type=type||'sine'; o.frequency.setValueAtTime(f0,t); if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+d); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(0.0008,t+d); o.connect(g); g.connect(sfxGain||master); o.start(t); o.stop(t+d+0.05); }catch(e){} }
 var sfx={ jump:function(){tone(520,180,0.18,'triangle',0.25);}, score:function(){tone(880,0,0.12,'sine',0.3);tone(1318,0,0.1,'sine',0.18,0.06);}, perfect:function(){tone(880,1760,0.14,'sine',0.3);tone(1760,2340,0.14,'sine',0.22,0.09);}, fall:function(){tone(420,90,0.6,'sawtooth',0.3);}, settle:function(){tone(523,0,0.18,'sine',0.22);tone(659,0,0.18,'sine',0.22,0.13);tone(784,0,0.34,'sine',0.22,0.26);} };
-function startChargeSfx(){ if(!AC)return; stopChargeSfx(); try{ chargeOsc=AC.createOscillator(); chargeGain=AC.createGain(); chargeOsc.type='sawtooth'; chargeOsc.frequency.value=140; chargeGain.gain.setValueAtTime(0.001,AC.currentTime); chargeOsc.connect(chargeGain); chargeGain.connect(master); chargeOsc.start(); }catch(e){ chargeOsc=null; } }
+function startChargeSfx(){ if(!AC)return; stopChargeSfx(); try{ chargeOsc=AC.createOscillator(); chargeGain=AC.createGain(); chargeOsc.type='sawtooth'; chargeOsc.frequency.value=140; chargeGain.gain.setValueAtTime(0.001,AC.currentTime); chargeOsc.connect(chargeGain); chargeGain.connect(sfxGain||master); chargeOsc.start(); }catch(e){ chargeOsc=null; } }
 function updateChargeSfx(p){ if(chargeOsc){ try{ chargeOsc.frequency.value=140+p*520; }catch(e){} } }
 function stopChargeSfx(){ if(chargeOsc){ try{ chargeGain.gain.setTargetAtTime(0,AC.currentTime,0.03); chargeOsc.stop(AC.currentTime+0.15); }catch(e){} chargeOsc=null; chargeGain=null; } }
 muteBtn.addEventListener('pointerdown',function(e){ e.stopPropagation(); e.preventDefault(); muted=!muted; muteBtn.textContent=muted?'🔇':'🔊'; if(master)master.gain.value=muted?0:1; });
@@ -69,7 +69,7 @@ function saveBest(){ try{ localStorage.setItem('ttq_best',String(best)); }catch(
 best=loadBest();
 function resetGame(){ platforms=[{x:0,y:0,r:46,hue:205,ring:true}]; plIdx=0; score=0; combo=0; dirSign=Math.random()<0.5?1:-1; genNext(); var p0=platforms[0]; player.x=p0.x; player.y=p0.y; player.h=0; player.state='idle'; charge=null; jump=null; fallAnim=0; effects=[]; camX=p0.x; camY=p0.y; powerVal=0; updateHud(); }
 function genNext(){ var cur=platforms[platforms.length-1]; var nr=32+Math.random()*16; var edge=40+Math.random()*95; var dist=cur.r+nr+edge; var ang=-Math.PI/2+dirSign*(0.32+Math.random()*0.3); dirSign=-dirSign; platforms.push({x:cur.x+Math.cos(ang)*dist,y:cur.y+Math.sin(ang)*dist,r:nr,hue:Math.floor(Math.random()*360),ring:Math.random()<0.35}); }
-function updateHud(){ scoreEl.textContent=String(score); bestEl.textContent='最高 '+best; }
+function updateHud(){ var sv=String(score); scoreEl.textContent=sv; bestEl.textContent='最高 '+best; if(window._lastScoreShown!==sv){ window._lastScoreShown=sv; scoreEl.classList.remove('pop'); void scoreEl.offsetWidth; scoreEl.classList.add('pop'); } }
 function startGame(){ resetGame(); phase='playing'; startOv.classList.add('hidden'); settleOv.classList.add('hidden'); }
 function endGame(){ phase='settle'; var nb=false; if(score>best){ best=score; saveBest(); nb=true; } finalScoreEl.textContent=String(score); finalBestEl.textContent='最高分 '+best; newBestEl.classList.toggle('hidden',!nb); settleOv.classList.remove('hidden'); updateHud(); sfx.settle(); }
 
@@ -167,6 +167,20 @@ window.__ttq={ phase:function(){return phase;}, score:function(){return score;},
   forcePower:function(p){powerVal=Math.max(0,Math.min(1,p));}, playerState:function(){return player.state;},
   info:function(){ var c=platforms[plIdx],n=platforms[plIdx+1]; return {px:player.x,py:player.y,cx:c.x,cy:c.y,cr:c.r,nx:n.x,ny:n.y,nr:n.r}; },
   start:function(){startGame();} };
+})();
+
+document.addEventListener('pointerdown',function(e){ var b=e.target&&e.target.closest&&e.target.closest('.btn'); if(b)b.classList.add('pressed'); },true);
+document.addEventListener('pointerup',function(){ var l=document.querySelectorAll('.btn.pressed'); for(var i=0;i<l.length;i++)l[i].classList.remove('pressed'); },true);
+document.addEventListener('pointercancel',function(){ var l=document.querySelectorAll('.btn.pressed'); for(var i=0;i<l.length;i++)l[i].classList.remove('pressed'); },true);
+(function(){
+  var t=document.createElement('div'); t.id='errToast'; t.textContent='页面出了点小问题，刷新一下就好';
+  var shown=false;
+  window.addEventListener('error',function(){
+    if(shown)return; shown=true;
+    t.style.display='block';
+    setTimeout(function(){ t.style.display='none'; shown=false; },4000);
+  });
+  document.body.appendChild(t);
 })();
 </script>
 </body>
