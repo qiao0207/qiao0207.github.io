@@ -627,7 +627,13 @@ function updateHud(){
     $('#hpFill').style.width = clamp(p.hp/p.maxHp*100,0,100)+'%';
     $('#hpText').textContent = '血量 '+Math.ceil(p.hp)+'/'+p.maxHp + (p.shield>0 ? ' · 盾x'+p.shield : '');
   }
-  $('#infoRow').textContent = '第'+G.wave+'/'+MAX_WAVE+'波 · 金币 '+G.runCoins+' · 击杀 '+G.kills + (G.expNeed?(' · 升级 '+G.exp+'/'+G.expNeed):'');
+  var _ir = $('#infoRow');
+  var _sv = '第'+G.wave+'/'+MAX_WAVE+'波 · 金币 '+G.runCoins+' · 击杀 '+G.kills + (G.expNeed?(' · 升级 '+G.exp+'/'+G.expNeed):'');
+  if (window._lastInfoShown !== _sv) {
+    window._lastInfoShown = _sv;
+    _ir.textContent = _sv;
+    _ir.classList.remove('pop'); void _ir.offsetWidth; _ir.classList.add('pop');
+  }
   $('#waveProg').style.width = clamp(G.waveKilled/Math.max(1,G.waveTotal)*100,0,100)+'%';
 }
 
@@ -956,3 +962,8 @@ window.__t = {
   damageZombie:damageZombie, killZombie:killZombie, playerHit:playerHit,
   persistRun:persistRun, clearRun:clearRun, playerBase:playerBase, Save_:Save_
 };
+
+/* ===== 升级：报错提示（复用现成 toast） ===== */
+window.addEventListener('error', function(e){
+  toast('出错了：' + ((e && e.message) || '未知错误'));
+});
