@@ -83,6 +83,15 @@ html,body{height:100%;overflow:hidden;background:#1a1225;font-family:"PingFang S
 #buffToast{position:fixed;top:52px;left:50%;transform:translateX(-50%);background:#1a5c3a;border:2px solid #6ad08a;color:#c8f0d0;padding:8px 14px;border-radius:10px;font-size:12px;font-weight:bold;z-index:90;display:none;white-space:nowrap}
 #letterBody{white-space:pre-wrap;font-family:serif;color:#f0dfc0}
 #closeX{position:absolute;top:6px;right:8px;font-size:16px;color:#c9b98a;cursor:pointer}
+#toolbar button,.mbox button{transition:transform .12s}
+#toolbar button:active,.mbox button:active{transform:scale(.94)}
+#muteBtn,.stove{transition:transform .12s}
+#muteBtn:active{transform:scale(.88)}
+.stove:active{transform:scale(.96)}
+@keyframes dnCoinPopK{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+#coins{display:inline-block}
+.dnCoinPop{animation:dnCoinPopK .35s ease}
+#dnErrToast{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:#5c1a1a;border:2px solid #d06a6a;color:#f0c8c8;padding:8px 14px;border-radius:10px;font-size:12px;font-weight:bold;z-index:95;display:none;max-width:86%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -160,7 +169,8 @@ var AE=(function(){
     coin:function(){tone(1046,'square',0.06,0.18,0);tone(1568,'square',0.12,0.15,0.06);},
     build:function(){tone(180,'sine',0.30,0.35,0);tone(240,'sine',0.25,0.25,0.12);},
     letter:function(){[523,659,784,1046].forEach(function(f,k){tone(f,'triangle',0.30,0.18,k*0.12);});},
-    fail:function(){tone(220,'sawtooth',0.25,0.22,0);tone(165,'sawtooth',0.45,0.20,0.18);}
+    fail:function(){tone(220,'sawtooth',0.25,0.22,0);tone(165,'sawtooth',0.45,0.20,0.18);},
+    win:function(){[523,659,784,1046].forEach(function(f,k){tone(f,'triangle',0.22,0.22,k*0.09);});tone(1319,'triangle',0.4,0.18,0.36);}
   };
   function toggleMute(){
     muted=!muted;
@@ -245,7 +255,7 @@ function $(id){return document.getElementById(id);}
 </script>
 <script>
 /* ---------- 渲染 ---------- */
-function renderTop(){$('coins').textContent=Math.floor(S.coins);$('lv').textContent=S.level;$('prog').textContent=S.delivered+'/'+orderTotal(S.level);$('rateStat').textContent='⚡'+rate().toFixed(1)+'/秒';}
+function renderTop(){var _cv=Math.floor(S.coins),_ce=$('coins');if(_ce.textContent!==String(_cv)){_ce.textContent=_cv;_ce.classList.remove('dnCoinPop');void _ce.offsetWidth;_ce.classList.add('dnCoinPop');}$('lv').textContent=S.level;$('prog').textContent=S.delivered+'/'+orderTotal(S.level);$('rateStat').textContent='⚡'+rate().toFixed(1)+'/秒';}
 function renderStoves(){
   var row=$('stoverow');row.innerHTML='';
   STOVES.forEach(function(st,i){
@@ -377,6 +387,7 @@ function finishLevel(){
     $('lmStats').textContent=moodLine+'。下一关订单更多、客人更急，攒钱装修翻台更稳！';
     $('lmAd').style.display='none';$('lmRetry').style.display='none';$('lmNext').style.display='block';
   }
+  if(!isStoryLv(n)||S.mood>=need*10)AE.sfx.win();
   lm.classList.add('show');save();
 }
 function resetLevel(n){
@@ -616,6 +627,13 @@ window.G={S:S,AE:AE,mergeItems:mergeItems,serveDish:serveDish,spawnGuest:spawnGu
   buyDeco:buyDeco,tryUnlockStove:tryUnlockStove,claimOffline:claimOffline,checkOffline:checkOffline,
   rate:rate,decoBonus:decoBonus,orderTotal:orderTotal,patienceSec:patienceSec,menuPool:menuPool,isStoryLv:isStoryLv,
   playAd:playAd,save:save,load:load,RECIPES:RECIPES,DECOS:DECOS,STOVES:STOVES,LETTERS:LETTERS,BASE:BASE};
+/* 报错兜底：限频 toast，不阻塞玩法 */
+(function(){
+  var t=document.createElement('div');t.id='dnErrToast';document.body.appendChild(t);var last=0;
+  function show(msg){var now=Date.now();if(now-last<4000)return;last=now;t.textContent='出错提示：'+msg;t.style.display='block';setTimeout(function(){t.style.display='none';},4000);}
+  window.addEventListener('error',function(e){show(String(e.message||'脚本异常').slice(0,60));});
+  window.addEventListener('unhandledrejection',function(){show('异步任务异常');});
+})();
 </script>
 </body>
 </html>
