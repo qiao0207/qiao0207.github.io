@@ -10,7 +10,9 @@ html,body{margin:0;padding:0;height:100%;background:#e8e4d8;overflow:hidden;}
 #cvBox{position:relative;height:100dvh;aspect-ratio:420/720;max-width:100vw;margin:0 auto;}
 canvas{width:100%;height:100%;display:block;touch-action:none;}
 #hud{position:absolute;inset:0;pointer-events:none;}
-#muteBtn{position:absolute;top:10px;right:10px;pointer-events:auto;width:58px;height:34px;border-radius:8px;border:2px solid #4a3b2a;background:rgba(255,252,240,.85);font-size:13px;font-weight:bold;color:#4a3b2a;cursor:pointer;padding:0;}
+#muteBtn{position:absolute;top:10px;right:10px;pointer-events:auto;width:58px;height:34px;border-radius:8px;border:2px solid #4a3b2a;background:rgba(255,252,240,.85);font-size:13px;font-weight:bold;color:#4a3b2a;cursor:pointer;padding:0;;transition:transform .12s ease}
+#muteBtn:active{transform:scale(.92)}
+#errToast{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);z-index:40;background:rgba(60,40,25,.9);color:#fff;padding:9px 16px;border-radius:10px;font-size:13px;display:none;pointer-events:none;max-width:86vw;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -46,6 +48,7 @@ let state='menu';           // menu | play | over
 let score=0,runCoins=0,best=save.best;
 let camY=0,maxClimb=0;
 let shake=0;
+let scorePopT=0,lastScoreShown=-1;
 let player,plats,coins,pows,parts,doodads;
 let spawnTop=0;
 
@@ -237,6 +240,7 @@ function puff(x,y,c,n){for(let i=0;i<(n||6);i++)parts.push({x:x,y:y,vx:jit(120),
 /* ---------- 更新 ---------- */
 function update(dt){
   if(shake>0)shake=Math.max(0,shake-dt*20);
+  if(scorePopT>0)scorePopT=Math.max(0,scorePopT-dt*3);
   if(state!=='play')return;
   const p=player;
   /* 水平操控：拖动跟随 + 方向键 */
@@ -309,6 +313,7 @@ function update(dt){
   }
   maxClimb=Math.max(maxClimb,660-p.y);
   score=Math.floor(maxClimb/10);
+  if(score!==lastScoreShown){lastScoreShown=score;scorePopT=1;}
   /* 生成新平台，清理旧物 */
   spawnUpTo(camY-300);
   plats=plats.filter(pl=>!pl.broken&&pl.y<camY+H+140);
@@ -365,7 +370,8 @@ function drawPow(pw){
   }
 }
 function drawHUD(){
-  ctx.font='bold 22px "Comic Sans MS","Chalkboard SE",sans-serif';
+  var _k = scorePopT>0 ? 1+0.3*Math.sin(Math.min(1,scorePopT)*Math.PI) : 1;
+  ctx.font='bold '+Math.round(22*_k)+'px "Comic Sans MS","Chalkboard SE",sans-serif';
   ctx.fillStyle='#4a3b2a';ctx.globalAlpha=0.9;
   ctx.textAlign='left';ctx.fillText('分数 '+score,14,34);
   ctx.font='15px "Comic Sans MS","Chalkboard SE",sans-serif';
@@ -454,6 +460,17 @@ window.__g={
   setTouch(x){touchX=x;},
   auto(x){touchX=x;}
 };
+/* 升级：报错限频 toast */
+(function(){
+  var t = document.getElementById('errToast');
+  if (!t) return;
+  window.addEventListener('error', function(e){
+    t.textContent = '出错了：' + ((e && e.message) || '未知错误');
+    t.style.display = 'block';
+    clearTimeout(window._errTimer);
+    window._errTimer = setTimeout(function(){ t.style.display = 'none'; }, 4000);
+  });
+})();
 </script>
 </body>
 </html>
