@@ -50,7 +50,10 @@ body{background:#0f141a;color:#e8edf2;font-family:-apple-system,"PingFang SC","M
 .panel h2{font-size:20px;margin-bottom:10px;color:#ffc53d}
 .panel h2.bad{color:#ff7a7a}
 .panel p{font-size:13px;color:#c9d5e0;line-height:1.7;margin-bottom:12px}
-.btn{display:block;width:100%;padding:11px 0;margin-top:9px;border-radius:12px;border:none;font-size:14px;font-weight:700;cursor:pointer;background:#2c3641;color:#e8edf2}
+.btn{display:block;width:100%;padding:11px 0;margin-top:9px;border-radius:12px;border:none;font-size:14px;font-weight:700;cursor:pointer;background:#2c3641;color:#e8edf2;transition:transform .12s ease}
+.btn:active{transform:scale(.94)}
+#muteBtn{transition:transform .12s ease}
+#muteBtn:active{transform:scale(.88)}
 .btn.primary{background:linear-gradient(90deg,#ffc53d,#ff9f43);color:#241a00}
 .btn.danger{background:#3b2a2e;color:#ff9a9a}
 .btn:disabled{opacity:.45;cursor:default}
@@ -62,6 +65,10 @@ body{background:#0f141a;color:#e8edf2;font-family:-apple-system,"PingFang SC","M
 .ad-cap{font-size:11px;color:#8494a5;margin-top:6px}
 #shareImg{max-width:100%;border-radius:12px;margin-top:8px;display:none}
 .tiny{font-size:11px;color:#8494a5}
+#kpiText{display:inline-block}
+#kpiText.pop{animation:kpiPop .3s ease}
+@keyframes kpiPop{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+#errToast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(35,44,54,.95);color:#ffdede;padding:10px 18px;border-radius:10px;font-size:13px;z-index:9999;display:none;pointer-events:none;max-width:86vw;border:1px solid #5a3a3a}
 </style>
 </head>
 <body>
@@ -109,6 +116,7 @@ body{background:#0f141a;color:#e8edf2;font-family:-apple-system,"PingFang SC","M
   <img id="shareImg" alt="升职分享卡">
   <button class="btn" id="btnNext">下一关 →</button>
 </div></div>
+<div id="errToast"></div>
 <script src="game.js"></script>
 </body>
 </html>
