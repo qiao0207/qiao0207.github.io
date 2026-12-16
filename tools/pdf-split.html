@@ -5,22 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PDF合并拆分工具 - 免费在线，本地处理</title>
 <style>
-:root{--main:#E85A1B;--main-dark:#c74a12;--bg:#FAF3E3;--card:#fff;--text:#333;--muted:#8a8378;--line:#e8e0d0;--ok:#2e9e5b;--err:#d64545;}
+:root{--main:#2B5CE6;--main-dark:#2148B8;--bg:#FAF3E3;--card:#fff;--text:#333;--muted:#8a8378;--line:#e8e0d0;--ok:#34B96F;--err:#d64545;}
 *{box-sizing:border-box;margin:0;padding:0;}
-body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
 .wrap{max-width:760px;margin:0 auto;padding:24px 16px 60px;}
 header{text-align:center;padding:28px 0 8px;}
 header h1{font-size:28px;font-weight:800;letter-spacing:1px;}
 header p.sub{color:var(--muted);margin-top:8px;font-size:14px;}
-.badge{display:inline-block;background:#e6f4ec;color:var(--ok);border:1px solid #bfe3cd;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;margin-top:14px;}
+.badge{display:inline-block;background:#e6f4ec;color:var(--ok);border:1px solid #c5e0d0;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;margin-top:14px;}
 .tabs{display:flex;gap:10px;justify-content:center;margin:26px 0 18px;}
 .tab{flex:1;max-width:220px;padding:12px 0;text-align:center;border:2px solid var(--line);border-radius:12px;background:var(--card);font-size:15px;font-weight:700;cursor:pointer;transition:all .18s ease;user-select:none;}
-.tab.active{border-color:var(--main);color:var(--main);background:#fff7f0;transform:translateY(-1px);box-shadow:0 4px 10px rgba(232,90,27,.12);}
+.tab.active{border-color:var(--main);color:var(--main);background:#eef2fc;transform:translateY(-1px);box-shadow:0 4px 10px rgba(43,92,230,.12);}
 .panel{display:none;}
 .panel.active{display:block;}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px;}
 .drop{border:2px dashed #d8cfc0;border-radius:14px;padding:34px 16px;text-align:center;cursor:pointer;transition:all .18s ease;background:#fffdf8;}
-.drop:hover,.drop.over{border-color:var(--main);background:#fff7f0;}
+.drop:hover,.drop.over{border-color:var(--main);background:#eef2fc;}
 .drop .big{font-size:34px;}
 .drop .t1{font-weight:700;margin-top:8px;font-size:15px;}
 .drop .t2{color:var(--muted);font-size:13px;margin-top:6px;}
@@ -42,10 +42,10 @@ header p.sub{color:var(--muted);margin-top:8px;font-size:14px;}
 .field input[type=text],.field input[type=number]{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;background:#fffdf8;}
 .hint{color:var(--muted);font-size:12px;margin-top:6px;line-height:1.6;}
 .opts label{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer;background:#fffdf8;font-size:14px;}
-.opts label:has(input:checked){border-color:var(--main);background:#fff7f0;}
+.opts label:has(input:checked){border-color:var(--main);background:#eef2fc;}
 .opts input{margin-top:3px;}
 .results{margin-top:16px;}
-.ritem{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #bfe3cd;border-radius:10px;padding:10px 12px;margin-bottom:8px;}
+.ritem{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #c5e0d0;border-radius:10px;padding:10px 12px;margin-bottom:8px;}
 .ritem .fname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;}
 .ritem .fmeta{color:var(--muted);font-size:12px;white-space:nowrap;}
 .status{margin-top:10px;font-size:13px;min-height:18px;}
@@ -54,7 +54,14 @@ header p.sub{color:var(--muted);margin-top:8px;font-size:14px;}
 footer{text-align:center;color:var(--muted);font-size:12px;margin-top:34px;line-height:1.8;}
 progress{width:100%;height:8px;margin-top:10px;display:none;}
 .hidden{display:none!important;}
-</style>
+/* ===== 质感升级套件 v2 ===== */
+html,body{overflow-x:hidden}
+#kitBar{position:fixed;left:0;top:0;height:3px;width:0;background:linear-gradient(90deg,#2B5CE6,#34B96F,#FF8A3D);z-index:10000;transition:width .3s ease;pointer-events:none}
+.sfx-toggle{position:fixed;right:14px;top:60px;z-index:9999;width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid rgba(0,0,0,.1);box-shadow:0 2px 8px rgba(0,0,0,.1);display:grid;place-items:center;font-size:16px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.sfx-toggle:active{transform:scale(.9)}
+button:active{transform:scale(.94)!important}
+.tab:active,.ratio-btn:active{transform:scale(.94)!important}
+</style></style>
 </head>
 <body>
 <div class="wrap">
@@ -322,9 +329,9 @@ $("btnMerge").addEventListener("click",async function(){
     var u8=await out.save();
     addResult(name,u8);
     prog.value=100;
-    setStatus(st,"合并完成：共 "+out.getPageCount()+" 页","ok");
+    setStatus(st,"合并完成：共 "+out.getPageCount()+" 页","ok");KIT.ok();
   }catch(e){
-    setStatus(st,"合并失败："+(e.message||e),"err");
+    setStatus(st,"合并失败："+(e.message||e),"err");KIT.err();
   }
   btn.disabled=false;setTimeout(function(){prog.style.display="none";},600);
 });
@@ -371,9 +378,9 @@ $("btnSplit").addEventListener("click",async function(){
       prog.value=Math.round((t+1)/tasks.length*90);
     }
     prog.value=100;
-    setStatus(st,"拆分完成：共 "+tasks.length+" 个文件","ok");
+    setStatus(st,"拆分完成：共 "+tasks.length+" 个文件","ok");KIT.ok();
   }catch(e){
-    setStatus(st,"拆分失败："+(e.message||e),"err");
+    setStatus(st,"拆分失败："+(e.message||e),"err");KIT.err();
   }
   btn.disabled=false;setTimeout(function(){prog.style.display="none";},600);
 });
@@ -415,5 +422,25 @@ $("btnZip").addEventListener("click",function(){
 });
 switchTab("merge");
 </script>
-</body>
+<div id="kitBar"></div>
+<div class="sfx-toggle" id="sfxToggle" role="button" aria-label="操作提示音开关" title="操作提示音开/关">🔊</div>
+<script>
+/* ===== 质感升级套件 v2：提示音（WebAudio 本地生成，无外部资源）/ 按压音 / 进度条 / 成功失败音 ===== */
+var KIT=(function(){
+  var ON=(function(){try{var v=localStorage.getItem('sfx_on');return v===null?true:v==='1';}catch(e){return true;}})();
+  var ctx=null;
+  function ac(){if(!ctx){try{ctx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){ctx=null;}}if(ctx&&ctx.state==='suspended'){try{ctx.resume();}catch(e){}}return ctx;}
+  function tone(f,d,type,g,delay){var c=ac();if(!c)return;try{var o=c.createOscillator(),v=c.createGain();o.type=type||'sine';o.frequency.value=f;o.connect(v);v.connect(c.destination);var t0=c.currentTime+(delay||0);v.gain.setValueAtTime(0.0001,t0);v.gain.exponentialRampToValueAtTime(g||0.05,t0+0.012);v.gain.exponentialRampToValueAtTime(0.0001,t0+d);o.start(t0);o.stop(t0+d+0.03);}catch(e){}}
+  function render(){var b=document.getElementById('sfxToggle');if(b)b.textContent=ON?'🔊':'🔇';}
+  function toggle(){ON=!ON;try{localStorage.setItem('sfx_on',ON?'1':'0');}catch(e){}render();if(ON)click();}
+  function click(){if(ON)tone(880,0.07,'sine',0.05);}
+  function ok(){if(ON){tone(660,0.09,'sine',0.05);tone(990,0.14,'sine',0.05,0.09);}}
+  function err(){if(ON)tone(220,0.2,'square',0.04);}
+  function progress(done){var bar=document.getElementById('kitBar');if(!bar)return;if(done){bar.style.width='100%';setTimeout(function(){bar.style.width='0%';},450);}else{bar.style.width=(25+Math.random()*45)+'%';}}
+  document.addEventListener('click',function(e){var t=e.target;if(t&&t.closest&&t.closest('button,.tab,.ratio-btn'))click();},true);
+  (function boot(){render();var b=document.getElementById('sfxToggle');if(b&&!b._bound){b._bound=1;b.addEventListener('click',toggle);}})();
+  return {click:click,ok:ok,err:err,progress:progress,toggle:toggle,isOn:function(){return ON;}};
+})();
+</script>
+</body></body>
 </html>
