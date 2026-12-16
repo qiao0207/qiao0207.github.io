@@ -32,6 +32,15 @@
   .hidden { display:none !important; }
   #scoreHud { position:fixed; top:calc(12px + env(safe-area-inset-top)); left:14px; color:#fff; font-size:15px; z-index:10; text-shadow:0 1px 4px rgba(0,0,0,.6); pointer-events:none; }
   #timeHud  { color:#7fd0ff; font-weight:700; }
+  #muteBtn { transition: transform .12s ease; }
+  #muteBtn:active { transform: scale(.88); }
+  .overlay button { transition: transform .12s ease; }
+  .overlay button:active { transform: scale(.94); }
+  @keyframes mpScorePopK { 0%{transform:scale(1)} 40%{transform:scale(1.35)} 100%{transform:scale(1)} }
+  .scorePop { animation: mpScorePopK .35s ease; display:inline-block; }
+  @keyframes mpFinalPopK { 0%{transform:scale(.6);opacity:.3} 60%{transform:scale(1.12)} 100%{transform:scale(1);opacity:1} }
+  .finalPop { animation: mpFinalPopK .5s ease; }
+  #errToast { position:fixed; left:50%; bottom:72px; transform:translateX(-50%); max-width:82%; background:rgba(180,40,40,.92); color:#fff; font-size:13px; padding:10px 16px; border-radius:10px; z-index:60; display:none; box-shadow:0 4px 16px rgba(0,0,0,.4); }
 </style>
 </head>
 <body>
@@ -229,6 +238,7 @@ function endRound(win){
   document.getElementById('finalScore').textContent = Math.floor(score);
   document.getElementById('overDetail').textContent = (win?'撑满了 30 秒':'被流星撞出局') + ' · 捡能量 '+window.__test.energyPicks+' 个 · 本机最佳 '+best+' 分';
   overOv.classList.remove('hidden');
+  var _fs=document.getElementById('finalScore'); _fs.classList.remove('finalPop'); void _fs.offsetWidth; _fs.classList.add('finalPop');
   sfx(win ? 'end' : 'hit');
   if (win) sfx('button');
 }
@@ -322,6 +332,7 @@ function update(dt){
     if (ex*ex+ey*ey < er*er){
       energies.splice(i2,1); score += 50; window.__test.energyPicks++;
       boom(en.x,en.y,'#ffd76f',12); sfx('energy');
+      scoreVal.classList.remove('scorePop'); void scoreVal.offsetWidth; scoreVal.classList.add('scorePop');
     }
   }
   for (i2=particles.length-1;i2>=0;i2--){
@@ -400,6 +411,22 @@ function loop(t){
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+})();
+// 报错友好提示：限频 toast（__test.errors 计数保留）
+(function(){
+  var _et=document.createElement('div'); _et.id='errToast'; document.body.appendChild(_et);
+  var _etT=null;
+  function _showET(msg){
+    _et.textContent='出错了：'+String(msg).slice(0,60);
+    _et.style.display='block';
+    if(_etT) clearTimeout(_etT);
+    _etT=setTimeout(function(){ _et.style.display='none'; _etT=null; },4000);
+  }
+  window.addEventListener('error',function(e){
+    var m=e&&e.message?e.message:'脚本错误';
+    (window.__test.errors).push(m);
+    if(!window._mpEtLast||Date.now()-window._mpEtLast>4000){ window._mpEtLast=Date.now(); _showET(m); }
+  });
 })();
 </script>
 </body>
