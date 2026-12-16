@@ -14,7 +14,12 @@
   .hidden{display:none}
   h1{font-size:34px;margin:0;letter-spacing:4px;color:#ffd166;text-shadow:0 0 18px rgba(255,209,102,.45)}
   .tip{font-size:15px;color:#cdd6ff;line-height:1.8;margin:0;padding:0 24px}
-  button{font-size:20px;padding:12px 46px;border-radius:999px;border:none;background:linear-gradient(135deg,#ff6b8a,#c89bff);color:#fff;cursor:pointer;letter-spacing:2px;font-family:inherit}
+  button{font-size:20px;padding:12px 46px;border-radius:999px;border:none;background:linear-gradient(135deg,#ff6b8a,#c89bff);color:#fff;cursor:pointer;letter-spacing:2px;font-family:inherit;transition:transform .12s ease}
+button:active{transform:scale(.94)}
+.result{display:inline-block}
+.result.pop{animation:resultPop .32s ease}
+@keyframes resultPop{0%{transform:scale(1)}40%{transform:scale(1.3)}100%{transform:scale(1)}}
+#errToast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(20,26,58,.92);color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;z-index:9999;display:none;pointer-events:none;max-width:86vw}
   .result{font-size:22px;margin:0}
 </style>
 </head>
@@ -47,7 +52,8 @@ var ICON_ON='<svg viewBox="0 0 24 24" fill="#fff"><path d="M3 9v6h4l5 5V4L7 9H3z
 var ICON_OFF='<svg viewBox="0 0 24 24" fill="#fff"><path d="M3 9v6h4l5 5V4L7 9H3z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>';
 
 window.__T={audio:false,muted:false,sfx:{click:0,shoot:0,hit:0,miss:0,win:0},shots:0,state:'idle',level:0,arrows:0,alive:0,bgm:false,errors:0};
-window.addEventListener('error',function(){window.__T.errors++;});
+window.addEventListener('error',function(e){window.__T.errors++;var _t=document.getElementById('errToast');if(_t){_t.textContent='出错了：'+((e&&e.message)||'未知错误');_t.style.display='block';clearTimeout(window._errT);window._errT=setTimeout(function(){_t.style.display='none'},4000);}});
+var _et=document.createElement('div');_et.id='errToast';document.body.appendChild(_et);
 
 /* ---------- audio ---------- */
 var actx=null,master=null,bgmTimer=null,nextNoteTime=0,step=0;
@@ -206,6 +212,7 @@ function explode(p){
       if(game.state==='win'){
         document.getElementById('result').textContent='清空成功！用时 '+game.elapsed.toFixed(1)+' 秒';
         winOverlay.classList.remove('hidden');
+      var _r=document.getElementById('result');_r.classList.remove('pop');void _r.offsetWidth;_r.classList.add('pop');
       }
     },900);
   }
@@ -246,6 +253,7 @@ function checkState(){
         game.state='lose';
         document.getElementById('result2').textContent='箭用完了，还剩 '+game.aliveCount+' 颗星球';
         loseOverlay.classList.remove('hidden');
+      var _r2=document.getElementById('result2');_r2.classList.remove('pop');void _r2.offsetWidth;_r2.classList.add('pop');
       }
     },700);
   }
