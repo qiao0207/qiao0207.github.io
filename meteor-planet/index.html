@@ -30,6 +30,16 @@
   }
   .overlay .tip { font-size:12px; color:rgba(255,255,255,.55); }
   .hidden { display:none !important; }
+  #pauseBtn {
+    position:fixed; top:calc(10px + env(safe-area-inset-top)); right:calc(64px + env(safe-area-inset-right));
+    width:44px; height:44px; border-radius:50%; border:1px solid rgba(255,255,255,.35);
+    background:rgba(20,24,50,.6); backdrop-filter:blur(4px); color:#fff; font-size:18px;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:30; user-select:none;
+    transition: transform .12s ease;
+  }
+  #pauseBtn:active { transform: scale(.88); }
+  #loadOv { z-index:70; background:#0b0d1f; }
+  #loadOv p { font-size:13px; color:rgba(255,255,255,.6); }
   #scoreHud { position:fixed; top:calc(12px + env(safe-area-inset-top)); left:14px; color:#fff; font-size:15px; z-index:10; text-shadow:0 1px 4px rgba(0,0,0,.6); pointer-events:none; }
   #timeHud  { color:#7fd0ff; font-weight:700; }
   #muteBtn { transition: transform .12s ease; }
@@ -62,6 +72,16 @@
   <button id="againBtn">再 来 一 局</button>
 </div>
 
+<div id="loadOv" class="overlay">
+  <h1>加载中…</h1>
+  <p>流星雨·星球版</p>
+</div>
+<div id="pauseOv" class="overlay hidden">
+  <h1>已暂停</h1>
+  <p>倒计时已停住，回来接着躲。</p>
+  <button id="resumeBtn">继 续</button>
+  <button id="restartBtn" style="background:rgba(255,255,255,.16); color:#fff; box-shadow:none;">重 新 开 始</button>
+</div>
 <script>
 (function(){
 'use strict';
@@ -226,6 +246,34 @@ function beginRound(){
 }
 document.getElementById('startBtn').addEventListener('click', function(e){ e.stopPropagation(); beginRound(); });
 document.getElementById('againBtn').addEventListener('click', function(e){ e.stopPropagation(); beginRound(); });
+
+// ====== 暂停态（五态：开始/进行/暂停/失败/胜利）======
+var pauseOv = document.getElementById('pauseOv');
+var pauseBtn = document.createElement('button');
+pauseBtn.id = 'pauseBtn';
+pauseBtn.setAttribute('aria-label', '暂停');
+pauseBtn.textContent = '⏸';
+document.body.appendChild(pauseBtn);
+function doPause(){
+  if (state !== 'playing') return;
+  state = 'paused'; dragId = null;
+  window.__test.pausedCount = (window.__test.pausedCount || 0) + 1;
+  stopBGM();
+  pauseOv.classList.remove('hidden');
+}
+function doResume(){
+  if (state !== 'paused') return;
+  state = 'playing';
+  pauseOv.classList.add('hidden');
+  lastT = performance.now();
+  startBGM();
+  sfx('button');
+}
+pauseBtn.addEventListener('click', function(e){ e.stopPropagation(); initAudio(); resumeAudio(); sfx('button'); doPause(); });
+document.getElementById('resumeBtn').addEventListener('click', function(e){ e.stopPropagation(); doResume(); });
+document.getElementById('restartBtn').addEventListener('click', function(e){ e.stopPropagation(); pauseOv.classList.add('hidden'); beginRound(); });
+window.addEventListener('blur', function(){ doPause(); });
+document.addEventListener('visibilitychange', function(){ if (document.hidden) doPause(); });
 
 function endRound(win){
   state='over';
@@ -411,6 +459,14 @@ function loop(t){
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+})();
+// 加载遮罩退场：首帧隐藏 + load 兜底（单文件内嵌，秒开）
+(function(){
+  var _lo = document.getElementById('loadOv');
+  if (!_lo) return;
+  var _hide = function(){ _lo.classList.add('hidden'); };
+  requestAnimationFrame(function(){ requestAnimationFrame(_hide); });
+  window.addEventListener('load', _hide);
 })();
 // 报错友好提示：限频 toast（__test.errors 计数保留）
 (function(){
