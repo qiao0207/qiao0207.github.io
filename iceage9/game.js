@@ -180,11 +180,12 @@ const AUD_SOURCES={
     if(ctx.state==='suspended') ctx.resume();
     return true;
   }
-  function unlock(){ // 首点才响
-    if(unlocked) return;
-    if(!ensure()) return;
-    unlocked = true;
-    if(!startBgmMp3())startBGM();
+  function unlock(){ // 首点才响；已解锁时仍确保上下文运行（切后台回来自恢复）
+    if(!unlocked){
+      if(!ensure()) return;
+      unlocked = true;
+      if(!startBgmMp3())startBGM();
+    } else { ensure(); }
   }
   function tone(f, t0, dur, type, vol, dest){
     const o=ctx.createOscillator(), g=ctx.createGain();
@@ -233,6 +234,12 @@ const AUD_SOURCES={
     tick(){ // ⑥ 远征最后 5 秒滴答
       if(!ensure())return;if(playMp3('click',.5,1.4))return; const t=ctx.currentTime;
       tone(1600, t, 0.05, 'square', 0.14);
+    },
+    win(){ if(!ensure())return;if(playMp3('win',.85,1.0))return; const t=ctx.currentTime;
+      [523,659,784,1047,1319].forEach((f,i)=> tone(f,t+i*0.09,0.3,'triangle',0.26));
+    },
+    fail(){ if(!ensure())return;if(playMp3('fail',.85,1.0))return; const t=ctx.currentTime;
+      [440,349,294,220].forEach((f,i)=> tone(f,t+i*0.13,0.28,'triangle',0.24)); noise(t,0.3,0.3,500);
     },
     bossdown(){ if(!ensure())return;if(playMp3('score',.7,.85))return; const t=ctx.currentTime;
       noise(t,0.3,0.5,400); tone(98,t,0.5,'sine',0.4); [660,880,1320].forEach((f,i)=>tone(f,t+0.3+i*0.09,0.25,'triangle',0.2));
@@ -439,6 +446,11 @@ document.addEventListener('pointerup', e=>{
 });
 /* 首点解锁音频 */
 document.addEventListener('pointerdown', ()=>Audio2.unlock(), {once:false, capture:true});
+document.addEventListener('visibilitychange', ()=>{ try{
+  if(document.visibilityState==='visible' && Audio2.isUnlocked()){
+    setTimeout(()=>{ try{ Audio2.unlock(); }catch(e){} }, 0);
+  }
+}catch(e){} });
 
 /* ---------------- 广告仿真（激励视频：玩家主动点击触发，操作中不弹） ---------------- */
 let adCb=null;
@@ -875,6 +887,7 @@ function endExpedition(){
   renderLB(rank);
   S.exp.settleCount += 1;
   save();
+  try{ if(E.hp<=0) Audio2.sfx.win(); else Audio2.sfx.fail(); }catch(e){}
   const m = openModal(`
     <div class="stamp">结算</div>
     <div class="modal-title">远征结算</div>
