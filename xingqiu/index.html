@@ -483,6 +483,11 @@ document.addEventListener("pointerdown", function firstTouch(){
   audioInit();
   if (SND.ctx && SND.ctx.state === "suspended") SND.ctx.resume();
 }, {once:false});
+document.addEventListener("visibilitychange", function(){
+  try{
+    if (document.visibilityState === "visible" && SND.started && SND.ctx && SND.ctx.state === "suspended"){ SND.ctx.resume(); }
+  }catch(e){}
+});
 </script>
 </body>
 </html>
