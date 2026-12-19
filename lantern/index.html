@@ -640,6 +640,7 @@ muteBtn.addEventListener('click',function(e){
   try{localStorage.setItem(LSK.mute,Snd.muted?'1':'0');}catch(e2){}
 });
 document.addEventListener('pointerdown',function(){Snd.resume();},{passive:true});
+document.addEventListener('visibilitychange',function(){try{if(document.visibilityState==='visible'&&Snd.ctx&&Snd.ctx.state==='suspended')Snd.resume();}catch(e){}});
 document.getElementById('board').addEventListener('click',boardClick);
 document.getElementById('stash').addEventListener('click',stashClick);
 document.getElementById('p_ti').onclick=function(){if(!busy)useTi();};
