@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>成语学习闯关器</title>
+<style>
+  :root{
+    --blue:#2B5CE6; --green:#34B96F; --orange:#FF8A3D;
+    --bg:#F6F8FE; --ink:#22283B; --muted:#7A82A0; --card:#FFFFFF;
+    --shadow:0 6px 18px rgba(43,92,230,.10);
+    --radius:14px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; max-width:100%; overflow-x:hidden;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg); color:var(--ink); min-height:100vh;
+    display:flex; flex-direction:column; align-items:center;
+  }
+  .wrap{width:100%; max-width:640px; padding:16px 14px 40px;}
+  h1{font-size:22px; margin:6px 0 2px;}
+  .sub{color:var(--muted); font-size:13px; margin-bottom:14px;}
+  .card{background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:18px; margin-bottom:14px;}
+  .btn{
+    display:block; width:100%; border:none; border-radius:12px; padding:14px 16px;
+    font-size:16px; font-weight:600; color:#fff; background:var(--blue);
+    cursor:pointer; transition:transform .12s ease, box-shadow .12s ease, filter .12s ease;
+    margin-bottom:10px;
+  }
+  .btn.green{background:var(--green);}
+  .btn.orange{background:var(--orange);}
+  .btn.ghost{background:#EEF2FF; color:var(--blue); box-shadow:none;}
+  .btn:active{transform:scale(.97); filter:brightness(.92);}
+  .opt{
+    display:block; width:100%; border:2px solid #E3E8F7; border-radius:12px; background:#fff;
+    padding:14px 16px; font-size:22px; font-weight:700; text-align:center; color:var(--ink);
+    cursor:pointer; margin-bottom:10px; transition:transform .12s ease, border-color .12s ease, background .12s ease;
+  }
+  .opt:active{transform:scale(.97);}
+  .opt.right{border-color:var(--green); background:#EAFBF2; color:#1D7A4B;}
+  .opt.wrong{border-color:#E5533D; background:#FDEEEB; color:#C03A28;}
+  .opt:disabled{cursor:default; opacity:.92;}
+  .pill{display:inline-block; background:#EEF2FF; color:var(--blue); border-radius:999px; padding:4px 12px; font-size:13px; font-weight:600;}
+  .bar{height:8px; background:#E7ECFA; border-radius:999px; overflow:hidden; margin:10px 0 16px;}
+  .bar > i{display:block; height:100%; width:0; background:linear-gradient(90deg,var(--blue),var(--green)); border-radius:999px; transition:width .25s ease;}
+  .idiom{font-size:34px; letter-spacing:6px; text-align:center; margin:8px 0 4px; font-weight:800;}
+  .blank{display:inline-block; min-width:1.1em; border-bottom:3px solid var(--orange); color:var(--orange);}
+  .meaning{background:#FFF7EE; border:1px dashed var(--orange); color:#8A5316; border-radius:10px; padding:10px 12px; font-size:14px; line-height:1.6;}
+  .row{display:flex; gap:10px; align-items:center;}
+  .row .grow{flex:1;}
+  .switch{
+    border:none; background:#EEF2FF; color:var(--blue); border-radius:999px;
+    padding:8px 14px; font-size:13px; font-weight:600; cursor:pointer;
+    transition:transform .12s ease;
+  }
+  .switch:active{transform:scale(.95);}
+  .switch.off{background:#EDEFF5; color:var(--muted);}
+  .toast{
+    position:fixed; left:50%; bottom:28px; transform:translateX(-50%) translateY(20px);
+    background:#333A55; color:#fff; padding:10px 18px; border-radius:10px; font-size:14px;
+    opacity:0; pointer-events:none; transition:opacity .25s ease, transform .25s ease; max-width:88vw; z-index:99;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  .scoreline{display:flex; gap:14px; margin-bottom:10px;}
+  .stat{flex:1; background:#F4F7FF; border-radius:12px; padding:12px; text-align:center;}
+  .stat b{display:block; font-size:22px; color:var(--blue);}
+  .stat.green b{color:var(--green);} .stat.orange b{color:var(--orange);}
+  .wrong-item{border-bottom:1px solid #EEF0F6; padding:12px 0; font-size:15px; line-height:1.6;}
+  .wrong-item:last-child{border-bottom:none;}
+  .tag{display:inline-block; font-size:12px; border-radius:6px; padding:2px 8px; margin-left:6px; vertical-align:middle;}
+  .tag.ok{background:#EAFBF2; color:#1D7A4B;} .tag.no{background:#FDEEEB; color:#C03A28;}
+  .loading{height:4px; width:100%; background:#E7ECFA; border-radius:999px; overflow:hidden; position:fixed; top:0; left:0;}
+  .loading > i{display:block; height:100%; width:30%; background:var(--blue); animation:load 1s ease-in-out infinite;}
+  @keyframes load{0%{margin-left:-30%;}100%{margin-left:100%;}}
+  .lock{color:var(--muted); font-size:13px; text-align:center;}
+  .hidden{display:none;}
+</style>
+</head>
+<body>
+<div class="loading" id="loading"><i></i></div>
+<div class="wrap">
+  <div class="row" style="margin-top:8px;">
+    <div class="grow">
+      <h1>成语学习闯关器</h1>
+      <div class="sub" id="homeSub">填对成语缺字，学会成语意思。共 63 题，分 3 关。</div>
+    </div>
+    <button class="switch" id="soundBtn" type="button">提示音：开</button>
+  </div>
+
+  <!-- 首页 -->
+  <section id="home" class="hidden">
+    <div class="card">
+      <div class="scoreline">
+        <div class="stat"><b id="statScore">0</b>累计得分</div>
+        <div class="stat green"><b id="statRight">0</b>答对题数</div>
+        <div class="stat orange"><b id="statWrong">0</b>错题数量</div>
+      </div>
+      <button class="btn" type="button" data-level="0">第 1 关 · 基础（20 题）</button>
+      <button class="btn green" type="button" data-level="1" id="btnL2">第 2 关 · 进阶（20 题）</button>
+      <button class="btn orange" type="button" data-level="2" id="btnL3">第 3 关 · 挑战（23 题）</button>
+      <button class="btn ghost" type="button" id="btnReview">错题回顾</button>
+      <div class="lock" id="lockHint"></div>
+    </div>
+  </section>
+
+  <!-- 答题页 -->
+  <section id="play" class="hidden">
+    <div class="card">
+      <div class="row">
+        <div class="pill" id="playLevel">第 1 关</div>
+        <div class="grow" style="text-align:right;color:var(--muted);font-size:13px;">
+          第 <span id="playNo">1</span>/<span id="playTotal">20</span> 题 · 得分 <span id="playScore">0</span>
+        </div>
+      </div>
+      <div class="bar"><i id="playBar"></i></div>
+      <div class="idiom" id="playIdiom"></div>
+      <p style="text-align:center;color:var(--muted);font-size:13px;margin:0 0 12px;">选出成语里空缺的那个字</p>
+      <div class="meaning" id="playMeaning"></div>
+      <div style="height:14px;"></div>
+      <div id="optBox"></div>
+      <button class="btn ghost hidden" type="button" id="btnNext">下一题</button>
+    </div>
+  </section>
+
+  <!-- 结算页 -->
+  <section id="done" class="hidden">
+    <div class="card" style="text-align:center;">
+      <div style="font-size:16px;color:var(--muted);" id="doneTitle">本关完成</div>
+      <div style="font-size:44px;font-weight:800;color:var(--blue);" id="doneScore">0</div>
+      <div style="color:var(--muted);font-size:14px;margin-bottom:14px;" id="doneDetail"></div>
+      <button class="btn" type="button" id="btnAgain">再闯一关</button>
+      <button class="btn ghost" type="button" id="btnHome">回首页</button>
+    </div>
+  </section>
+
+  <!-- 错题回顾 -->
+  <section id="review" class="hidden">
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:6px;">错题回顾</div>
+      <div id="reviewBox"></div>
+      <div class="row">
+        <button class="btn grow" type="button" id="btnRedo">重做错题</button>
+      </div>
+      <button class="btn ghost" type="button" id="btnHome2">回首页</button>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== 题库：[成语, 挖空字下标, 释义] 共 63 题，0-19 关一，20-39 关二，40-62 关三 ===== */
+var BANK = [
+  ["画蛇添足",3,"画蛇时给蛇添上脚，比喻做了多余的事，反而弄巧成拙。"],
+  ["守株待兔",1,"比喻不主动努力，妄想靠侥幸得到意外收获。"],
+  ["亡羊补牢",1,"羊丢了赶快修补羊圈，比喻出了问题及时补救还不算晚。"],
+  ["掩耳盗铃",1,"捂住耳朵偷铃铛，比喻自己欺骗自己。"],
+  ["刻舟求剑",2,"在船帮上刻记号等船靠岸再找剑，比喻拘泥固执、不懂随情势变化。"],
+  ["井底之蛙",0,"井底的青蛙只能看到一小片天，比喻见识狭小的人。"],
+  ["狐假虎威",1,"狐狸借着老虎的威风吓走百兽，比喻倚仗别人的势力欺压人。"],
+  ["拔苗助长",0,"把禾苗拔高帮它生长，比喻违反规律、急于求成反而坏事。"],
+  ["惊弓之鸟",0,"被弓箭吓怕了的鸟，比喻受过惊吓、遇到一点动静就惶恐不安的人。"],
+  ["杯弓蛇影",2,"把杯中弓的影子当成蛇，形容疑神疑鬼、自相惊扰。"],
+  ["杯水车薪",0,"用一杯水去救一车着火的柴，比喻力量太小，解决不了问题。"],
+  ["雪中送炭",1,"下雪天给人送炭取暖，比喻在别人急需时及时给予帮助。"],
+  ["锦上添花",0,"在锦缎上再绣花，比喻好上加好、美上添美。"],
+  ["一鸣惊人",1,"鸟不叫则已，一叫就使人震惊，比喻平时不显山露水，一下子做出惊人成绩。"],
+  ["一箭双雕",2,"一箭射中两只雕，比喻做一件事同时达到两个目的。"],
+  ["百发百中",0,"每次都命中目标，形容射术高明，也比喻做事有充分把握。"],
+  ["半途而废",1,"路走到一半就停下来，比喻做事没有恒心、有始无终。"],
+  ["不耻下问",0,"向学问或地位不如自己的人请教而不觉得丢面子。"],
+  ["触类旁通",2,"掌握了某一事物的规律，从而推知同类的其他事物。"],
+  ["得过且过",0,"只要能过得去就这样过下去，形容胸无大志、苟且偷安。"],
+  ["画龙点睛",1,"画龙最后点上眼睛，比喻在关键处加上精辟的语句使内容更加生动传神。"],
+  ["火上浇油",0,"往火上倒油，比喻使人更加愤怒或使事态更加严重。"],
+  ["见义勇为",1,"看到合乎正义的事情就勇敢地去做。"],
+  ["开卷有益",0,"打开书本读书总有好处，鼓励人多读书。"],
+  ["口若悬河",1,"说话像瀑布倾泻不停，形容能言善辩、滔滔不绝。"],
+  ["老马识途",0,"老马认识走过的路，比喻有经验的人熟悉情况、能起引导作用。"],
+  ["落井下石",2,"看见人掉进陷阱里，不但不搭救反而往下面扔石头，比喻乘人之危加以陷害。"],
+  ["墨守成规",0,"固守旧的规矩不肯改变，形容思想保守、不求改进。"],
+  ["南辕北辙",0,"心里想往南去却驾车往北走，比喻行动和目的正好相反。"],
+  ["破釜沉舟",0,"砸破饭锅沉掉渡船，比喻下定决心、不顾一切干到底。"],
+  ["骑虎难下",0,"骑在老虎背上难以下来，比喻事情做到中途遇到困难，停也不是继续也不是。"],
+  ["千钧一发",0,"一根头发吊着千钧重物，比喻情况万分危急。"],
+  ["前功尽弃",1,"以前的功劳和努力全部白费。"],
+  ["青出于蓝",0,"靛青从蓼蓝中提炼却比蓝更深，比喻学生超过老师或后人胜过前人。"],
+  ["塞翁失马",0,"边塞老人丢了马，后来马带回骏马，比喻坏事在一定条件下可能变成好事。"],
+  ["三顾茅庐",2,"刘备三次到茅庐拜访诸葛亮，比喻诚心诚意、一再邀请有才能的人。"],
+  ["杀鸡取卵",0,"杀掉鸡取出肚子里的蛋，比喻只图眼前好处而不顾长远利益。"],
+  ["生龙活虎",0,"像有生气的蛟龙和活蹦乱跳的老虎，形容活泼矫健、富有生命力。"],
+  ["十拿九稳",0,"十成把握有九成，比喻非常有把握。"],
+  ["水滴石穿",0,"水不停地滴能把石头滴穿，比喻坚持不懈、力量虽小也能成功。"],
+  ["四面楚歌",0,"四面八方都响起楚地的歌声，比喻陷入四面受敌、孤立无援的境地。"],
+  ["螳臂当车",0,"螳螂举起前腿想挡住车子前进，比喻不自量力去做办不到的事。"],
+  ["天衣无缝",0,"仙女的衣服没有针线缝隙，比喻事物完美自然、没有破绽。"],
+  ["完璧归赵",0,"蔺相如把和氏璧完好送回赵国，比喻把原物完好无损地归还本人。"],
+  ["望梅止渴",0,"想到梅子的酸味流口水止渴，比喻用空想来安慰自己。"],
+  ["闻鸡起舞",0,"听到鸡叫就起来舞剑练武，比喻有志报国的人及时奋发努力。"],
+  ["无影无踪",2,"没有一点影子痕迹，形容完全消失不知去向。"],
+  ["亡命之徒",0,"指逃亡在外的人，也指不顾性命、冒险作恶的人。"],
+  ["先发制人",0,"先动手争取主动，从而制服对方。"],
+  ["小题大做",0,"把小事情当作大事情来处理，含有不值得这样做的意思。"],
+  ["心照不宣",2,"彼此心里明白，却不用说出来。"],
+  ["悬崖勒马",2,"在悬崖边上勒住马，比喻到了危险边缘及时清醒回头。"],
+  ["一举两得",0,"做一件事同时得到两方面的好处。"],
+  ["一诺千金",0,"一句许诺价值千金，形容说话算数、极有信用。"],
+  ["以卵击石",0,"拿鸡蛋去碰石头，比喻不自量力、自取灭亡。"],
+  ["饮鸩止渴",2,"喝毒酒解渴，比喻只顾解决眼前困难而不顾严重后果。"],
+  ["有备无患",1,"事先有准备，就可以避免祸患。"],
+  ["愚公移山",0,"愚公立志挖掉挡路的大山，比喻做事有顽强的毅力、不怕困难。"],
+  ["缘木求鱼",0,"爬到树上去找鱼，比喻方向或办法不对头，不可能达到目的。"],
+  ["纸上谈兵",2,"在纸面上谈论用兵，比喻空谈理论、不能解决实际问题。"],
+  ["指鹿为马",1,"指着鹿说是马，故意颠倒黑白、混淆是非。"],
+  ["众志成城",1,"万众一心像坚固的城墙一样不可摧毁，比喻团结一致力量无比强大。"],
+  ["自相矛盾",2,"既卖盾又卖矛还互相夸口，比喻自己的言行前后抵触。"]
+];
+
+var LEVEL_NAMES = ["第 1 关","第 2 关","第 3 关"];
+var LEVEL_RANGES = [[0,20],[20,40],[40,63]];
+
+/* ===== 纯逻辑（便于自测） ===== */
+function shuffle(a){
+  var r = a.slice();
+  for(var i=r.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=r[i];r[i]=r[j];r[j]=t;}
+  return r;
+}
+function buildPool(){
+  var seen = {}, out = [];
+  for(var i=0;i<BANK.length;i++){
+    var ch = BANK[i][0].charAt(BANK[i][1]);
+    if(!seen[ch]){seen[ch]=1;out.push(ch);}
+  }
+  return out;
+}
+function makeOptions(idiom, idx, pool){
+  var ans = idiom.charAt(idx);
+  var set = {}, opts = [ans];
+  var pool2 = shuffle(pool);
+  for(var i=0;i<pool2.length && opts.length<4;i++){
+    var ch = pool2[i];
+    if(ch!==ans && !set[ch]){set[ch]=1;opts.push(ch);}
+  }
+  return shuffle(opts);
+}
+function renderIdiom(idiom, idx){
+  var s = "";
+  for(var i=0;i<idiom.length;i++){
+    s += (i===idx) ? '<span class="blank">？</span>' : idiom.charAt(i);
+  }
+  return s;
+}
+function levelRange(lv){
+  var r = LEVEL_RANGES[Math.max(0,Math.min(2,lv))];
+  return {start:r[0], end:r[1], count:r[1]-r[0]};
+}
+
+/* ===== 存储（localStorage 探测，失败降级内存） ===== */
+var memStore = {};
+var storeOK = (function(){
+  try{
+    localStorage.setItem("__cy_t","1"); localStorage.removeItem("__cy_t");
+    return true;
+  }catch(e){ return false; }
+})();
+function save(k,v){
+  var s = JSON.stringify(v);
+  if(storeOK){ try{ localStorage.setItem(k,s); return; }catch(e){} }
+  memStore[k]=s;
+}
+function load(k, dft){
+  var raw = null;
+  if(storeOK){ try{ raw = localStorage.getItem(k); }catch(e){} }
+  if(raw===null && memStore[k]!==undefined) raw = memStore[k];
+  try{ return raw===null ? dft : JSON.parse(raw); }catch(e){ return dft; }
+}
+
+/* ===== 状态 ===== */
+var pool = buildPool();
+var state = {
+  score: load("cy_score", 0),
+  wrong: load("cy_wrong", []),   // [{i:题号, picked:选的字}]
+  sound: load("cy_sound", true),
+  unlocked: load("cy_unlocked", 1)  // 已解锁到第几关（1 起）
+};
+if(!Array.isArray(state.wrong)) state.wrong = [];
+
+/* ===== 音效（WebAudio，可开关） ===== */
+var audioCtx = null;
+function beep(freq, dur, type){
+  if(!state.sound) return;
+  try{
+    if(!audioCtx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      audioCtx = new AC();
+    }
+    if(audioCtx.state === "suspended"){ audioCtx.resume(); }
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.18, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  }catch(e){}
+}
+function sndRight(){ beep(660,0.12); setTimeout(function(){beep(880,0.18);},110); }
+function sndWrong(){ beep(220,0.25,"sawtooth"); }
+function sndWin(){ beep(523,0.12); setTimeout(function(){beep(659,0.12);},120); setTimeout(function(){beep(784,0.25);},240); }
+
+/* ===== 视图 ===== */
+var cur = {lv:0, seq:[], pos:0, answered:false, picked:""};
+var reviewMode = false, reviewSeq = [];
+
+function $(id){ return document.getElementById(id); }
+function show(sec){
+  ["home","play","done","review"].forEach(function(s){ $(s).className = "hidden"; });
+  $(sec).className = "";
+}
+var toastTimer = null;
+function toast(msg){
+  var t = $("toast"); t.textContent = msg; t.className = "toast show";
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.className = "toast"; }, 2600);
+}
+function refreshHome(){
+  $("statScore").textContent = state.score;
+  $("statRight").textContent = BANK.length - state.wrong.length > BANK.length ? BANK.length : Math.max(0, BANK.length - state.wrong.length);
+  $("statWrong").textContent = state.wrong.length;
+  var un = state.unlocked;
+  $("btnL2").disabled = un < 2;
+  $("btnL3").disabled = un < 3;
+  $("lockHint").textContent = un < 2 ? "通过第 1 关解锁第 2 关" : (un < 3 ? "通过第 2 关解锁第 3 关" : "三关全部解锁");
+  $("btnL2").style.opacity = un < 2 ? .55 : 1;
+  $("btnL3").style.opacity = un < 3 ? .55 : 1;
+}
+function startLevel(lv){
+  var r = levelRange(lv);
+  cur.lv = lv; cur.pos = 0; cur.answered = false;
+  var idxs = [];
+  for(var i=r.start;i<r.end;i++) idxs.push(i);
+  cur.seq = idxs; // 顺序闯关，便于学习
+  reviewMode = false;
+  show("play");
+  renderQuestion();
+}
+function renderQuestion(){
+  var qIdx = cur.seq[cur.pos];
+  var item = BANK[qIdx];
+  cur.answered = false; cur.picked = "";
+  $("playLevel").textContent = reviewMode ? "错题重做" : LEVEL_NAMES[cur.lv];
+  $("playNo").textContent = cur.pos + 1;
+  $("playTotal").textContent = cur.seq.length;
+  $("playScore").textContent = state.score;
+  $("playBar").style.width = Math.round(cur.pos / cur.seq.length * 100) + "%";
+  $("playIdiom").innerHTML = renderIdiom(item[0], item[1]);
+  $("playMeaning").textContent = "释义：" + item[2];
+  var opts = makeOptions(item[0], item[1], pool);
+  var box = $("optBox"); box.innerHTML = "";
+  opts.forEach(function(ch){
+    var b = document.createElement("button");
+    b.className = "opt"; b.type = "button"; b.textContent = ch;
+    b.addEventListener("click", function(){ pick(ch, b, qIdx); });
+    box.appendChild(b);
+  });
+  $("btnNext").className = "btn ghost hidden";
+}
+function pick(ch, btn, qIdx){
+  if(cur.answered) return;
+  cur.answered = true; cur.picked = ch;
+  var item = BANK[qIdx];
+  var ans = item[0].charAt(item[1]);
+  var right = (ch === ans);
+  var btns = $("optBox").getElementsByTagName("button");
+  for(var i=0;i<btns.length;i++){
+    btns[i].disabled = true;
+    if(btns[i].textContent === ans) btns[i].className = "opt right";
+    else if(btns[i] === btn && !right) btns[i].className = "opt wrong";
+  }
+  if(right){
+    state.score += 10;
+    sndRight(); toast("答对了，加 10 分！");
+    if(!reviewMode){
+      state.wrong = state.wrong.filter(function(w){ return w.i !== qIdx; });
+      save("cy_wrong", state.wrong);
+    }
+  }else{
+    sndWrong(); toast("答错了，正确是「" + ans + "」");
+    var found = state.wrong.some(function(w){ return w.i === qIdx; });
+    if(!found){ state.wrong.push({i:qIdx, picked:ch}); save("cy_wrong", state.wrong); }
+  }
+  save("cy_score", state.score);
+  $("playScore").textContent = state.score;
+  var nb = $("btnNext");
+  nb.textContent = cur.pos === cur.seq.length - 1 ? "查看结果" : "下一题";
+  nb.className = "btn ghost";
+}
+function finishLevel(){
+  var r = levelRange(cur.lv);
+  if(!reviewMode && cur.lv + 2 > state.unlocked){
+    state.unlocked = cur.lv + 2;
+    save("cy_unlocked", state.unlocked);
+  }
+  if(!reviewMode) sndWin();
+  $("doneTitle").textContent = reviewMode ? "错题重做完成" : (LEVEL_NAMES[cur.lv] + " 完成");
+  $("doneScore").textContent = state.score;
+  var lvWrong = 0;
+  for(var i=0;i<cur.seq.length;i++){
+    var qi = cur.seq[i];
+    lvWrong += state.wrong.some(function(w){ return w.i === qi; }) ? 1 : 0;
+  }
+  $("doneDetail").textContent = reviewMode
+    ? ("本次重做 " + cur.seq.length + " 题，当前还剩 " + state.wrong.length + " 道错题")
+    : ("本关 " + cur.seq.length + " 题，本关错 " + lvWrong + " 题，累计得分 " + state.score);
+  show("done");
+  refreshHome();
+}
+function renderReview(){
+  var box = $("reviewBox");
+  if(state.wrong.length === 0){
+    box.innerHTML = '<div class="lock">太棒了，目前没有错题！</div>';
+    $("btnRedo").disabled = true;
+    $("btnRedo").style.opacity = .55;
+    return;
+  }
+  $("btnRedo").disabled = false;
+  $("btnRedo").style.opacity = 1;
+  var html = "";
+  state.wrong.forEach(function(w){
+    var it = BANK[w.i];
+    if(!it) return;
+    html += '<div class="wrong-item"><b>' + it[0] + '</b>'
+      + '　正确答案：<b style="color:var(--green);">' + it[0].charAt(it[1]) + '</b>'
+      + '　你选的：<span class="tag no">' + (w.picked || "—") + '</span>'
+      + '<br><span style="color:var(--muted);font-size:13px;">' + it[2] + '</span></div>';
+  });
+  box.innerHTML = html;
+}
+function startReview(){
+  if(state.wrong.length === 0){ toast("没有错题，直接闯关吧！"); return; }
+  reviewMode = true;
+  reviewSeq = state.wrong.map(function(w){ return w.i; });
+  cur.lv = 0; cur.seq = reviewSeq; cur.pos = 0;
+  show("play");
+  renderQuestion();
+}
+
+/* ===== 事件绑定 ===== */
+window.addEventListener("error", function(e){
+  try{ toast("页面出了点小问题：" + (e.message || "未知错误") + "，可刷新重试。"); }catch(err){}
+});
+$("soundBtn").addEventListener("click", function(){
+  state.sound = !state.sound;
+  save("cy_sound", state.sound);
+  this.textContent = "提示音：" + (state.sound ? "开" : "关");
+  this.className = "switch" + (state.sound ? "" : " off");
+  if(state.sound) beep(660,0.1);
+});
+[].forEach.call(document.querySelectorAll("[data-level]"), function(b){
+  b.addEventListener("click", function(){
+    var lv = parseInt(this.getAttribute("data-level"), 10);
+    if(this.disabled){ toast("先通过前面的关卡来解锁这一关"); return; }
+    startLevel(lv);
+  });
+});
+$("btnReview").addEventListener("click", function(){
+  renderReview(); show("review");
+});
+$("btnRedo").addEventListener("click", startReview);
+$("btnNext").addEventListener("click", function(){
+  if(cur.pos < cur.seq.length - 1){ cur.pos++; renderQuestion(); }
+  else finishLevel();
+});
+$("btnAgain").addEventListener("click", function(){ show("home"); refreshHome(); });
+$("btnHome").addEventListener("click", function(){ show("home"); refreshHome(); });
+$("btnHome2").addEventListener("click", function(){ show("home"); refreshHome(); });
+
+/* ===== 启动 ===== */
+function init(){
+  try{
+    $("soundBtn").textContent = "提示音：" + (state.sound ? "开" : "关");
+    $("soundBtn").className = "switch" + (state.sound ? "" : " off");
+    refreshHome();
+    show("home");
+  }catch(e){
+    document.body.innerHTML = '<div style="padding:40px 20px;text-align:center;color:#C03A28;">页面初始化失败，请刷新重试。<br>' + (e && e.message ? e.message : "") + '</div>';
+  }
+  setTimeout(function(){ var l=$("loading"); if(l) l.className = "loading hidden"; }, 400);
+}
+init();
+</script>
+</body>
+</html>
