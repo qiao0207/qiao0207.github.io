@@ -160,11 +160,10 @@ function setMute(m){
 function firstTouch(){
   ensureAudio();
   if(ac&&ac.state==='suspended'&&ac.resume)ac.resume();
-  document.removeEventListener('pointerdown',firstTouch);
-  document.removeEventListener('touchstart',firstTouch);
 }
 document.addEventListener('pointerdown',firstTouch);
 document.addEventListener('touchstart',firstTouch);
+document.addEventListener('visibilitychange',function(){try{if(document.visibilityState==='visible'&&ac&&ac.state==='suspended'&&ac.resume)ac.resume();}catch(e){}});
 $('muteBtn').addEventListener('click',function(e){e.stopPropagation();setMute(!muted);toast(muted?'已静音':'声音已开启',900)});
 
 /* ---------- 关卡配置（难度曲线放缓） ---------- */
