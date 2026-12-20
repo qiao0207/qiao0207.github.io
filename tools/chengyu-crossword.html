@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>成语填字</title>
+<style>
+:root{--paper:#FAF3E3;--red:#C4402F;--gold:#D9A441;--ink:#3B2F2A;--green:#3C8C4E;}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{touch-action:manipulation;}
+body{background:var(--paper);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;min-height:100vh;padding:12px 12px 32px;}
+#wrap{max-width:560px;margin:0 auto;}
+#top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;}
+h1{font-size:24px;color:var(--red);letter-spacing:4px;}
+#muteBtn{position:fixed;top:10px;right:10px;width:42px;height:42px;border-radius:50%;border:2px solid var(--red);background:#fff;font-size:20px;z-index:50;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+#hud{display:flex;align-items:center;gap:8px;margin:10px 0 12px;flex-wrap:wrap;}
+#lvText{font-size:14px;font-weight:bold;color:var(--red);margin-right:auto;}
+.btn{border:1.5px solid var(--red);background:#fff;color:var(--red);border-radius:8px;padding:7px 14px;font-size:14px;cursor:pointer;}
+.btn:active{background:var(--red);color:#fff;}
+#grid{display:grid;gap:4px;justify-content:center;margin-bottom:14px;}
+.cell{position:relative;background:#fff;border:2px solid #E3D5B8;border-radius:6px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.cell .ch{font-size:20px;font-weight:bold;color:var(--ink);}
+.cell .num{position:absolute;top:1px;left:3px;font-size:10px;color:var(--gold);}
+.cell.filled{background:#FFF6DC;border-color:var(--gold);}
+.cell.hint{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset;}
+.cell.locked{background:#E8F3E9;border-color:var(--green);cursor:default;}
+.cell.locked .ch{color:var(--green);}
+.cell.flash{background:#F9D9D4;border-color:var(--red);animation:shake .3s;}
+.cell.hl{box-shadow:0 0 0 3px var(--gold);border-radius:8px;}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+#trayTitle{font-size:13px;color:#8A7A5E;margin-bottom:6px;}
+#tray{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:16px;}
+.tile{width:46px;height:46px;background:#fff;border:2px solid var(--red);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:bold;color:var(--red);cursor:pointer;box-shadow:0 2px 0 var(--red);}
+.tile.sel{background:var(--red);color:#fff;transform:translateY(2px);box-shadow:none;}
+#cluesTitle{font-size:14px;font-weight:bold;color:var(--red);margin-bottom:6px;}
+.clue{background:#fff;border:1.5px solid #E3D5B8;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px;cursor:pointer;line-height:1.5;}
+.clue b{color:var(--red);margin-right:6px;}
+.clue i{font-style:normal;color:#8A7A5E;}
+.clue.done{opacity:.55;}
+.clue.done b{text-decoration:line-through;}
+#overlay{position:fixed;inset:0;background:rgba(59,47,42,.55);display:none;align-items:center;justify-content:center;z-index:100;}
+#overlay.show{display:flex;}
+#ovCard{background:var(--paper);border:3px solid var(--red);border-radius:14px;padding:28px 34px;text-align:center;max-width:82vw;}
+#ovTitle{font-size:26px;color:var(--red);font-weight:bold;margin-bottom:10px;}
+#ovMsg{font-size:15px;margin-bottom:18px;}
+#ovBtn{border:none;background:var(--red);color:#fff;border-radius:10px;padding:10px 26px;font-size:16px;cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="top"><h1>成语填字</h1></div>
+  <div id="hud">
+    <span id="lvText"></span>
+    <button class="btn" id="hintBtn">提示 3</button>
+    <button class="btn" id="clearBtn">清空</button>
+  </div>
+  <div id="grid"></div>
+  <div id="trayTitle">点字牌选中，再点格子填入；点已填格子可取回</div>
+  <div id="tray"></div>
+  <div id="cluesTitle">线索（点击高亮）</div>
+  <div id="clues"></div>
+</div>
+<button id="muteBtn" aria-label="静音">🔊</button>
+<div id="overlay"><div id="ovCard"><div id="ovTitle"></div><div id="ovMsg"></div><button id="ovBtn"></button></div></div>
+<script>
+var LEVELS=[{"n":1,"words":[{"t":"一鸣惊人","hint":"比喻平时默默无闻，一下子做出惊人的成绩","r":0,"c":0,"d":"h"},{"t":"人山人海","hint":"形容人多拥挤，像山和海一样连成一片","r":0,"c":3,"d":"v"},{"t":"海阔天空","hint":"像海和天一样开阔，形容空间或胸怀宽广","r":3,"c":3,"d":"h"},{"t":"空前绝后","hint":"以前没有过，以后也不会有，多形容独一无二的技艺","r":3,"c":6,"d":"v"}],"cells":{"0,0":"一","0,1":"鸣","0,2":"惊","0,3":"人","1,3":"山","2,3":"人","3,3":"海","3,4":"阔","3,5":"天","3,6":"空","4,6":"前","5,6":"绝","6,6":"后"},"rows":7,"cols":7},{"n":2,"words":[{"t":"大器晚成","hint":"能担当大事的人要经过长期磨练，成名较晚","r":0,"c":0,"d":"h"},{"t":"成千上万","hint":"形容数量非常多","r":0,"c":3,"d":"v"},{"t":"万水千山","hint":"形容路途遥远险阻，山水相连","r":1,"c":1,"d":"h"},{"t":"山清水秀","hint":"形容风景优美，山水明净清新","r":1,"c":4,"d":"v"},{"t":"大同小异","hint":"大体相同，略有差异","r":0,"c":0,"d":"v"}],"cells":{"0,0":"大","0,1":"器","0,2":"晚","0,3":"成","1,3":"千","2,3":"上","3,3":"万","1,1":"万","1,2":"水","1,4":"山","2,4":"清","3,4":"水","4,4":"秀","1,0":"同","2,0":"小","3,0":"异"},"rows":5,"cols":5},{"n":3,"words":[{"t":"龙飞凤舞","hint":"形容气势奔放、笔势舒展活泼","r":0,"c":0,"d":"h"},{"t":"舞文弄墨","hint":"耍弄文字技巧，多指卖弄文笔","r":0,"c":3,"d":"v"},{"t":"墨守成规","hint":"形容思想保守，守着老规矩不肯改变","r":3,"c":3,"d":"h"},{"t":"规行矩步","hint":"指严格按规矩行走行事，也指墨守陈规","r":3,"c":6,"d":"v"},{"t":"步步高升","hint":"形容职位不断上升，一路顺利","r":6,"c":6,"d":"h"}],"cells":{"0,0":"龙","0,1":"飞","0,2":"凤","0,3":"舞","1,3":"文","2,3":"弄","3,3":"墨","3,4":"守","3,5":"成","3,6":"规","4,6":"行","5,6":"矩","6,6":"步","6,7":"步","6,8":"高","6,9":"升"},"rows":7,"cols":10}];
+var Snd={ctx:null,master:null,mGain:null,sGain:null,muted:false,step:0,timer:null,
+init:function(){if(this.ctx)return;try{var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+this.ctx=new AC();
+this.master=this.ctx.createGain();this.master.gain.value=.9;this.master.connect(this.ctx.destination);
+this.mGain=this.ctx.createGain();this.mGain.gain.value=this.muted?0:.13;this.mGain.connect(this.master);
+this.sGain=this.ctx.createGain();this.sGain.gain.value=.5;this.sGain.connect(this.master);
+this.timer=setInterval(this.tickBGM.bind(this),320);
+if(this.ctx.state==='suspended')this.ctx.resume();}catch(e){}},
+tickBGM:function(){if(!this.ctx||this.ctx.state!=='running'){return;}
+if(this.muted){this.step++;return;}
+var mel=[0,2,4,7,9,7,4,2,0,-3,0,2,4,2,0,-5];
+var f=261.6*Math.pow(2,mel[this.step%mel.length]/12);
+this.tone(f,.28,this.mGain,'sine');
+if(this.step%4===0)this.tone(f/2,.4,this.mGain,'triangle');
+this.step++;},
+tone:function(f,dur,dest,type){try{var o=this.ctx.createOscillator(),g=this.ctx.createGain();
+o.type=type||'sine';o.frequency.value=f;
+g.gain.setValueAtTime(0,this.ctx.currentTime);
+g.gain.linearRampToValueAtTime(1,this.ctx.currentTime+.02);
+g.gain.exponentialRampToValueAtTime(.001,this.ctx.currentTime+dur);
+o.connect(g);g.connect(dest);o.start();o.stop(this.ctx.currentTime+dur+.05);}catch(e){}},
+sfx:function(name){if(!this.ctx||this.ctx.state!=='running'||this.muted)return;var self=this;
+var seq=function(arr,gap,dur,type){arr.forEach(function(f,i){setTimeout(function(){self.tone(f,dur,self.sGain,type);},i*gap);});};
+if(name==='click')this.tone(880,.06,this.sGain,'triangle');
+else if(name==='place')seq([660,880],60,.12,'sine');
+else if(name==='correct')seq([523,659,784,1047],80,.18,'sine');
+else if(name==='error')seq([220,180,140],90,.22,'square');
+else if(name==='win')seq([523,659,784,1047,1319,1047,784,1319],110,.25,'sine');},
+setMuted:function(m){this.muted=m;if(this.mGain)this.mGain.gain.value=m?0:.13;
+try{localStorage.setItem('cyx_mute',m?'1':'0');}catch(e){}}};
+document.addEventListener('pointerdown',function(){Snd.init();},{passive:true});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&Snd.ctx&&Snd.ctx.state==='suspended')Snd.ctx.resume();});
+
+var G={lv:1,rows:0,cols:0,cells:{},words:[],sel:null,hintLeft:3};
+function $(s){return document.querySelector(s);}
+
+function loadLevel(n){
+G.lv=n;var L=LEVELS[n-1];
+G.rows=L.rows;G.cols=L.cols;G.cells={};G.words=[];G.sel=null;G.hintLeft=3;
+var numMap={},num=1,r,c;
+for(r=0;r<G.rows;r++)for(c=0;c<G.cols;c++){
+ var st=null;for(var i=0;i<L.words.length;i++){if(L.words[i].r===r&&L.words[i].c===c){st=L.words[i];break;}}
+ if(st){numMap[r+","+c]=num++;}}
+var k;
+for(k in L.cells){var p=k.split(",");var rr=+p[0],cc=+p[1];
+ G.cells[k]={ch:null,ans:L.cells[k],r:rr,c:cc,el:null,chEl:null,words:[],num:numMap[k]||null,locked:false};}
+L.words.forEach(function(w,i){
+ var cells=[];
+ for(var j=0;j<w.t.length;j++){var kk=w.d==="h"?w.r+","+(w.c+j):(w.r+j)+","+w.c;
+  G.cells[kk].words.push(i);cells.push(G.cells[kk]);}
+ G.words.push({t:w.t,hint:w.hint,r:w.r,c:w.c,d:w.d,cells:cells,locked:false,num:numMap[w.r+","+w.c]});});
+buildDom();renderClues();updateHud();
+}
+
+function buildDom(){
+var grid=$("#grid");grid.innerHTML="";
+var size=Math.max(30,Math.min(54,Math.floor(Math.min(window.innerWidth-24,520)/G.cols)));
+grid.style.gridTemplateColumns="repeat("+G.cols+","+size+"px)";
+grid.style.gridTemplateRows="repeat("+G.rows+","+size+"px)";
+for(var r=0;r<G.rows;r++)for(var c=0;c<G.cols;c++){
+ var k=r+","+c,cell=G.cells[k];if(!cell)continue;
+ var el=document.createElement("div");el.className="cell";el.dataset.k=k;
+ if(cell.num!=null){var n=document.createElement("span");n.className="num";n.textContent=cell.num;el.appendChild(n);}
+ var ch=document.createElement("span");ch.className="ch";el.appendChild(ch);
+ cell.el=el;cell.chEl=ch;grid.appendChild(el);
+ el.addEventListener("click",function(cell){return function(){onCell(cell);};}(cell));}
+var set={},chars=[];
+G.words.forEach(function(w){w.t.split("").forEach(function(x){if(!set[x]){set[x]=1;chars.push(x);}});});
+for(var i=chars.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=chars[i];chars[i]=chars[j];chars[j]=t;}
+var tray=$("#tray");tray.innerHTML="";
+chars.forEach(function(x){
+ var t=document.createElement("div");t.className="tile";t.textContent=x;t.dataset.ch=x;
+ t.addEventListener("click",function(){onTile(t,x);});
+ tray.appendChild(t);});
+}
+
+function onTile(el,x){
+Snd.sfx("click");
+if(G.sel===x){G.sel=null;var s=document.querySelectorAll(".tile.sel");for(var i=0;i<s.length;i++)s[i].classList.remove("sel");return;}
+var s=document.querySelectorAll(".tile.sel");for(var i=0;i<s.length;i++)s[i].classList.remove("sel");
+G.sel=x;el.classList.add("sel");}
+
+function onCell(cell){
+if(cell.locked)return;
+if(cell.ch){cell.ch=null;cell.el.classList.remove("filled","hint");cell.chEl.textContent="";Snd.sfx("click");return;}
+if(G.sel){cell.ch=G.sel;cell.el.classList.add("filled");cell.chEl.textContent=G.sel;Snd.sfx("place");checkWords(cell);}}
+
+function checkWords(cell){
+cell.words.forEach(function(wi){
+ var w=G.words[wi];if(w.locked)return;
+ var full=true;for(var i=0;i<w.cells.length;i++){if(!w.cells[i].ch){full=false;break;}}
+ if(!full)return;
+ var ok=true;for(var i=0;i<w.cells.length;i++){if(w.cells[i].ch!==w.cells[i].ans){ok=false;break;}}
+ if(ok){w.locked=true;
+  w.cells.forEach(function(c){c.locked=true;c.el.classList.remove("filled","flash","hint");c.el.classList.add("locked");});
+  Snd.sfx("correct");renderClues();
+  var all=true;for(var i=0;i<G.words.length;i++){if(!G.words[i].locked){all=false;break;}}
+  if(all)win();
+ }else{
+  w.cells.forEach(function(c){c.el.classList.add("flash");});
+  Snd.sfx("error");
+  setTimeout(function(){w.cells.forEach(function(c){c.el.classList.remove("flash");});},600);
+ }});}
+
+function hint(){
+if(G.hintLeft<=0)return;
+var w=null;for(var i=0;i<G.words.length;i++){var ww=G.words[i];
+ if(ww.locked)continue;var has=false;
+ for(var j=0;j<ww.cells.length;j++){if(!ww.cells[j].ch){has=true;break;}}
+ if(has){w=ww;break;}}
+if(!w)return;
+G.hintLeft--;
+var c=null;for(var j=0;j<w.cells.length;j++){if(!w.cells[j].ch){c=w.cells[j];break;}}
+c.ch=c.ans;c.el.classList.add("filled","hint");c.chEl.textContent=c.ans;
+Snd.sfx("place");updateHud();checkWords(c);}
+
+function clearAll(){
+Snd.sfx("click");
+for(var k in G.cells){var c=G.cells[k];
+ if(!c.locked&&c.ch){c.ch=null;c.el.classList.remove("filled","hint");c.chEl.textContent="";}}}
+
+function renderClues(){
+var el=$("#clues");el.innerHTML="";
+G.words.forEach(function(w){
+ var d=document.createElement("div");d.className="clue"+(w.locked?" done":"");
+ d.innerHTML="<b>"+w.num+". "+w.t+"</b><i>"+w.hint+"</i>";
+ d.addEventListener("click",function(){
+  Snd.sfx("click");
+  w.cells.forEach(function(c){c.el.classList.add("hl");});
+  setTimeout(function(){w.cells.forEach(function(c){c.el.classList.remove("hl");});},1200);});
+ el.appendChild(d);});}
+
+function updateHud(){
+$("#lvText").textContent="第 "+G.lv+" 关 / 共 "+LEVELS.length+" 关";
+$("#hintBtn").textContent="提示 "+G.hintLeft;}
+
+function win(){
+Snd.sfx("win");
+var last=G.lv>=LEVELS.length;
+$("#ovTitle").textContent=last?"全部通关":"过关！";
+$("#ovMsg").textContent=last?"三关全部完成，你就是成语达人":"第 "+G.lv+" 关完成，继续挑战";
+$("#ovBtn").textContent=last?"重新开始":"下一关";
+$("#overlay").classList.add("show");}
+
+$("#ovBtn").addEventListener("click",function(){
+$("#overlay").classList.remove("show");
+loadLevel(G.lv>=LEVELS.length?1:G.lv+1);});
+$("#hintBtn").addEventListener("click",hint);
+$("#clearBtn").addEventListener("click",clearAll);
+
+var muted=false;
+try{muted=localStorage.getItem("cyx_mute")==="1";}catch(e){}
+var muteBtn=$("#muteBtn");
+muteBtn.textContent=muted?"🔇":"🔊";
+muteBtn.addEventListener("click",function(){
+muted=!muted;Snd.setMuted(muted);
+muteBtn.textContent=muted?"🔇":"🔊";});
+
+window.G=G;window.Snd=Snd;window.LEVELS=LEVELS;
+loadLevel(1);
+</script>
+</body>
+</html>
