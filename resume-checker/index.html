@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>简历挑错官 · 在线试用</title>
+<style>
+:root{--ink:#1f2329;--muted:#86909c;--blue:#2f6bff;--bg:#f5f7fa;--card:#fff;--line:#e5e9f0;
+--hi:#f53f3f;--mi:#ff8800;--lo:#00b578;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+.wrap{max-width:860px;margin:0 auto;padding:24px 16px 48px}
+header{text-align:center;margin:16px 0 8px}
+header h1{font-size:26px;letter-spacing:1px}
+header p{color:var(--muted);font-size:14px;margin-top:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-top:16px;box-shadow:0 1px 4px rgba(31,35,41,.05)}
+textarea{width:100%;min-height:220px;border:1px solid var(--line);border-radius:8px;padding:12px;font-size:14px;font-family:inherit;resize:vertical;background:#fafbfc}
+textarea:focus{outline:none;border-color:var(--blue)}
+.btn{display:block;width:100%;margin-top:14px;padding:13px;border:none;border-radius:8px;background:var(--blue);color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+.btn:active{opacity:.85}
+.hint{font-size:12px;color:var(--muted);margin-top:10px;text-align:center}
+.verdict{display:none;text-align:center;padding:18px;border-radius:12px;margin-top:16px;border:2px solid}
+.verdict .seal{display:inline-block;font-size:22px;font-weight:700;letter-spacing:2px;padding:8px 22px;border:3px solid;border-radius:8px;transform:rotate(-3deg)}
+.verdict .sub{font-size:13px;color:var(--muted);margin-top:10px}
+.v-rewrite{border-color:var(--hi);background:#fef1f1}.v-rewrite .seal{color:var(--hi);border-color:var(--hi)}
+.v-fix{border-color:var(--mi);background:#fff7ec}.v-fix .seal{color:var(--mi);border-color:var(--mi)}
+.v-ok{border-color:var(--lo);background:#effaf4}.v-ok .seal{color:var(--lo);border-color:var(--lo)}
+.summary{display:none;gap:8px;margin-top:14px;flex-wrap:wrap}
+.summary span{font-size:13px;padding:4px 12px;border-radius:14px;background:#eef2f7;color:var(--ink)}
+.issues{display:none;margin-top:16px}
+.issue{background:var(--card);border:1px solid var(--line);border-left:4px solid;border-radius:8px;padding:12px 14px;margin-top:10px;font-size:14px}
+.issue .head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{font-size:12px;color:#fff;border-radius:4px;padding:2px 8px;font-weight:600}
+.b-hi{background:var(--hi)}.b-mi{background:var(--mi)}.b-lo{background:var(--lo)}
+.cat{font-size:12px;color:var(--muted)}
+.quote{margin-top:6px;background:#f7f8fa;border-radius:6px;padding:8px 10px;color:#4e5969;font-size:13px;word-break:break-all}
+.quote em{font-style:normal;color:var(--blue)}
+.fix{margin-top:6px;color:#0a7d43;font-size:13px}
+.fix b{color:var(--ink)}
+.empty{text-align:center;color:var(--muted);padding:20px 0;display:none}
+footer{margin-top:28px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);text-align:center}
+footer a{color:var(--blue);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>简历挑错官</h1>
+<p>粘贴简历全文，点一下检查，逐行挑出七类硬伤</p>
+</header>
+<div class="card">
+<textarea id="cv" placeholder="把简历文本整段粘贴到这里（支持从 Word/PDF 复制出来的纯文本）…"></textarea>
+<button class="btn" onclick="run()">开始挑错</button>
+<p class="hint">检查全部在你的浏览器本地完成，简历文本不会上传到任何服务器</p>
+</div>
+<div id="verdict" class="verdict"><div class="seal" id="seal"></div><div class="sub" id="vsub"></div></div>
+<div id="summary" class="summary"></div>
+<div id="empty" class="empty">没有挑出明显问题——本工具只查硬伤，不替你判断内容优劣</div>
+<div id="issues" class="issues"></div>
+<footer>
+说明页与选购指南：<a href="https://my.feishu.cn/base/O8IMbHV73acBcZsvFdEcbMQVn0b?table=tblas6he7P0aCpza" target="_blank" rel="noopener">成品货架总表（专文待补）</a><br>
+简历挑错官 · 在线试用版
+</footer>
+</div>
+<script>
+var CLICHE=["熟练掌握","精通","负责","参与","协助","抗压能力强","吃苦耐劳","性格开朗","团队协作精神","沟通能力强","执行力强","踏实肯干","积极主动","学习能力强","组织协调"];
+var ACHIEVE=/提升|增长|优化|降低|完成|达成|促成|拉新|转化|营收|节省/;
+var NEED_SECTIONS=[["教育背景","教育",true],["工作经历","经历|工作",true],["项目经历","项目",false],["专业技能","技能",false]];
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function lvl(n){return n==="high"?"高":n==="mid"?"中":"低"}
+function run(){
+ var text=document.getElementById("cv").value;
+ var issues=[];if(text.trim()){issues=check(text)}
+ render(issues);
+}
+function add(list,n,cat,line,quote,fix){list.push({n:n,cat:cat,line:line,quote:quote,fix:fix})}
+function check(text){
+ var out=[],lines=text.split(/\r?\n/),i,line;
+ var full=text;
+ // 1 必填空白
+ var phone=full.match(/1[3-9]\d{9}/);
+ if(!phone){add(out,"high","必填空白","全篇","（全文未检出）","补上手机号，放在页首姓名旁；示例格式：1【占位】号段不用写全，写真实号码即可")}
+ if(!/@/.test(full)){add(out,"high","必填空白","全篇","（全文未检出）","补上常用邮箱，格式如 name【占位】@domain【占位】；别用在校临时邮箱")}
+ // 2 套话
+ var seen=0;
+ for(i=0;i<lines.length;i++){line=lines[i];
+  if(!line.trim())continue;
+  for(var c=0;c<CLICHE.length;c++){
+   if(line.indexOf(CLICHE[c])>=0&&seen<8){
+    add(out,"mid","套话",i+1,line,"把「"+CLICHE[c]+"…」换成一件具体事实：做了什么＋结果数字。数字一律写【占位】，如「【占位】天内完成【占位】单」");seen++;break;
+  }}
+  if(seen>=8)break;
+ }
+ // 3 虚词无数字
+ var nonum=0;
+ for(i=0;i<lines.length;i++){line=lines[i];
+  if(!line.trim())continue;
+  if(ACHIEVE.test(line)&&!/\d/.test(line)&&nonum<6){
+   add(out,"mid","虚词无数字",i+1,line,"这句在讲成果却没有任何数字。补上量级：提升【占位】％／覆盖【占位】人／周期【占位】天，写不出就删掉整句");nonum++;
+  }}
+ // 4 程度打架
+ var mExpert=full.match(/精通[：:、\s]*([^\n，。；,;]{2,12})/)||[];
+ var mBasic=full.match(/(?:了解|略懂|接触过)[：:、\s]*([^\n，。；,;]{2,12})/)||[];
+ if(mExpert[1]&&mBasic[1]&&mExpert[1]===mBasic[1]){
+  add(out,"mid","程度打架",full.indexOf(mExpert[1])>=0?full.substr(0,full.indexOf(mExpert[1])).split(/\r?\n/).length:1,mExpert[0],"同一技能既写「精通」又写「了解」，HR 会直接扣分。二选一，并给出支撑证据（项目名＋结果【占位】）");
+ }
+ if(/资深|高级/.test(full)&&/应届|在校|实习/.test(full)){
+  add(out,"mid","程度打架","全篇","（全文同时出现「资深/高级」与「应届/在校」）","身份与自我定位打架：应届生不要自称资深，改成「【占位】段实习＋【占位】个可展示项目」");
+ }
+ // 5 联系方式问题
+ var tel=full.match(/1\d{1,10}(?!\d)/);
+ if(tel&&tel[0].length!==11){
+  add(out,"high","联系方式问题","全篇",tel[0],"手机号位数不对（应为 11 位）。核对后补全为 1【占位】开头的真实 11 位号码");
+ }
+ var emails=full.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g)||[];
+ for(i=0;i<emails.length&&i<3;i++){
+  if(!/^[\w.+-]+@(qq|163|126|gmail|outlook|foxmail|hotmail|139|sina)\.(com|cn|net)$/i.test(emails[i])&&!/[a-z]{2,}/i.test(emails[i].split("@")[1]||"")){
+   add(out,"mid","联系方式问题","全篇",emails[i],"邮箱域名拼写存疑，逐字符核对后更正；建议用稳定常用邮箱");
+  }
+ }
+ // 6 结构缺失
+ var hasName=/^(姓名|名字)/m.test(full)||/^[\u4e00-\u9fa5]{2,4}$/m.test(lines[0]||"");
+ if(!hasName){add(out,"mid","必填空白",1,lines[0]||"（空）","第一行应是姓名（可加一句求职意向），让 HR 一眼知道这份简历是谁的")}
+ for(var s=0;s<NEED_SECTIONS.length;s++){
+  var sec=NEED_SECTIONS[s],re=new RegExp(sec[1]);
+  if(!re.test(full)){
+   add(out,sec[2]?"high":"mid","结构缺失","全篇","（未检出「"+sec[0]+"」段落）","补上「"+sec[0]+"」段：按时间倒序一条一条列，每条带结果数字【占位】");
+  }
+ }
+ // 7 格式问题
+ var blank=0;
+ for(i=0;i<lines.length;i++){
+  if(!lines[i].trim()){blank++;if(blank>=3){add(out,"lo","格式问题",i+1,"（连续 "+blank+" 行空行）","删掉多余空行，段与段之间留 1 行就够");blank=-99}}
+  else blank=0;
+ }
+ var fullw=full.match(/[０-９Ａ-Ｚａ-ｚ]{2,}/);
+ if(fullw){add(out,"mid","格式问题","全篇",fullw[0],"出现了全角数字/字母，改成半角（数字用 1 而不是 １），否则系统筛选会漏读")}
+ for(i=0;i<lines.length;i++){line=lines[i];
+  if(line.length>60){add(out,"lo","格式问题",i+1,line,"这一行超过 60 字，拆成「一行一个要点」，动词开头，每条不超【占位】字");break}
+ }
+ // 行号修正：程度的行号如果算出 0
+ for(i=0;i<out.length;i++){if(!out[i].line||out[i].line<1)out[i].line="全篇"}
+ out.sort(function(a,b){var w={high:0,mid:1,lo:2};return w[a.n]-w[b.n]||a.line-b.line});
+ return out;
+}
+function render(list){
+ var v=document.getElementById("verdict"),seal=document.getElementById("seal"),vsub=document.getElementById("vsub");
+ var sum=document.getElementById("summary"),box=document.getElementById("issues"),emp=document.getElementById("empty");
+ var h=list.filter(function(x){return x.n==="high"}).length,m=list.filter(function(x){return x.n==="mid"}).length,l=list.filter(function(x){return x.n==="lo"}).length;
+ if(!list.length){v.style.display="none";sum.style.display="none";box.style.display="none";emp.style.display="block";return}
+ var cls,word,advice;
+ if(h>=3){cls="v-rewrite";word="必须重写";advice="硬伤太多，别再修补，按上面每条改法重写一版再来测"}
+ else if(h>=1||m>=3){cls="v-fix";word="修改后投递";advice="先按「高」等级逐条改完，再自测一遍"}
+ else{cls="v-ok";word="建议直接投递";advice="没查出致命伤。投递后若无回音，可回本页换角度再查一次"}
+ v.className="verdict "+cls;v.style.display="block";seal.textContent=word;vsub.textContent=advice;
+ sum.style.display="flex";
+ sum.innerHTML="<span>高 "+h+" 条</span><span>中 "+m+" 条</span><span>低 "+l+" 条</span>";
+ var html="";
+ for(var i=0;i<list.length;i++){var it=list[i];
+  html+='<div class="issue" style="border-left-color:'+(it.n==="high"?"var(--hi)":it.n==="mid"?"var(--mi)":"var(--lo)")+'">'
+  +'<div class="head"><span class="badge b-'+it.n+'">'+lvl(it.n)+'</span><span class="cat">'+it.cat+' · 第 '+it.line+' 行</span></div>'
+  +'<div class="quote">原句：<em>'+esc(String(it.quote).slice(0,40))+'</em></div>'
+  +'<div class="fix"><b>改法：</b>'+esc(it.fix)+'</div></div>';
+ }
+ box.innerHTML=html;box.style.display="block";emp.style.display="none";
+}
+</script>
+</body>
+</html>
